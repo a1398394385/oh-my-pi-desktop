@@ -41,7 +41,7 @@
 | 保留清单(keep) | AI 在 compress_context 中列出的要留下的块 ID(⊆ 当轮清单) |
 | 被压集 | (当轮清单 − keep) ∩ 当前活跃块 |
 | 豁免块 | 因清单截断未展示的候选块:本轮不可被压,下轮重新进入清单 |
-| 尾部保护区 | 活跃区尾部强制保留段,不进候选集(可配置,可为 0;见 Open Questions) |
+| 尾部保护区 | 活跃区强制保留集：连续尾段 ∪ 稀疏用户消息块,不进候选集(可配置,可为 0;见 Open Questions) |
 | **压缩目标线 target** | 压缩后允许的活跃区大小(keep + 保护区 ≤ target);可配置,默认 = L1,可调更低(更极端压缩);普通/强力压缩统一生效 |
 | 普通压缩(一级) | 活跃区 ≤L3 且压缩区未超限时的压缩:压缩块**累加**到压缩区末尾 |
 | 强力压缩(二级) | 活跃区 >L3 **或**压缩区达限额时的压缩:全量选保留,被压块与全部旧压缩块融合为一个纯摘要初始压缩块,**重置压缩区**(supersedes 全部,depth+1) |
@@ -253,7 +253,7 @@
 | 总量保险线 | 投影总量 > 窗口 − `effectiveReserveTokens`(= max(15%×窗口, 16K),即约 0.85×窗口;小窗口实际 ≥83.6%) | 触发三级强制;连续三次失败进入后备 |
 | 底座后备线 | `resolveThresholdTokens(contextWindow, resolveModelCompactionSettings(...))`,严格 `>` | 仅后备状态使用;输入始终是 ACP 完整投影,不含 storedConversationEstimate;达线或真实溢出时调用 ACP preparation 手动 compact |
 | 尾部保护区 | 默认 min(最近 2 turn, 最近 20K token),可配置,可为 0;倒序按组累计,先触发的限制生效。组 = 一条 assistant 消息及其全部 result 块(user 块自成一组并闭合 turn),切点只落组边界,不拆 tool_use/result 对 | v11(原 max 语义超长单轮会整轮入保护区,压缩失效) |
-| 用户消息保护下限 | 默认 0(关闭),`acp.tailUserMessages` 可配置;开启后走法必须回溯到最近 N 条真实用户输入,可越过上面两条上限 | 只计 role=user 且非 synthetic 的消息(developer/synthetic 注入同样拆成 user 块,计入会让下限提前满足);设置页「尾部保护区(用户消息)」 |
+| 用户消息保护下限 | 默认 0(关闭),`acp.tailUserMessages` 可配置;**稀疏**保护最近 N 条真实用户输入块本身,与上面的连续尾段取并集;每条消息之后的 agent run(assistant/result 块)仍是压缩候选,不随消息一起进保护区 | 只计 role=user 且非 synthetic 的消息(developer/synthetic 注入同样拆成 user 块,计入会让下限提前满足);设置页「尾部保护区(用户消息)」。旧实现按"回溯起点"处理,会把 N 条消息之间的全部 run 一并保护(1M 窗口密集会话实测 314K),令 `keep + protected ≤ target` 恒不成立、压缩必然被拒;后备路径需要单一连续切点,调用 `protectedZone(blocks, { userFloor: false })` 只用连续尾段 |
 | 当轮清单截断 | context_status 返回内:短号按块大小降序;渲染超 8K token 截尾部(小块豁免,下轮重进) | v10 清单从 ephemeral 移入 context_status 返回;短号见 §3 |
 | 档位里程碑子线(v10.4,v13,v18 修订) | 默认 10 条;`acp.milestoneSteps` 可配置,0 = L2..L3 段静默(`milestoneSteps`) | L2→L3 均分,跨线注入一次、跳线不补、降档重置(§7);待强力不改变节奏,强制请求保持每请求注入 |
 

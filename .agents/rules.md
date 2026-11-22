@@ -23,6 +23,7 @@
 | RULE-013 | 双端都渲染的状态帧禁止 `ws.send` 只发请求方,必须走扇出原语;新增共享帧必须登记 + 双通道断言 | host/ 全部推送点 + scripts/frame-fanout.json |
 | RULE-014 | 相对时间（工作中 Ns / 已用时 / age）的起点必须由宿主随帧下发 epoch ms,禁止客户端就地取 `Date.now()` | host/wire + ui-src 展示层 |
 | RULE-015 | 编译版应用禁止可被外部进程远程接管：不得启用 tauri `devtools` feature,Windows 非 debug 构建必须清掉 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` | src-tauri/ 壳层 |
+| RULE-016 | 文件路径身份必须规范化比较；活跃会话不得仅凭磁盘列表缺行清槽 | host + ui-src 会话身份与生命周期 |
 
 ---
 
@@ -192,3 +193,15 @@
 **How to apply**:验证通道需要 devtools / CDP 时只能跑 `bun run dev`(debug 构建),不要把 feature 加回 `[dependencies]`。Windows 侧要真机验证 CDP 时,同样用 `tauri dev`,release 构建里那条环境变量会被壳层丢弃。改动这两个位置后至少跑 `cargo check` 与 `cargo check --release`(后者确认 wry 的 devtools 代码在 release 里被编译掉)。
 
 **关联**:2026-10-24 安全加固(无 BUG 账),文档见 `docs/DEVELOPMENT.md` §Verification channels
+
+### RULE-016: 文件路径身份必须规范化比较，活跃会话视图不得仅凭磁盘列表缺行清槽
+
+**规则**:Windows 上同一文件可能以不同大小写进入请求、磁盘扫描与内存池。凡路径用于判断对象身份——会话池查询、`load_session`、删除、历史位置匹配、列表去重——必须统一经 `normalizePathForComparison`（或同一语义的共享 helper），禁止对原始路径做 `===` / `Map` 精确键判断。原始拼写只用于展示与既有 UI 寻址，不得反向决定对象是否存活。
+
+活跃会话仍由宿主池快照持有时，`session_list` 磁盘缺行或拼写变化不得清槽回 welcome；真正的视图销毁必须由宿主生命周期帧（当前为 `session_unloaded`）确认。新写任何「列表对账 → 移除当前对象」逻辑时，必须先检查是否已有权威存活信号。
+
+**Why**:BUG-180 中，磁盘扫描与 `activePath` 的大小写不同，前端误判当前会话消失而闪回 welcome；重进时池查询再次精确匹配失败，可能给同一 journal 开第二个 manager，最终由 OMP 自己的写入触发「其他进程写入」。BUG-179 是另一条放大链：忙态误判放行卸载后，孤儿写入也会制造同一告警。两种症状都不能先归因于用户开了第二个实例。
+
+**How to apply**:改会话路径相关代码时，review checklist：①所有身份比较是否共用规范化 helper，且覆盖 `previousPaths`；②列表刷新是否保留 live pool 已下发的展示拼写；③清槽是否以宿主出池为准，而非单次磁盘扫描；④Windows 回归是否同时覆盖 `C:\...` / `c:\...` 的加载复用、删除清池和列表对账。最低验证：`OMP_PROFILE=omp-desktop-test bun test scripts/session-list-reconcile.test.ts --pool=forks --poolOptions.forks.singleFork` + `bun scripts/smoke-delete-session.ts`；涉及完整首条消息链路时再跑编译宿主 create → prompt → terminal turn → list 冒烟。
+
+**关联**:BUG-180 / BUG-179 / BUG-013

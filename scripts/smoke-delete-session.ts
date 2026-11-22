@@ -44,13 +44,15 @@ process.stderr.write = ((chunk: any, ...rest: any[]) => {
 }) as typeof process.stderr.write;
 
 const { sessions, H } = await import("../host/state.ts");
+const { Settings } = await import("../host/bootstrap.ts");
 const { sessionHandlers } = await import("../host/rpc/session.ts");
 
 // Minimal applyProfile equivalent: the RPC handlers write profile-managed
 // files (omp-desktop.json) that only a full host startup would otherwise
-// have wired up. All paths stay inside the test profile.
+// have wired up. All paths stay inside the test profile; settings stay in memory.
 H.agentDir = getAgentDir();
 H.desktopProjectsPath = join(H.agentDir, "omp-desktop.json");
+H.settings = Settings.isolated({});
 
 // Scratch dir inside the test profile but outside the scanned sessions/
 // tree, so listAll (run by handleListSessions at the end of delete_session)
@@ -75,6 +77,9 @@ function makeStubEntry(
   return {
     path,
     previousPaths,
+    // buildSessionListPayload reads the live transcript for the pool-fallback
+    // row's firstMessage; the real PoolEntry always carries it.
+    transcript: [],
     // sessionBusy contract (host/rpc/session.ts): non-null activeStartedAt =
     // in-flight turn; isStreaming mirrors the AgentSession getter the busy
     // check reconciles against (a stale window with isStreaming=false settles)
@@ -187,6 +192,28 @@ try {
     console.log("E ok: busy session refuses deletion, nothing released");
   }
 
+  // ---- E2: prompt in flight before agent_start opens activeStartedAt — the SDK's
+  // isStreaming alone must refuse. This unload broadcasts session_unloaded, which
+  // returns the active UI to welcome; the orphaned writer then trips the external-write poll.
+  {
+    const flightFile = join(scratch, "e2-flight.jsonl");
+    writeFileSync(flightFile, "");
+    const counters: Counters = { dispose: 0, unsubscribe: 0 };
+    const stub = makeStubEntry(flightFile, [], counters, undefined, true);
+    stub.activeStartedAt = null; // window not opened yet, isStreaming already true
+    sessions.set("smoke-a3-flight", stub);
+    await assert.rejects(
+      sessionHandlers.session_unload(fakeWs, { path: flightFile }),
+      (err: any) => typeof err?.message === "string" && err.message.includes("先处理再移出内存池"),
+      "E2: isStreaming without an active window must still refuse unload",
+    );
+    assert.equal(sessions.has("smoke-a3-flight"), true, "E2: in-flight entry must stay pooled");
+    assert.equal(counters.unsubscribe, 0, "E2: in-flight entry must stay subscribed");
+    assert.equal(counters.dispose, 0, "E2: in-flight entry must not be disposed");
+    sessions.delete("smoke-a3-flight");
+    console.log("E2 ok: isStreaming alone blocks the unload that returns UI to welcome");
+  }
+
   // ---- F: pin/archive record sweep — after a persistence move the records may
   // hold either the old or the new location; deleting via a previousPaths hit
   // must clear both (④a: the old indexOf(p)-only path left the moved-to record).
@@ -207,17 +234,30 @@ try {
     console.log("F ok: pin/archive records swept across both locations");
   }
 
+  // ---- G: Windows path casing is not a second session identity. An exact-string
+  // match used to unlink the file while leaving its live writer in the pool.
+  if (process.platform === "win32") {
+    const liveFile = join(scratch, "g-case.jsonl");
+    writeFileSync(liveFile, "");
+    const counters: Counters = { dispose: 0, unsubscribe: 0 };
+    sessions.set("smoke-a3-case", makeStubEntry(liveFile, [], counters));
+    await sessionHandlers.delete_session(fakeWs, { path: liveFile.toUpperCase() });
+    assert.equal(sessions.has("smoke-a3-case"), false, "G: case-variant path must clear the pool entry");
+    assert.equal(counters.dispose, 1, "G: case-variant path must dispose the live writer");
+    assert.equal(existsSync(liveFile), false, "G: case-variant path must unlink the same file");
+    console.log("G ok: Windows case-variant identity clears pool + disk together");
+  }
+
   // handleListSessions pushed its refresh frame at the end of every call
   // (since ef2f7a4 it also pushes a pool_sessions snapshot per refresh; the
-  // assertion tracks the session_list refresh itself — one per successful
-  // delete: A, B, C, F).
+  // assertion tracks the session_list refresh itself — one per successful delete).
   const listFrames = frames.filter((f) => f.type === "session_list");
-  assert.ok(listFrames.length >= 4, "delete_session must push session_list refreshes");
+  assert.ok(listFrames.length >= (process.platform === "win32" ? 5 : 4), "delete_session must push session_list refreshes");
   console.log(`smoke-delete-session PASSED (${frames.length} session_list frames)`);
 } finally {
   process.stderr.write = origWrite;
   rmSync(scratch, { recursive: true, force: true });
   // Never leak stub entries into the shared pool on failure either.
-  for (const id of ["smoke-a3-moved", "smoke-a3-plain", "smoke-a3-boom", "smoke-a3-keep", "smoke-a3-busy", "smoke-a3-pinmove"])
+  for (const id of ["smoke-a3-moved", "smoke-a3-plain", "smoke-a3-boom", "smoke-a3-keep", "smoke-a3-busy", "smoke-a3-pinmove", "smoke-a3-case"])
     sessions.delete(id);
 }

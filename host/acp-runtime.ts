@@ -358,54 +358,74 @@ export class AcpRuntimeState {
 	}
 
 	/**
-	 * Protected tail: min(last tailTurns turns, tailTokens) of the active zone,
-	 * floored at the latest tailUserMessages real user inputs — walk backwards
-	 * group by group and stop at whichever limit fires first (spec §11). A group
-	 * = one assistant message (all its #t/#x blocks) plus every result block it
-	 * owns; a user block is its own group and closes a turn. Groups join
-	 * atomically, so the cut always lands on a group boundary and never
-	 * separates a tool_use from its result (providers enforce pairing —
-	 * Anthropic 400/2013) or splits one message's blocks apart.
+	 * Protected zone: two disjoint parts, both excluded from the manifest.
 	 *
-	 * The user-message floor wins over the turn/token ceilings: a session whose
-	 * recent blocks are mostly synthetic auto-continues would otherwise satisfy
-	 * tailTurns before reaching N real user requests.
+	 * 1. Continuous tail — min(last `tailTurns` turns, `tailTokens`) of the
+	 *    active zone, walked backwards group by group (spec §11). A group = one
+	 *    assistant message (all its #t/#x blocks) plus every result block it
+	 *    owns; a user block is its own group and closes a turn. Groups join
+	 *    atomically, so the cut lands on a group boundary and never separates a
+	 *    tool_use from its result (providers enforce pairing — Anthropic
+	 *    400/2013) or splits one message's blocks apart.
+	 *
+	 * 2. Sparse user floor — the latest `tailUserMessages` real user inputs,
+	 *    added on their own. The agent run each of them started stays a
+	 *    compression candidate: the setting's copy promises "the last N messages
+	 *    you sent stay uncompressed", not their turns, and a walk-back floor
+	 *    used to fold N whole turns (~314K tokens on a 1M-window session) into
+	 *    the protected set, which pushed `keep + protected` past `target` and
+	 *    made every compression reject.
+	 *
+	 * The two parts are a union, not a walk: the floor never widens the
+	 * continuous tail. Counting still ignores synthetic auto-continues and
+	 * view-only injections, so a session of auto-continues cannot spend the
+	 * floor on a non-candidate.
+	 *
+	 * `userFloor: false` gives callers that need a single contiguous cut (base
+	 * compaction takeover) the continuous tail alone.
 	 */
-	protectedZone(active: readonly AcpBlockInfo[] = this.activeBlocks()): Set<string> {
+	protectedZone(
+		active: readonly AcpBlockInfo[] = this.activeBlocks(),
+		opts: { userFloor?: boolean } = {},
+	): Set<string> {
 		const p = this.params;
 		const ids = new Set<string>();
-		const userFloor = p.tailUserMessages;
-		const ceilingsOff = p.tailTurns <= 0 && p.tailTokens <= 0;
-		if (ceilingsOff && userFloor <= 0) return ids;
-		let tokens = 0;
-		let turns = 0;
-		let userInputs = 0;
-		let i = active.length - 1;
-		// Keep walking while the user-message floor is unmet, then stop at
-		// whichever ceiling fires first (min semantics); a zeroed parameter
-		// disables its limit. With both ceilings off the floor alone ends it.
-		while (
-			i >= 0 &&
-			((userFloor > 0 && userInputs < userFloor) ||
-				(!ceilingsOff && !((p.tailTurns > 0 && turns >= p.tailTurns) || (p.tailTokens > 0 && tokens >= p.tailTokens))))
-		) {
-			const group: AcpBlockInfo[] = [];
-			while (i >= 0 && active[i].kind === "result") group.push(active[i--]);
-			if (i >= 0 && active[i].kind === "user") {
-				const user = active[i--];
-				group.push(user);
-				turns++;
-				// View-only injections (base reminders) never reach the journal and
-				// must not spend the user-message floor on a non-candidate.
-				if (user.userInput && !user.id.startsWith(ACP_VIEW_PSEUDO_PREFIX)) userInputs++;
-			} else if (i >= 0) {
-				// assistant message head: pull in every block of the same source message
-				const sid = active[i].sourceId;
-				while (i >= 0 && active[i].sourceId === sid) group.push(active[i--]);
+		if (p.tailTurns > 0 || p.tailTokens > 0) {
+			let tokens = 0;
+			let turns = 0;
+			let i = active.length - 1;
+			// Whichever ceiling fires first ends the walk (min semantics); a
+			// zeroed parameter disables its limit.
+			while (
+				i >= 0 &&
+				!((p.tailTurns > 0 && turns >= p.tailTurns) || (p.tailTokens > 0 && tokens >= p.tailTokens))
+			) {
+				const group: AcpBlockInfo[] = [];
+				while (i >= 0 && active[i].kind === "result") group.push(active[i--]);
+				if (i >= 0 && active[i].kind === "user") {
+					group.push(active[i--]);
+					turns++;
+				} else if (i >= 0) {
+					// assistant message head: pull in every block of the same source message
+					const sid = active[i].sourceId;
+					while (i >= 0 && active[i].sourceId === sid) group.push(active[i--]);
+				}
+				for (const b of group) {
+					ids.add(b.id);
+					tokens += b.tokens;
+				}
 			}
-			for (const b of group) {
-				ids.add(b.id);
-				tokens += b.tokens;
+		}
+		if (opts.userFloor !== false && p.tailUserMessages > 0) {
+			let found = 0;
+			for (let i = active.length - 1; i >= 0 && found < p.tailUserMessages; i--) {
+				const block = active[i];
+				// View-only injections (base reminders) never reach the journal and
+				// must not spend the floor on a non-candidate.
+				if (block.kind === "user" && block.userInput && !block.id.startsWith(ACP_VIEW_PSEUDO_PREFIX)) {
+					ids.add(block.id);
+					found++;
+				}
 			}
 		}
 		return ids;

@@ -40,7 +40,10 @@ export function buildAcpPreparation(
 	const missing = active.find((source) => !branchPositions.has(source.id));
 	if (missing) return undefined;
 	const blocks = state.activeBlocks();
-	const protectedIds = state.protectedZone(blocks);
+	// Base compaction needs one contiguous cut, so the sparse user floor is
+	// excluded: with it, the boundary would step back to the earliest protected
+	// user message and keep everything after it — the opposite of shrinking.
+	const protectedIds = state.protectedZone(blocks, { userFloor: false });
 	const protectedSources = new Set<string>();
 	for (const block of blocks) if (protectedIds.has(block.id)) protectedSources.add(block.sourceId);
 	let cutIndex = active.findIndex((source) => protectedSources.has(source.id));

@@ -24,6 +24,7 @@ import {
   pushCommandOutput,
   eachUiWs,
   sendSessionState,
+  sessionEntryMatchesPath,
   type PoolEntry,
   type TranscriptItem,
 } from "./state.ts";
@@ -462,7 +463,7 @@ export async function createSessionCore(
  */
 export async function ensureSessionLoaded(sessionPath: string): Promise<{ sessionId: string; entry: PoolEntry }> {
   for (const [key, entry] of sessions.entries()) {
-    if (entry.path === sessionPath || entry.previousPaths?.includes(sessionPath)) return { sessionId: key, entry };
+    if (sessionEntryMatchesPath(entry, sessionPath)) return { sessionId: key, entry };
   }
   const manager = await SessionManager.open(sessionPath);
   const entries = manager.getEntries();
@@ -660,7 +661,7 @@ export async function handleLoadSession(ws: any, sessionPath: string) {
   for (const [sessionId, entry] of sessions.entries()) {
     // previousPaths: a persistence move left the frontend holding the old path —
     // it must reuse this live entry, not fork a second session over the dead file
-    if (entry.path !== sessionPath && !(entry.previousPaths?.includes(sessionPath) ?? false)) continue;
+    if (!sessionEntryMatchesPath(entry, sessionPath)) continue;
     // The user opening/switching back to this session = seen (stop probing)
     markSeen(entry);
     // A pooled child entry's transcript stops at the last detach while the SDK keeps

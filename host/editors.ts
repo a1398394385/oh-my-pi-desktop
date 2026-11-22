@@ -423,9 +423,17 @@ interface RunResult {
   stderr: string;
 }
 
+// Launch targets here are Electron apps (VS Code, Cursor, Trae). A host started from an Electron
+// process running as Node (IDE daemons export it) inherits ELECTRON_RUN_AS_NODE=1, which turns
+// `Code.exe <file>` into `node <file>`: the CLI loader parses the target as JavaScript and dies on
+// HTML ("Unexpected token '<'"). The VS Code shims set the variable themselves when they need it,
+// so no spawned child should inherit it from us.
+const CHILD_ENV: Record<string, string | undefined> = { ...process.env };
+delete CHILD_ENV.ELECTRON_RUN_AS_NODE;
+
 async function run(cmd: string[], timeoutMs = 5000): Promise<RunResult> {
   try {
-    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "ignore", stderr: "pipe", env: CHILD_ENV });
     const timer = setTimeout(() => proc.kill(), timeoutMs);
     const [code, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
     clearTimeout(timer);
@@ -437,7 +445,28 @@ async function run(cmd: string[], timeoutMs = 5000): Promise<RunResult> {
 
 async function launchApp(appPath: string, target: string): Promise<RunResult> {
   if (process.platform === "darwin") return run(["open", "-a", appPath, target]);
-  return run([appPath, target]);
+  // A Windows GUI target IS the app: a cold start keeps this process alive, so the CLI watchdog
+  // would kill a launch that worked and report failure. Same probe window, but a child still
+  // running at the end of it is a successful launch and is left alive; only an exit (the CLI
+  // shim's forward-and-quit path, or a startup crash) decides the result.
+  try {
+    const proc = Bun.spawn([appPath, target], { stdin: "ignore", stdout: "ignore", stderr: "pipe", env: CHILD_ENV });
+    const stderrStream = proc.stderr;
+    const stderrText = new Response(stderrStream).text().catch(() => "");
+    const outcome = await Promise.race([
+      proc.exited.then((code) => ({ running: false as const, code })),
+      Bun.sleep(5000).then(() => ({ running: true as const, code: null })),
+    ]);
+    if (outcome.running) {
+      // The GUI now owns this process. Cancel the reader instead of holding the pipe (and its
+      // pending read) for the app's whole lifetime; the caller only needed the probe window.
+      await stderrStream.cancel().catch(() => {});
+      return { ok: true, code: null, stderr: "" };
+    }
+    return { ok: outcome.code === 0, code: outcome.code, stderr: (await stderrText).trim() };
+  } catch (err) {
+    return { ok: false, code: null, stderr: String(err) };
+  }
 }
 
 // explorer.exe hands the request to a running instance and still exits with code 1 (empty stderr);

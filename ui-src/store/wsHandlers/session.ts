@@ -113,7 +113,12 @@ export const sessionHandlers = {
     }));
     const st3 = useAppStore.getState();
     const curSession = st3.activePath ? st3.openSessions.get(st3.activePath) : undefined;
-    if (st3.activePath && !curSession?.isSubagent && !diskProjects.some((p) => p.sessions.some((r) => r.path === st3.activePath))) {
+    // The pool frame arrives before session_created, so its runtime UUID is a
+    // host-authoritative liveness proof even when a disk scan is stale or spells
+    // the same Windows path with different casing. Only session_unloaded may
+    // tear down a still-pooled view; a list miss alone must not bounce to welcome.
+    const hostOwnsActive = curSession && st3.poolSessions.some((p) => p.id === curSession.sessionId);
+    if (st3.activePath && !curSession?.isSubagent && !hostOwnsActive && !diskProjects.some((p) => p.sessions.some((r) => r.path === st3.activePath))) {
       // Active session vanished from disk: destroy its slot (host resources — terminal
       // PTY — die with it) before the panel leaves it. showWelcomeScreen then restores
       // the welcome pseudo-slot; its own save is skipped (activePath already null).

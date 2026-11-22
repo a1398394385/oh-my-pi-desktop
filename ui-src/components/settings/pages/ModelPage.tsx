@@ -23,6 +23,7 @@ import ModelProviderWizard from "./ModelProviderWizard";
 import ModelMetaEditor from "../ModelMetaEditor";
 import type { AllProviderEntry } from "../../../types/frames";
 import { RolePicker, referencedRoleId, type ModelRole } from "../RolePicker";
+import { ROLE_DESC_KEYS } from "../role-desc";
 import { EnabledModelPicker, ConfiguredModelPicker, type CatalogModel } from "../../ModelPicker";
 
 
@@ -37,20 +38,8 @@ interface ProviderLimits {
   accounts?: Array<Partial<ProviderLimits> & { id?: string | number; label?: string; accountLabel?: string }>;
 }
 
-// Purpose blurb keys for built-in roles (values are i18n keys; custom roles show a
-// generic blurb; name/tag come from host-provided base metadata)
-// Record rather than a literal union: RolesView indexes by arbitrary role.id
-const ROLE_DESC_KEYS: Record<string, string> = {
-  default: "settingsPage.model.roleDesc.default",
-  smol: "settingsPage.model.roleDesc.smol",
-  slow: "settingsPage.model.roleDesc.slow",
-  vision: "settingsPage.model.roleDesc.vision",
-  plan: "settingsPage.model.roleDesc.plan",
-  commit: "settingsPage.model.roleDesc.commit",
-  tiny: "settingsPage.model.roleDesc.tiny",
-  task: "settingsPage.model.roleDesc.task",
-  advisor: "settingsPage.model.roleDesc.advisor",
-};
+// Purpose blurb keys for built-in roles live in ../role-desc (shared with the
+// scripts/check-model-roles.ts sync gate); custom roles show a generic blurb.
 
 
 // One quota detail section (ui/ringpop.js buildLimitsSection ported to a component): semantics/colors use the shared definitions in lib/limits.
@@ -337,9 +326,11 @@ function RolesView() {
           </div>
           <div className="srow-ctl">
             <RolePicker role={role} allModels={allModels} />
-            {/* Button column aligned with the delete button of custom rows: built-in roles get an X clear button (when set; = send null to revert to the inherited default),
-                custom roles get a trash delete (.skill-trash-btn is the app-wide delete language; sending null = removed from modelRoles) */}
-            {role.id in ROLE_DESC_KEYS ? (
+            {/* Button column: built-in roles get an X clear button (when set; = send null to revert to the inherited default),
+                custom roles get a trash delete (.skill-trash-btn is the app-wide delete language; sending null = removed from modelRoles).
+                `role.builtin` (host payload) is the authority — deriving it from the presence of a desc key made built-ins like
+                memory/widget read as custom roles. */}
+            {role.builtin ? (
               role.value ? (
                 <button
                   type="button"

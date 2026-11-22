@@ -7,7 +7,7 @@ import type { TextContent } from "@oh-my-pi/pi-ai";
 import { isUserRequestEntry } from "@oh-my-pi/pi-tui/chat/transcript-entry";
 import { SessionManager, USER_INTERRUPT_LABEL, AgentRegistry, lookupSetting } from "../bootstrap.ts";
 import { repoGroups } from "../repo-roots.ts";
-import { H, sessions, findPooledSession, stampEvent, defaultWorkspaceDir, pushPoolSnapshot, eachUiWs, entryBus, broadcastSessionUnloaded, subagentEntriesUnder } from "../state.ts";
+import { H, sessions, findPooledSession, stampEvent, defaultWorkspaceDir, pushPoolSnapshot, eachUiWs, entryBus, broadcastSessionUnloaded, subagentEntriesUnder, sessionEntryMatchesPath } from "../state.ts";
 import type { PoolEntry } from "../state.ts";
 import type { SessionListFrame } from "../wire/frames-session.ts";
 import { readRemoteWorkspaceInfo } from "../remote-workspaces.ts";
@@ -96,11 +96,16 @@ export async function buildSessionListPayload() {
   // differ from a session's (symlink vs real path) after projects are normalized
   const removedKeys = new Set(H.desktopProjects.removedProjects.map(norm));
   const NO_CWD_KEY = "\0nocwd"; // sentinel: sessions without a cwd never merge into a real project
+  const pooledByPath = new Map([...sessions.values()].filter((e) => !e.isSubagent).map((e) => [norm(e.path), e]));
   const groups = new Map<string, ListedSession[]>();
   for (const s of all) {
     const key = s.cwd ? norm(s.cwd) : NO_CWD_KEY;
     const list = groups.get(key) ?? [];
-    list.push(s);
+    // A live pool entry owns the path spelling already handed to the UI. Disk
+    // enumeration can return different Windows casing; forwarding that spelling
+    // would make the frontend's activePath miss this row and reopen the same file.
+    const pooled = pooledByPath.get(norm(s.path));
+    list.push(pooled ? { ...s, path: pooled.path } : s);
     groups.set(key, list);
   }
   // In-memory pool fallback: the base lazily creates session files (persisted
@@ -110,9 +115,9 @@ export async function buildSessionListPayload() {
   // sessions. Projects the user removed are skipped: an active session must
   // not push a removed project back into the list (otherwise remove never
   // takes effect).
-  const listed = new Set(all.map((s: any) => s.path));
+  const listed = new Set(all.map((s: any) => norm(s.path)));
   for (const [sid, entry] of sessions.entries()) {
-    if (listed.has(entry.path) || entry.isSubagent) continue;
+    if (listed.has(norm(entry.path)) || entry.isSubagent) continue;
     const key = entry.cwd ? norm(entry.cwd) : NO_CWD_KEY;
     if (removedKeys.has(key)) continue;
     const list = groups.get(key) ?? [];
@@ -121,14 +126,17 @@ export async function buildSessionListPayload() {
       path: entry.path,
       pending: true, // file not persisted yet: id is the pool UUID, not a disk session id
       title: entry.title, // Lazily created, unpersisted sessions fall back to memory here (including post-rename titles)
-      firstMessage: "",
+      // Same source and 80-char cut as pushPoolSnapshot: the prompt is in the live transcript
+      // before the base's async title lands. Without it the row's only label is the
+      // "(empty session)" placeholder until the first assistant entry persists.
+      firstMessage: (entry.transcript.find((t) => t.role === "user")?.text ?? "").slice(0, 80),
       modified: new Date(),
       messageCount: 0,
       cwd: entry.cwd,
       ...(entry.automation ? { automation: entry.automation } : {}),
     });
     groups.set(key, list);
-    listed.add(entry.path);
+    listed.add(norm(entry.path));
   }
   // Display spelling per group: candidates = live allProjects entries first (the
   // frontend joins allProjects ↔ projects by exact cwd string, so those spellings
@@ -262,7 +270,8 @@ function bgJobsSession(entry: PoolEntry, subagentId: unknown): Partial<BgJobHost
     the SDK defers agent_end while a prompt is in flight and flushes it re-tagged
     isTerminal:false whenever a queued continuation *might* resume — when none does (queue
     drained, auto-resume suppressed), no later event ever closes the window. The SDK's own
-    isStreaming is authoritative: reconcile on read and settle the drifted window.
+    isStreaming is authoritative in both directions: settle a drifted window, and treat a
+    null window with isStreaming set as busy.
 
     Queued work counts only what the queue card shows (visibleQueued): the SDK's
     queuedMessageCount also counts un-injected next-turn context and advisor cards,
@@ -271,14 +280,16 @@ function bgJobsSession(entry: PoolEntry, subagentId: unknown): Partial<BgJobHost
     are dropped with the session, same as exiting the CLI. */
 function sessionBusy(entry: PoolEntry): string[] {
   const reasons: string[] = [];
-  if (entry.activeStartedAt !== null) {
-    if (entry.session.isStreaming) {
-      reasons.push(hostI18n.t("errors.session.busyGenerating"));
-    } else {
-      entry.activeMs += Math.max(0, Date.now() - entry.activeStartedAt);
-      entry.activeStartedAt = null;
-    }
+  // The window opens on agent_start; a prompt still in flight (isStreaming covers
+  // promptInFlightCount) or a turn whose start has not reached this subscription yet
+  // leaves it null, so isStreaming must be checked on its own — a window-only check
+  // let a just-sent prompt be evicted, and the orphan's writes then read as another
+  // process (BUG-045).
+  if (entry.activeStartedAt !== null && !entry.session.isStreaming) {
+    entry.activeMs += Math.max(0, Date.now() - entry.activeStartedAt);
+    entry.activeStartedAt = null;
   }
+  if (entry.session.isStreaming) reasons.push(hostI18n.t("errors.session.busyGenerating"));
   const visible = visibleQueued(entry);
   const queued = visible.followUp.length + visible.steering.length;
   if (queued > 0) reasons.push(hostI18n.t("errors.session.busyQueued", { count: queued }));
@@ -286,13 +297,6 @@ function sessionBusy(entry: PoolEntry): string[] {
   const running = Array.isArray(jobs?.running) ? jobs.running.length : 0;
   if (running > 0) reasons.push(hostI18n.t("errors.session.busyJobs", { count: running }));
   return reasons;
-}
-
-/** Pool-entry path match that tolerates a session file moved by the SDK (persistence notice):
-    the frontend keeps the path it was handed at open time, so previous locations must keep
-    resolving to the live entry instead of forking a second session over the abandoned file. */
-function sessionEntryMatchesPath(entry: { path: string; previousPaths?: string[] }, p: string): boolean {
-  return entry.path === p || (entry.previousPaths?.includes(p) ?? false);
 }
 
 /** Full pool teardown for one entry — the sequence the idle sweep, the archive

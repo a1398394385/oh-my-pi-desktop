@@ -169,6 +169,9 @@
 | BUG-176 | run 变更卡片缺卡/挂到下一轮——变更追踪只在 terminal agent_end 结算，底座把 end 重标为非终态 | 2026-11-18 |
 | BUG-177 | ACP 强制 strong 轮提示为 normal，且未明确承接旧压缩区 | 2026-11-18 |
 | BUG-178 | ACP 总量与 provider 实报输入不符（比例估算），且待强力状态自行注入 | 2026-11-19 |
+| BUG-179 | 单实例下仍报「此会话正在被其他进程写入」——`sessionBusy` 只在 `activeStartedAt` 非空时看 `isStreaming`，turn 间隙放行 evict 后孤儿写入被轮询判成外部进程 | 2026-11-21 |
+| BUG-180 | Windows 路径大小写被当成两个会话——磁盘对账闪回 welcome，重进可能开出第二写入者 | 2026-11-21 |
+| BUG-181 | 新建会话侧栏先显示「空会话」数秒——列表帧早于 prompt 落 host 且兜底行 `firstMessage` 恒空 | 2026-11-21 |
 ---
 
 ## 详情
@@ -2696,3 +2699,76 @@ error 帧无 sessionId → `stream.ts` error handler 兜底 `toast(msg.message)`
 **修复**：按 spec v18 统一总量口径：`P_anchor(contextSnapshot.promptTokens) + L_current − L_anchor`，两侧 `L` 都覆盖非消息上下文 + 最终 ACP 投影消息（压缩区渲染、活跃区、ephemeral、合成 status 对），锚点绑定模型与分支并在换模型/切分支/降级时作废，删除 `#ratio`；压缩成功后立即发布 `#lastTotal` 与 `roundStatus` 的压缩后总量。待强力降为纯派生状态：自身不注入、不增加 hint 计数、不重置里程碑游标，只在已有 milestone/强制 ephemeral 与 `context_status` 中按最新状态显示，强力提示明确旧压缩区整体折叠为一个新摘要块且未写入的信息会丢失。
 
 **验证**：`scripts/acp-drift.test.ts` 重写为锚点契约（投影不变 = `promptTokens`、新增消息加本地增量、压缩减本地差量、压缩后同轮可读、换分支作废）；`scripts/smoke-acp-strong.ts` B/H 改为待强力零注入并校验里程碑与 `context_status` 文案；`scripts/acp-compress-rejection.test.ts` 与 `scripts/acp-stats.test.ts` 同步快照字段与本地计数。待主代理执行：`bun run scripts/smoke-acp-ephemeral.ts`、`bun run scripts/smoke-acp-strong.ts`、`bun test scripts/acp-fallback.test.ts --pool=forks --poolOptions.forks.singleFork`、`bun test scripts/acp-compaction-guard.test.ts --pool=forks --poolOptions.forks.singleFork`、`bun run host:typecheck`（均带 `OMP_PROFILE=omp-desktop-test`）。
+
+
+### BUG-179: 单实例下仍报「此会话正在被其他进程写入」——`sessionBusy` 漏看 `isStreaming`，turn 间隙放行 evict 后孤儿写入被轮询判成外部进程
+
+**日期**：2026-11-21
+
+**状态**：已修复（安装版需重新构建/打包后生效）。
+
+**现象**：本机只有一个 OMP 桌面应用（进程表仅 `omp-desktop.exe` 与其子进程 `omp-host.exe`），会话运行中主区顶部仍弹「此会话正在被其他进程写入（如 CLI），视图可能不同步」提示条；用户确认没有任何 CLI 或第二个写入方。
+
+**分诊**：②确认存量缺陷（`sessionBusy` 的窗口判据早于 BUG-045 的忙态拒绝，一直只做单向校正）。
+
+**证据链**：①进程表只有一套桌面 + 宿主，排除第二实例；②会话 journal（`01a1fd0f`）在 07:44:50 与 07:45:54（UTC）各有一条 `custom:session_exit`（`reason:"dispose"`），而时间戳显示**同一轮生成在此后继续落盘**（07:44:53 assistant、07:45:43 toolResult）；③把该文件离线全量重放（`SessionManager.open` → `getEntries()`）得 99/99 行全部命中、`foreign=0`，证明内容层本身不会误报——误报只能来自「重放快照之后由另一个 manager 写出的行」。
+
+**根因**：`host/rpc/session.ts` 的 `sessionBusy` 只在外层 `activeStartedAt !== null` 分支内检查 `entry.session.isStreaming`。SDK 的 `isStreaming` 覆盖 `promptInFlightCount`，会在 `agent_start` 事件到达宿主订阅**之前**就为 true，此刻宿主的活动窗口仍为 null → `sessionBusy` 返回空 → `session_unload` / `reload_session` / `sweepIdlePoolSessions` 放行驱逐。被驱逐的 `AgentSession` 没有停在原地（dispose 期间在途的工具结果照旧落盘），成为无人订阅的孤儿写入者；用户再点回该会话时 `SessionManager.open` 读的是驱逐瞬间的文件快照，孤儿随后写出的 assistant / toolResult 行不在新 manager 索引里，`pollExternalWrites` 即判为「别的进程写入」（与 BUG-045 同一判据缺陷的第二入口）。
+
+**修复**：`sessionBusy` 把 `isStreaming` 提为独立判据——窗口非空且 `!isStreaming` 时结算漂移窗口（保留原有自愈），随后 `isStreaming` 为 true 一律报「仍在生成」；函数头注释同步为 `isStreaming` 双向权威。
+
+**验证**：`scripts/smoke-delete-session.ts` 补齐隔离的内存 `H.settings` 夹具，新增 E2 直调 `session_unload`：`activeStartedAt=null + isStreaming=true` 必须拒绝，条目保持入池、订阅且未 dispose，覆盖 prompt 在途时被驱逐并闪回 welcome 的入口。Windows / Bun 1.4.2 下 A–F 全部通过；`bun run check` 全绿（含底座导入链接、编码、i18n 与 ui+host typecheck）。
+
+**教训**：忙态判定的两个信号语义不同——宿主窗口是**事件派生的记账**，`isStreaming` 是**运行时事实**（含在途 prompt）。任何「放行破坏性收尾」的守卫都必须以事实为准、记账只用于结算漂移；只在一个信号非空时才看另一个，等于把最危险的窗口（刚发出 prompt、事件还没到）开成放行通道。
+
+### BUG-180: Windows 路径大小写被当成两个会话——磁盘对账闪回 welcome，重进可能开出第二写入者
+
+**日期**：2026-11-21
+
+**状态**：已修复；新 MSI 安装后正式版人工复测通过。
+
+**现象**：开发版可正常发送 prompt，旧 MSI 中发送后却瞬间回到 welcome；重新进入同一会话后提示「此会话正在被其他进程写入」。16:53 正式日志里的会话 `01a1fd4f` 完整保存了用户消息与 assistant 回复，没有 `session_exit/dispose`，因此这次现场不能继续用 BUG-179 的忙态驱逐解释。
+
+**根因**：Windows 下底座磁盘扫描、`SessionManager.create/open` 与内存池可能保留同一路径的不同大小写。`buildSessionListPayload` 原样采用磁盘扫描拼写，前端 `session_list` 对账却用 `activePath` 精确匹配；一旦列表行拼写不同，前端就清槽回 welcome。池查询和 `load_session` 同样精确比较，点击大小写变体可能为同一物理 journal 再开一个 manager，后续写入即可能触发外部写入检测。正式前端帧未直接抓包，因此大小写变体是代码路径与回归证据支持的根因判断，不是现场帧级事实。
+
+**修复**：池查询、`ensureSessionLoaded`、`handleLoadSession` 统一通过 `normalizePathForComparison` 比较当前及历史路径；磁盘列表若命中 live pool，沿用已交给前端的池路径拼写，列表去重也使用规范化路径。前端收到 `session_list` 时，若当前会话的池 UUID 仍在 `poolSessions`，磁盘缺行不再清槽，真正的出池仍由 `session_unloaded` 负责。
+
+**验证**：新增 `scripts/session-list-reconcile.test.ts`，旧代码出现 1 pass / 1 fail，失败时 `activePath=null`；修复后 2/2 通过。`scripts/smoke-delete-session.ts` 新增 Windows 大小写变体删除测试，最终 A–G 全绿，确认清池、dispose 与删文件一致。编译宿主探针确认 `C:\...` / `c:\...` 复用同一池 UUID；本机 OpenAI-compatible 模拟服务下，编译宿主完整通过 create → prompt → terminal `turn_end` → list，保持原会话页，无 `session_unloaded`、`session_external_write` 或 error 帧。最终 `bun run check` 全绿。新 MSI 安装后，用户于 2026-11-21 在正式版发送 prompt 复测通过，不再闪回或出现外部写入误报。`scripts/smoke-newsession.ts` 因测试档案既有 `ready.defaultModel=null` 前置条件未执行到新增 3c，不能计作通过。
+
+**教训**：Windows 文件路径是物理身份，不是可展示字符串。所有池查找、删除、磁盘对账与去重必须共用同一规范化比较；展示层可以保留原始拼写，但展示拼写不能反过来决定对象是否存活。
+
+### BUG-181: 新建会话侧栏先显示「空会话」数秒——列表帧早于 prompt 到达宿主，兜底行 `firstMessage` 恒为空
+
+**日期**：2026-11-21
+
+**状态**：已修复（安装版需重新构建/打包后生效）。
+
+**现象**：Mac 上新建会话发送首条消息后，左侧栏该行先显示「空会话」，数秒后才变成 prompt 文本；Windows 上同一行的标签变化更晚（用户感知为「发完消息 5~6 秒侧栏才出现这个会话」）。
+
+**分诊**：②确认存量缺陷（自 pool 兜底行引入时 `firstMessage` 就写死空串，非本次改动引入）。
+
+**证据链**：`dev:browser` + 原始 CDP 在 1440×900 桌面视口驱动欢迎页发送（Windows、Chromium，修复前）：WS 帧在 271ms 收到 `session_created`、294/301ms 收到两帧 `session_list`，侧栏行 273ms 出现，标签为 `(empty session)`；1714ms 出现 `session_finished` 后的 `session_list` 刷新，标签才变成 prompt 文本。即：行本身约 0.3s 就出现，用户看到的「延迟」是**空标签持续到下一次列表刷新**——底座在首条 assistant entry 落盘前不建文件，落盘后的列表刷新要等 2s 轮询或 run 结束。宿主侧同路径实测：`create_session` → `session_created` 194–749ms、`session_list` 334–920ms，可排除「Windows 宿主建会话/推列表慢」。
+
+**根因**：`host/rpc/session.ts` 的 pool 兜底行 `firstMessage: ""` 是硬编码；`create_session` 返回后才 `refreshAllSessionLists`，而 prompt RPC 在 `session_created` 之后才由前端发出，所以首帧列表必然读不到 prompt。宿主内存 transcript 其实在 prompt 提交时已 push user 项（`rpc/prompt.ts`），只是兜底行没读它。
+
+**修复**：①兜底行 `firstMessage` 改取 `entry.transcript` 首条 user 文本（与 `pushPoolSnapshot` 同口径、同 80 字符截断）；②前端 `sessionLabel(s, fallbackFirst?)` 增加「本通道乐观首条 prompt」回退——`SessionRow` 对无 title/firstMessage 的行读取 `openSessions` 中该会话的首条 user 文本，使行一出现就带标签，不等宿主下一次列表帧（跨端：另一端无本地 transcript 时仍依赖 ①）。
+
+**验证**：新增 `scripts/sidebar-session-label.test.ts`（6 例：乐观回退生效、磁盘 firstMessage 优先、`(no messages)` 哨兵不压过回退、title 优先、附件块剔除、全空保留占位文案），与 `session-notice-render.test.ts` 同跑 10 pass；`bun run check` 全绿。CDP 复测（修复后，桌面视口）：行首次出现 298ms 且标签直接为首条 prompt，样本中不再出现 `(empty session)` 中间态。宿主探针：`prompt` 后 `list_sessions` 的 pending 行 `firstMessage="host probe prompt"`。
+
+**教训**：列表帧的组装时刻与业务意图要一起看——「会话已创建」的帧发出时，属于该会话的第一条用户内容往往还没到宿主；任何「先建行、后填内容」的展示都必须在行内留一条同源的本地回退，否则空占位会持续到下一次全量刷新（落盘轮询或 run 结束），在慢回复上就是数秒的空会话。
+
+### BUG-182: ACP 保护区把 `tailUserMessages` 当回溯起点，压缩恒被拒——10 条用户消息连带 10 个 turn（314K）进保护区
+
+**日期**：2026-11-22
+
+**状态**：已修复。
+
+**现象**：1M 窗口会话（01a201e2，34 条用户发言）调用 `compress_context` 必失败，报 `keep (0 tokens) + protected tail (314517 tokens) = 314517 > target 100000`。活跃区约 490K，其中 10 条用户消息本体只有 1,011 字符，其余是它们引出的 198 条 assistant（762K 字符）与 211 条 toolResult（123K 字符）。
+
+**根因**：`host/acp-runtime.ts` 的 `protectedZone()` 只在循环终止条件里用 `tailUserMessages`，而每轮回溯都把沿途的 result/assistant 组 `ids.add()` —— 于是「保护最近 N 条真实用户消息」实际是「保护区起点回溯到第 N 条用户消息」，等价于 `tailTurns: N`，把 N 个 turn 的 agent run 全部锁进保护区；`tailTokens: 5000` 被 floor 语义完全绕过（旧注释明确 "floor wins over the ceilings"）。10 个 turn 正好 314,517 tokens，超过默认 `target` 100K，校验在数学上无解。
+
+**修复**：保护区拆成两个不相交部分——①`tailTurns`/`tailTokens` 的连续尾段（组原子，切点不拆 tool 对）；②`tailUserMessages` 稀疏集合，只加入这 N 条 user 块本身，其后的 run 仍是压缩候选（与设置页文案「最近的 N 条你自己发的消息一定不被压缩」一致）。两者取并集，floor 不再扩大连续段。后备路径 `acp-fallback.ts` 需要单一连续切点，改为 `protectedZone(blocks, { userFloor: false })`，避免稀疏切点把保留区拉回到最早的受保护消息。
+
+**验证**：真实会话离线重放（splitBlocks + blob 真实尺寸 + deepseek-v3 Tokenizer，params 取 `omp-desktop.json`：tailTurns 2 / tailTokens 5000 / tailUserMessages 10）保护区 **6,715 tokens**（其中 10 条 user 块 1,038），活跃区 504,312 → 可折叠 497,597，`keep + protected ≤ target 100000` 成立。`bun run check` 全绿；ACP 单测 8 个文件 105 pass；10 个 `smoke-acp-*` 脚本全部通过（ephemeral 断言已按稀疏语义更新）。
+
+**教训**：凡是「下限/floor」类参数，必须区分「回溯深度」与「保护集合」——前者天然把中间内容全部圈进来，后者才是名字承诺的语义。用户可见文案（i18n）已经写明「消息本身不被压缩」，实现与文案不一致时以文案承诺为准。

@@ -14,8 +14,12 @@
 
 .hub-row.on { background: var(--panel); --hover-fill: var(--menu-hl); box-shadow: inset 0 0 0 1px var(--line); }
 
-/* Top block: avatar | name over model | status over elapsed. */
-.hub-top { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+/* Top block: avatar | name over model | status over elapsed. The identity column centers on
+   the face's height instead of hanging from the row top: the two rows pin their line boxes
+   below, so the block no longer follows the platform font. With `line-height: normal` the
+   Windows Latin fallback (a CJK face, ~1.48em leading against SF Pro's ~1.19) made the block
+   taller than the 36px face, which then read as sitting high. */
+.hub-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
 /* The tile face svg fills the slot; sizing only, the plate and the letter are gone. */
 .hub-avatar { flex: none; width: 36px; height: 36px; }
@@ -24,14 +28,17 @@
    right-side status column never wraps into them). */
 .hub-row-head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 auto; }
 
-.hub-row-head .hub-name { flex: none; }
+/* Pinned line boxes (font-independent block height, ~31px, both rows included) so the face's
+   centering above holds on Windows and macOS alike; see .hub-top. */
+.hub-row-head .hub-name { flex: none; line-height: 1.2; }
 
-.hub-row-head .hub-model { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
+.hub-row-head .hub-model { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; line-height: 1.25; }
 
 .hub-row-head .hub-role, .hub-row-head .hub-sep, .hub-row-head .hub-mdl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Right column: one line — the status dot rides left of the elapsed clock. */
-.hub-side { flex: none; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+/* Right column: one line — the status dot rides left of the elapsed clock. It stays on the
+   row's top edge (the identity column now centers inside the face's height). */
+.hub-side { flex: none; align-self: flex-start; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 
 .hub-clock { color: var(--faint); font-size: var(--ui-fs-sm); font-variant-numeric: tabular-nums; }
 

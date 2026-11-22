@@ -201,9 +201,9 @@ function ephemeralText(fx: Fixture): string {
 	assert.ok(!fIds.includes("e2") && !fIds.includes("e3"), "floor protects the latest 2 journaled user messages");
 	assert.ok(fIds.includes("e1"), "the block just past the floor stays a candidate");
 
-	// tailUserMessages floor: synthetic auto-continues also split into user
-	// blocks, so the floor counts real user inputs only and outranks the
-	// turn/token ceilings (it walks past them to reach N user messages).
+	// tailUserMessages is a sparse set, not a walk-back: it protects the latest
+	// N real user blocks on its own (synthetic auto-continues do not spend the
+	// quota), and the agent run after each protected message stays a candidate.
 	const tailBlocks: AcpBlockInfo[] = [
 		{ id: "u1", kind: "user", sourceId: "u1", tokens: 10, intent: "", userInput: true },
 		{ id: "a1", kind: "text", sourceId: "a1", tokens: 10, intent: "" },
@@ -218,14 +218,15 @@ function ephemeralText(fx: Fixture): string {
 		getEntries: () => [],
 		params: { tailUserMessages: 2, tailTurns: 1, tailTokens: 0 },
 	});
+	// Continuous tail (tailTurns 1) = u3+a3; sparse floor (2 real users) = u1+u3.
 	assert.deepEqual(
 		[...tailState.protectedZone(tailBlocks)].sort(),
-		["a1", "a2", "a3", "u1", "u2", "u3"],
-		"floor walks past the turn ceiling until 2 real user messages are protected",
+		["a3", "u1", "u3"],
+		"floor adds the latest real user blocks without pulling in their runs",
 	);
 	tailState.params.tailTurns = 0;
 	tailState.params.tailUserMessages = 1;
-	assert.deepEqual([...tailState.protectedZone(tailBlocks)].sort(), ["a3", "u3"], "floor alone ends the walk at N user messages");
+	assert.deepEqual([...tailState.protectedZone(tailBlocks)].sort(), ["u3"], "floor alone protects exactly the N real user blocks");
 
 	// Multi-round convergence: compress each round's full manifest until the
 	// tier drops; exempted blocks re-enter once the big ones leave (§7).

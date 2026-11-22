@@ -26,6 +26,10 @@ const roles = [
   { id: "vision", builtin: true, section: "chat", name: "Vision", tag: null, value: "@smol", resolved: "prov/chat-m", resolvedName: "Chat M" },
   // slow pointing at a concrete model absent from the catalog — hint stays
   { id: "slow", builtin: true, section: "chat", name: "Slow", tag: null, value: "ghost/gone-m", resolved: null, resolvedName: null },
+  // built-in roles with no ROLE_DESC_KEYS entry used to fall back to the custom-role
+  // blurb and the trash button; the description and the builtin flag must both hold
+  { id: "memory", builtin: true, section: "chat", name: "Memory", tag: "MEMORY", value: "prov/chat-m", resolved: "prov/chat-m", resolvedName: "Chat M" },
+  { id: "widget", builtin: true, section: "chat", name: "Job widgets", tag: "WIDGET", value: null, resolved: null, resolvedName: null },
 ];
 useAppStore.setState({ modelCatalog: catalog, modelRoles: roles });
 setBump({ mpRolesView: true, mpAddView: false, mpCycleView: false });
@@ -45,6 +49,20 @@ try {
   assert(!visionText.includes("不在当前可用模型中"), `vision 引用值不应显示警告: ${visionText}`);
   assert(visionText.includes("图像 / 视觉理解任务"), `vision 行应显示角色描述: ${visionText}`);
   assert(slowText.includes("已配置 ghost/gone-m"), `具体模型缺目录仍应显示警告: ${slowText}`);
+  // Built-in rows (memory/widget) must read as built-ins on both surfaces: blurb + controls
+  const memoryText = rowText("memory");
+  const widgetText = rowText("widget");
+  assert(memoryText.includes("记忆后端的写入与检索模型"), `memory 行应显示内置描述: ${memoryText}`);
+  assert(widgetText.includes("后台任务小部件（Job widget）的规格生成模型"), `widget 行应显示内置描述: ${widgetText}`);
+  for (const [id, text] of [["memory", memoryText], ["widget", widgetText]] as const) {
+    assert(!text.includes("自定义角色"), `${id} 行不应显示自定义角色: ${text}`);
+    const row = [...host.querySelectorAll(".mp-role-row")].find((r) => r.textContent?.includes(text));
+    assert(row && !row.querySelector(".skill-trash-btn"), `${id} 行不应出现垃圾桶删除按钮`);
+  }
+  const memoryRow = [...host.querySelectorAll(".mp-role-row")].find((r) => r.textContent?.includes(memoryText));
+  assert(memoryRow?.querySelector(".mp-role-clear"), "已配置的 memory 行应出现清除按钮");
+  console.log(`memory 行: ${memoryText}`);
+  console.log(`widget 行: ${widgetText}`);
   console.log(`vision(@smol) 行: ${visionText}`);
   console.log(`slow(ghost/gone-m) 行: ${slowText}`);
   console.log("✓ 角色行警告冒烟通过：引用值不提示、缺目录具体模型保留提示");

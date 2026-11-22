@@ -33,8 +33,9 @@ export interface AcpParams {
 	/** Protected tail: at least this many recent tokens stay uncompressed (0 = off). */
 	tailTokens: number;
 	/**
-	 * Protected tail floor: the walk always reaches back to the latest N real
-	 * user inputs, even past the turn/token limits (0 = off). Counts role user
+	 * Sparse user protection: the latest N real user inputs stay uncompressed on
+	 * their own, unioned with the continuous tail above — the agent run each of
+	 * them started stays a compression candidate (0 = off). Counts role user
 	 * messages only — synthetic auto-continues and developer injections also
 	 * split into user blocks but are not user requests.
 	 */

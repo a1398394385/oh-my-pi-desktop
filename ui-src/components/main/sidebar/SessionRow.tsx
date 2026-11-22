@@ -171,6 +171,17 @@ export default function SessionRow({ s, sub, showRepo, pinnedList, rowKey, renam
   // Pool-eviction notice: the store lights this path up for 1s on session_unload (below the
   // row swaps it in over the title instead of raising a bottom toast)
   const unloaded = useAppStore((st) => st.unloadedPaths.has(s.path));
+  // Fresh-session label source: the host's pool-fallback row carries firstMessage:"" (the
+  // create_session list frame is built before the prompt RPC lands), and the next list
+  // refresh only happens after the first assistant entry persists. This channel's optimistic
+  // transcript already holds the prompt, so the row shows it instead of "(empty session)".
+  const localFirstPrompt = useAppStore((st) => {
+    // Only unlabelled rows pay the transcript walk: a persisted row already carries
+    // title/firstMessage from the disk scan.
+    if (s.title || (s.firstMessage && s.firstMessage !== "(no messages)")) return "";
+    for (const item of st.openSessions.get(s.path)?.items ?? []) if (item.role === "user") return item.text;
+    return "";
+  });
   const [confirmingArchive, setConfirmingArchive] = useState(false);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Drag state: a press only becomes a drag past 5px, so click-to-open and double-click
@@ -188,7 +199,7 @@ export default function SessionRow({ s, sub, showRepo, pinnedList, rowKey, renam
   // Title-slot carousel: the eviction notice and the title swap both ways through the same
   // slide (in from the right, where the eject button sits), so the outgoing line is kept one
   // beat while the two cross. Only an `unloaded` flip animates — plain title updates don't.
-  const rowText = unloaded ? t("sidebar.unloadedNotice") : sessionLabel(s) + (showRepo ? `  ·  ${s.repo}` : "");
+  const rowText = unloaded ? t("sidebar.unloadedNotice") : sessionLabel(s, localFirstPrompt) + (showRepo ? `  ·  ${s.repo}` : "");
   // Adjust-state-during-render (React's own pattern): the flip and its `sliding` class must
   // land in ONE paint. Driving this from an effect showed the final text for a frame before
   // the slide started — that read as an instant swap.
@@ -320,7 +331,7 @@ export default function SessionRow({ s, sub, showRepo, pinnedList, rowKey, renam
       setGhost(null);
       swallowClickRef.current = true; // the releasing pointerup still produces a click on the row
       composerAt(ev.clientX, ev.clientY)?.dispatchEvent(
-        new CustomEvent("omp:insert-session", { detail: { path: s.path, title: sessionLabel(s) } }),
+        new CustomEvent("omp:insert-session", { detail: { path: s.path, title: sessionLabel(s, localFirstPrompt) } }),
       );
     }
     function onCancel() {
@@ -485,7 +496,7 @@ export default function SessionRow({ s, sub, showRepo, pinnedList, rowKey, renam
       {ghost && (
         <div className="sess-drag-float" style={{ left: ghost.x + 12, top: ghost.y + 8 }}>
           <Icon name="comment" size={14} />
-          <span>{sessionLabel(s)}</span>
+          <span>{sessionLabel(s, localFirstPrompt)}</span>
         </div>
       )}
     </div>

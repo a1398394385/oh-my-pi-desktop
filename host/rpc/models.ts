@@ -2,12 +2,12 @@
 // enable/disable (set_enabled_model), role read/write, catalog snapshots and
 // the provider list. Moved over from the main.ts message dispatch (third
 // slice).
-import { authPolicyFor, formatModelRoleAlias, getKnownRoleIds, getRoleInfo, resolveModelRoleValue } from "../bootstrap.ts";
+import { authPolicyFor, formatModelRoleAlias, getKnownRoleIds, getRoleInfo, resolveModelRoleValue, MODEL_ROLE_IDS } from "../bootstrap.ts";
 import { completeSimple } from "@oh-my-pi/pi-ai";
 import type { ConfiguredThinkingLevel } from "@oh-my-pi/pi-tui/thinking";
-import { H, sessions, enabledDefaults, sendSessionState } from "../state.ts";
+import { H, sessions, enabledDefaults, sendSessionState, eachUiWs } from "../state.ts";
 import { modelCatalog, modelRolesPayload, rebuildScopedModels, capabilityKeysPayload, CAPABILITY_AUTH_IDS, searchAvailabilityPayload } from "../models.ts";
-import { modelsFrame } from "../frames.ts";
+import { modelsFrame, pushSettings } from "../frames.ts";
 import { listAllProviders } from "../limits/index.ts";
 import { collectUsageStats } from "../stats.ts";
 import { hostI18n } from "../i18n/host.ts";
@@ -172,8 +172,40 @@ export const modelsHandlers: Record<string, RpcHandler> = {
       throw new Error(hostI18n.t("errors.model.roleKindMismatch", { role, model: value }));
     }
     H.settings.setModelRole(role, value);
+    // Reference cleanup rides along with deletion: once a custom role is gone the
+    // base stops reading "@name" as a role alias (getModelRoleAlias -> undefined)
+    // and parses it as a literal model pattern, so the referencing role resolves to
+    // nothing instead of taking its unconfigured path. Clear those built-in
+    // assignments so the role falls back normally.
+    const deletingCustom = !value && !(MODEL_ROLE_IDS as readonly string[]).includes(role);
+    const clearedRefs: string[] = [];
+    if (deletingCustom) {
+      for (const builtin of MODEL_ROLE_IDS as readonly string[]) {
+        const current = H.settings.getModelRole(builtin);
+        if (current && referencesRole(current, role)) {
+          H.settings.setModelRole(builtin, undefined);
+          clearedRefs.push(builtin);
+        }
+      }
+    }
+    // Quick-switch slot of a deleted custom role must go too: getKnownRoleIds folds
+    // cycleOrder ids back into the known set, so a stale entry would resurrect the
+    // role on the roles page and keep a dead cycle slot.
+    const order = settingsGet(H.settings, "cycleOrder");
+    const dropFromCycle = deletingCustom && Array.isArray(order) && order.includes(role);
+    if (dropFromCycle) settingsSet(H.settings, "cycleOrder", (order as string[]).filter((id) => id !== role));
     await H.settings.flush();
-    ws.send(JSON.stringify({ type: "model_roles", roles: modelRolesPayload() }));
+    const roleFrame = JSON.stringify({ type: "model_roles", roles: modelRolesPayload() });
+    if (dropFromCycle || clearedRefs.length > 0) {
+      // cycleOrder/modelRoles are settings values every surface reads (cycle editor,
+      // composer menu preview), and the roles snapshot must lose the role on the
+      // other UI as well
+      rebuildScopedModels();
+      pushSettings();
+      eachUiWs((w) => w.send(roleFrame));
+    } else {
+      ws.send(roleFrame);
+    }
   },
   // Single-model connectivity test (settings page model row "test" button):
   // sends one minimal completion through the base's full protocol stack —
@@ -267,3 +299,13 @@ export const modelsHandlers: Record<string, RpcHandler> = {
     ws.send(JSON.stringify({ type: "search_availability", availability: await searchAvailabilityPayload() }));
   },
 };
+
+/** Whether a configured role value points at `role` through an alias pattern
+ *  ("@role" or the legacy "pi/role", optionally thinking-suffixed). The UI writes
+ *  single selectors; comma lists only occur in hand-edited settings. */
+function referencesRole(value: string, role: string): boolean {
+  return value.split(",").some((pattern) => {
+    const match = /^(?:@|pi\/)([A-Za-z0-9_-]+)/.exec(pattern.trim());
+    return match?.[1] === role;
+  });
+}

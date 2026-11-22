@@ -10,6 +10,7 @@ import type { createAgentSession } from "./bootstrap.ts";
 import type { KeepaliveState } from "./keepalive.ts";
 import type { AuthStorage } from "@oh-my-pi/pi-ai";
 import { hostI18n } from "./i18n/host.ts";
+import { normalizePathForComparison } from "@oh-my-pi/pi-utils";
 
 // ---------- Session pool types (declared up front for profile-switch cleanup) ----------
 // TranscriptItem/TurnUsage moved to the wire contract (wire/payloads.ts, A10) as
@@ -193,6 +194,14 @@ export type PoolEntry = {
 // key = the sessionId the frontend holds
 export const sessions = new Map<string, PoolEntry>();
 
+/** Match the physical journal, including locations abandoned by a persistence
+ * move. Windows scans return on-disk casing while a live entry can retain the
+ * request casing; exact-string matching forks a second writer over one file. */
+export function sessionEntryMatchesPath(entry: { path: string; previousPaths?: string[] }, candidate: string): boolean {
+  const matches = (p: string) => normalizePathForComparison(p) === normalizePathForComparison(candidate);
+  return matches(entry.path) || (entry.previousPaths?.some(matches) ?? false);
+}
+
 /**
  * Resolve a pooled session by FILE PATH — the only stable address. The pool key
  * is a runtime UUID and the on-disk id is re-minted over a session's life (see
@@ -202,7 +211,7 @@ export const sessions = new Map<string, PoolEntry>();
  */
 export function findPooledSession(path: string): PoolEntry | undefined {
   for (const entry of sessions.values()) {
-    if (entry.path === path || entry.previousPaths.includes(path)) return entry;
+    if (sessionEntryMatchesPath(entry, path)) return entry;
   }
   return undefined;
 }

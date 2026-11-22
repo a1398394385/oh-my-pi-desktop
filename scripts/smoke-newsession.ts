@@ -122,6 +122,15 @@ const pendingRow = ((list.projects ?? []) as Array<{ sessions?: Array<{ path?: s
   .find((s) => s.path === created1.path);
 assert(pendingRow?.pending === true, "兜底行带 pending:true（id 为池 UUID，非磁盘 session id）");
 
+// ---- Assertion 3c: Windows case-variant paths reuse the live pool entry ----
+if (process.platform === "win32") {
+  const variant = created1.path.replace(/^[a-zA-Z]/, (drive) => drive === drive.toUpperCase() ? drive.toLowerCase() : drive.toUpperCase());
+  const mark3 = frames.length;
+  ws.send(JSON.stringify({ type: "load_session", path: variant }));
+  const reopened = await waitType("session_created", mark3).catch((e) => fail(String(e)));
+  assert(reopened.sessionId === created1.sessionId && reopened.path === created1.path, "Windows 大小写变体路径复用原池条目，不创建第二个写入者");
+}
+
 // ---- Assertion 4: reload_settings' models frame also carries config defaults (the refetch path when clicking new) ----
 const mark4 = frames.length;
 ws.send(JSON.stringify({ type: "reload_settings" }));

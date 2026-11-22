@@ -23,7 +23,11 @@ interface SessionLabelLike {
 
 // Inlined attachment blocks (host-side @ session references, pasted files) are prompt
 // framing, not what the user said: splitQuote cuts them (and any truncated tail).
-export function sessionLabel(s: SessionLabelLike): string {
+// fallbackFirst: this channel's own optimistic first prompt. Fresh sessions have no disk
+// row yet, and the host's pool-fallback row ships firstMessage:"" (the list frame is built
+// before the prompt RPC lands), so without it a just-created row reads "(empty session)"
+// until the next list refresh — which waits for the first persisted assistant entry.
+export function sessionLabel(s: SessionLabelLike, fallbackFirst?: string): string {
   // The base scanner stamps this sentinel when its 4 KB prefix window holds no message
   // entry (dense custom injections push the first message past it). It is not a title.
   // The first message carries the @path lines a path attachment appended; they are chips in
@@ -31,7 +35,8 @@ export function sessionLabel(s: SessionLabelLike): string {
   // was nothing but an @ session reference carries that block verbatim — not a title either.
   const first =
     s.firstMessage === "(no messages)" ? "" : atMentions(splitQuote(s.firstMessage ?? "").body).text;
-  return splitQuote(s.title ?? "").body || first || t("sidebar.emptySession");
+  const fallback = fallbackFirst ? atMentions(splitQuote(fallbackFirst).body).text : "";
+  return splitQuote(s.title ?? "").body || first || fallback || t("sidebar.emptySession");
 }
 
 // Copy to clipboard (replica of shell.js copyText, incl. the WKWebView insecure-context fallback)

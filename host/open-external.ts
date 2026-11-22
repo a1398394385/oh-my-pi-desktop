@@ -12,15 +12,21 @@
  */
 import { safeStderr } from "./stderr.ts";
 
+// A host launched from an Electron process running as Node inherits ELECTRON_RUN_AS_NODE=1.
+// Handing it to the app ShellExecute / open spawns (VS Code as the default editor, for one)
+// makes that app start as `node <file>` instead of the GUI.
+const CHILD_ENV: Record<string, string | undefined> = { ...process.env };
+delete CHILD_ENV.ELECTRON_RUN_AS_NODE;
+
 export function openExternal(target: string): void {
   if (!target) return;
   try {
     if (process.platform === "win32") {
-      Bun.spawn(["rundll32", "url.dll,FileProtocolHandler", target], { stdout: "ignore", stderr: "ignore" });
+      Bun.spawn(["rundll32", "url.dll,FileProtocolHandler", target], { stdout: "ignore", stderr: "ignore", env: CHILD_ENV });
     } else if (process.platform === "darwin") {
-      Bun.spawn(["open", target], { stdout: "ignore", stderr: "ignore" });
+      Bun.spawn(["open", target], { stdout: "ignore", stderr: "ignore", env: CHILD_ENV });
     } else {
-      Bun.spawn(["xdg-open", target], { stdout: "ignore", stderr: "ignore" });
+      Bun.spawn(["xdg-open", target], { stdout: "ignore", stderr: "ignore", env: CHILD_ENV });
     }
   } catch (err) {
     // Still best-effort for the caller, but a silent failure left the user staring
