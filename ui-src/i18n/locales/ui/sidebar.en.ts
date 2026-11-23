@@ -24,6 +24,7 @@ export const sidebarEn = {
   localTag: "Local",
   remoteTag: "Remote",
   updatedAgo: "Updated {{time}}",
+  home: "Home",
   settings: "Settings",
   updateReady: "Update {{version}}",
   updateReadyHint: "Open settings to download and install",

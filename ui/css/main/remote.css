@@ -18,7 +18,7 @@
     max-width: none;
     flex: 1 1 auto;
   }
-  #sidebar > :not(.side-collapse) { width: 100%; }
+  #sidebar > * { width: 100%; }
   #right {
     margin: var(--shell-gap) 12px;
   }
@@ -87,9 +87,6 @@
   /* Remote clients get the compact phone header inset; macOS desktop windows keep
      the 40px traffic-light clearance from sidebar.css. */
   #sidebar.ms-remote { padding-top: 10px; }
-  /* The footer (avatar icon + profile name + settings) is desktop chrome: the profile
-     name lives in the header card on phones and remote has no settings entry. */
-  #sidebar .side-foot { display: none; }
 
   #sidebar > .ms-head {
     flex: none;

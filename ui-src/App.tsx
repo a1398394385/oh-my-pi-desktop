@@ -11,6 +11,8 @@ import BottomTerminal from "./components/main/BottomTerminal";
 // counterparts; full capabilities (resizer drag/zoom) are noted in IMPLEMENTATION_PLAN.
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import TitleBar from "./components/main/TitleBar";
+import ActivityRail from "./components/main/ActivityRail";
 import Sidebar from "./components/main/sidebar/Sidebar";
 import RightPanel from "./components/main/right/RightPanel";
 import Settings from "./components/settings/Settings";
@@ -43,6 +45,7 @@ export default function App() {
   }, []);
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const rightCollapsed = useAppStore((s) => s.rightCollapsed);
+  const settingsOpen = useAppStore((s) => s.settingsOpen);
   const narrow = useAppStore((s) => s.narrow);
   const mobileCol = useAppStore((s) => s.mobileCol);
   const kickedByOther = useAppStore((s) => s.kickedByOther);
@@ -51,36 +54,50 @@ export default function App() {
   // remembered zoom to the freshly mounted page (sidebar/main/right).
   useEffect(() => {
     applyZoom();
-  }, [narrow, mobileCol]);
+  }, [narrow, mobileCol, settingsOpen]);
   return (
     <>
       {/* Narrow (remote phones/tablets): one page at a time, ZCode-style — session list,
           chat and right panel each replace the previous page (spec §4.3). No persistent
           bottom tab bar and no floating drawer. */}
       {narrow ? (
-        mobileCol === "left" ? (
-          <Sidebar collapsed={false} />
-        ) : mobileCol === "right" ? (
-          <RightPanel collapsed={false} />
-        ) : (
-          <MainColumn />
-        )
-      ) : (
         <>
-          <Sidebar collapsed={sidebarCollapsed} />
-          <div id="left-resizer" className="resizer" title={t("misc.dragResize")} hidden={sidebarCollapsed}></div>
-          {/* Center card + bottom terminal card stacked with the shell gap; the right panel
-              spans the full height beside them. */}
-          <div id="center">
+          {mobileCol === "left" ? (
+            <Sidebar collapsed={false} />
+          ) : mobileCol === "right" ? (
+            <RightPanel collapsed={false} />
+          ) : (
             <MainColumn />
-            <BottomTerminal />
-          </div>
-          <div id="right-resizer" className="resizer" title={t("misc.dragResize")} hidden={rightCollapsed}></div>
-          <RightPanel collapsed={rightCollapsed} />
+          )}
+          {/* Remote clients get no settings surface (spec §4.2); host denylist is the backstop. */}
+          {!REMOTE && <Settings />}
         </>
+      ) : (
+        <div id="shell">
+          <TitleBar />
+          <div id="stage-row">
+            <ActivityRail />
+            <div id="stage">
+              {!settingsOpen && (
+                <>
+                  <Sidebar collapsed={sidebarCollapsed} />
+                  <div id="left-resizer" className="resizer" title={t("misc.dragResize")} hidden={sidebarCollapsed}></div>
+                  {/* Center card + bottom terminal card stacked with the shell gap; the right panel
+                      spans the full height beside them. */}
+                  <div id="center">
+                    <MainColumn bare />
+                    <BottomTerminal />
+                  </div>
+                  <div id="right-resizer" className="resizer" title={t("misc.dragResize")} hidden={rightCollapsed}></div>
+                  <RightPanel collapsed={rightCollapsed} />
+                </>
+              )}
+              {/* Remote clients get no settings surface (spec §4.2); host denylist is the backstop. */}
+              {!REMOTE && <Settings />}
+            </div>
+          </div>
+        </div>
       )}
-      {/* Remote clients get no settings surface (spec §4.2); host denylist is the backstop. */}
-      {!REMOTE && <Settings />}
       <SearchPalette />
       <CollabDialog />
       {/* Takeover outranks every page: the stale app underneath stays mounted but blocked */}

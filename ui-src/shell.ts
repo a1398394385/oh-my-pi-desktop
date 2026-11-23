@@ -177,14 +177,17 @@ function applyHeldSidebarWidth(): void {
 }
 
 export function attachResizer(handleId: string, cssVar: string, min: number, invert: boolean, maxPct?: number): void {
-  const panel = handleId === "left-resizer" ? document.getElementById("sidebar") : document.getElementById("right");
-  if (!panel) return;
   const apply = (w: number) => document.documentElement.style.setProperty(cssVar, w + "px");
   try {
     const saved = localStorage.getItem("omp-w-" + cssVar);
     if (saved) apply(Math.max(min, +saved));
   } catch {}
-  document.getElementById(handleId)?.addEventListener("mousedown", (e) => {
+  // Event delegation on document so drag resizing survives stage column remounts (entering/leaving settings).
+  document.addEventListener("mousedown", (e) => {
+    const target = e.target as Element | null;
+    if (target?.id !== handleId) return;
+    const panel = handleId === "left-resizer" ? document.getElementById("sidebar") : document.getElementById("right");
+    if (!panel) return;
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
@@ -198,6 +201,7 @@ export function attachResizer(handleId: string, cssVar: string, min: number, inv
     const move = (ev: MouseEvent) => {
       const dx = (ev.clientX - startX) / effZoom();
       const wWin = document.documentElement.clientWidth || window.innerWidth || 1000;
+      const railW = document.getElementById("rail")?.offsetWidth ?? 0;
       // The center card keeps a minimum width of 30% of the app total width
       // (still compressible down to 30%)
       const minMainW = Math.max(240, Math.floor(wWin * 0.30));
@@ -205,7 +209,7 @@ export function attachResizer(handleId: string, cssVar: string, min: number, inv
       const otherW = (otherPanel && !otherPanel.classList.contains("collapsed")) ? otherPanel.offsetWidth : 0;
       const totalGaps = 32;
       const maxAllowed = Math.min(
-        Math.max(min, wWin - minMainW - otherW - totalGaps),
+        Math.max(min, wWin - railW - minMainW - otherW - totalGaps),
         maxPct ? Math.floor(wWin * maxPct) : Infinity,
       );
 
@@ -287,19 +291,8 @@ export function bindColResizer(): void {
 }
 
 // ---------- Cmd +/-/0 and native menu zoom ----------
-// Only the four top containers are zoomed (sidebar / main / right / settings):
-// zooming the whole body would double-scale position:fixed menus, misplacing
-// the rendered context menus / theme menus and their click hit targets.
-// (zoomTargets is lazily initialized: the targets do not exist before App mounts)
-let zoomTargets: (HTMLElement | null)[] | null = null;
-
-// Native macOS traffic lights: window points, while style.zoom scales every CSS px.
-// tauri.conf.json's trafficLightPosition is applied once at window creation, so the
-// lights must be re-placed whenever the zoom changes — the top-left blank strip they
-// sit in is CSS-scaled and they have to stay on its center line.
-// #navNew's viewport top is the strip's bottom edge in points (getBoundingClientRect
-// reports the outer, unzoomed space even inside a style.zoom subtree); wry's placement
-// puts the button center at y − 2.2 points, hence the offset back.
+// Only the top-level shell containers are zoomed: zooming the whole body would
+// double-scale position:fixed menus, misplacing rendered context menus and hit targets.
 const TRAFFIC_CENTER_BIAS = 2.2;
 // Optical nudge: the geometric center of the strip reads too high next to the
 // sidebar toggle glyph, so the lights sit 3pt lower. Must stay in sync with
@@ -308,24 +301,22 @@ const TRAFFIC_OPTICAL_OFFSET = 3;
 function syncTrafficLights(): void {
   const invoke = window.__TAURI__?.core?.invoke;
   if (!IS_MAC || !invoke) return;
-  const stripBottom = document.getElementById("navNew")?.getBoundingClientRect().top ?? 50 * effZoom();
-  void invoke("set_traffic_light_y", { y: stripBottom / 2 + TRAFFIC_CENTER_BIAS + TRAFFIC_OPTICAL_OFFSET });
+  const tbBottom = document.getElementById("titlebar")?.getBoundingClientRect().bottom ?? 48 * effZoom();
+  void invoke("set_traffic_light_y", { y: tbBottom / 2 + TRAFFIC_CENTER_BIAS + TRAFFIC_OPTICAL_OFFSET });
 }
 
 export function applyZoom(): void {
-  // Re-resolve when a target is missing or detached: App can remount after a
-  // language/key change (Root renders <App key={lang}>), leaving the cached
-  // nodes orphaned and silently dropping every later zoom write
-  if (!zoomTargets || zoomTargets.some((el) => !el || !el.isConnected))
-    zoomTargets = [
-      document.getElementById("sidebar"),
-      // Zoom the center COLUMN (#center wraps the chat card and the bottom dock), not the
-      // chat card alone: a zoomed node's own margins scale with it, so #right's shell-gap
-      // would drift inward against an unscaled #center. Narrow layouts render #main bare.
-      document.getElementById("center") ?? document.getElementById("main"),
-      document.getElementById("right"),
-      document.getElementById("settings"),
-    ];
+  const zoomTargets = [
+    document.getElementById("titlebar"),
+    document.getElementById("rail"),
+    document.getElementById("sidebar"),
+    // Zoom the center COLUMN (#center wraps the chat card and the bottom dock), not the
+    // chat card alone: a zoomed node's own margins scale with it, so #right's shell-gap
+    // would drift inward against an unscaled #center. Narrow layouts render #main bare.
+    document.getElementById("center") ?? document.getElementById("main"),
+    document.getElementById("right"),
+    document.getElementById("settings"),
+  ];
   // style.zoom is a non-standard property (absent from TS lib.dom): assert the
   // write, semantics unchanged from the original. The narrow baseline folds in here:
   // phone zoom level 100% renders the 80% size the phone layout was tuned at.
@@ -488,8 +479,6 @@ export function initShell(): void {
   // happy-dom smoke (Node event loop) it does not block process exit
   const colMaxTimer = setInterval(updateContentColMax, 2000) as unknown as { unref?: () => void };
   colMaxTimer.unref?.();
-  const mainEl = document.getElementById("main");
-  if (mainEl && typeof ResizeObserver !== "undefined") new ResizeObserver(updateRailVisibility).observe(mainEl);
   document.addEventListener("keydown", (e) => {
     // The zoom modifier is exclusive: Ctrl on Windows (the Win key is too
     // system-occupied), ⌘ on macOS

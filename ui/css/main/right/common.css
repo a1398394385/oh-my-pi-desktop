@@ -62,12 +62,14 @@
 
 .rtab:hover { background: var(--hover-fill); color: var(--text); }
 
-/* active: plate highlight + brighter text. The right panel's tab strip uses its own flat plate
-   (--rtab-on, not the raised --panel-2); the higher specificity also pins it through hover, so
-   the shown tab never lights up like a hovered background one. */
+/* active: plate highlight + brighter text. Inside #right (narrow mode) the card face uses
+   --rtab-on; inside #tb-right-zone (desktop titlebar chassis) it uses --select to stay
+   distinct from hover (--panel-2) and match other active items on --base. */
 .rtab.on { background: var(--panel-2); color: var(--text); }
 
 #right .rtab.on { background: var(--rtab-on); }
+
+#tb-right-zone .rtab.on { background: var(--select); }
 
 .rtab.drag-over { background: var(--panel-2); }
 
