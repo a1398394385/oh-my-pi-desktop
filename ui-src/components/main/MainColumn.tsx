@@ -5,7 +5,7 @@ import { useAppStore } from "../../store";
 import { addIncomingFiles } from "../../lib/incoming-files";
 import Icon from "../../Icon";
 import { bashAccentColor, sessionAccentColor } from "../../lib/session-color";
-import { toggleSidebar, toggleRightPanel, bindColResizer } from "../../shell";
+import { toggleRightPanel, bindColResizer, updateRailVisibility } from "../../shell";
 import MainHeader from "./MainHeader";
 import Welcome from "./WelcomePage";
 import MessagePage from "./chat/MessagePage";
@@ -24,8 +24,9 @@ import SessionNotice from "../composer/SessionNotice";
 import ConnBanner from "./ConnBanner";
 import ModelFallbackNotice from "./ModelFallbackNotice";
 
-export default function MainColumn() {
+export default function MainColumn({ bare = false }: { bare?: boolean }) {
   const { t } = useTranslation();
+  const mainRef = useRef<HTMLElement>(null);
   const isCreatingNew = useAppStore((s) => s.isCreatingNew);
   const automationsOpen = useAppStore((s) => s.automationsOpen);
   const gitManage = useAppStore((s) => s.gitManage);
@@ -165,11 +166,21 @@ export default function MainColumn() {
       for (const sub of subs) void sub.then((un) => un());
     };
   }, []);
+  // Bind rail visibility observer on each #main mount so leaving and re-entering the stage restores it.
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    updateRailVisibility();
+    const ro = new ResizeObserver(updateRailVisibility);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // The session's accent is published on <main> (not just the dock) so the message column
   // resolves the same --ring-focus the input edge shows; see the lit speaker button.
   return (
       <main
         id="main"
+        ref={mainRef}
         style={accent ? ({ "--session-accent": accent } as CSSProperties) : undefined}
         onDragEnter={(e) => {
           if (!e.dataTransfer.types.includes("Files")) return;
@@ -194,7 +205,7 @@ export default function MainColumn() {
           void addIncomingFiles([...e.dataTransfer.files]);
         }}
       >
-        <MainHeader onToggleSidebar={toggleSidebar} onToggleRight={toggleRightPanel} />
+        {!bare && <MainHeader onToggleRight={toggleRightPanel} />}
         <ConnBanner />
         {gitManage ? (
           <GitPage />

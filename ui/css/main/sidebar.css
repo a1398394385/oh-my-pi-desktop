@@ -1,18 +1,4 @@
 .proj-add-pop .inp { width: 250px; min-width: 0; }
-.side-foot .icon-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-.side-foot .icon-btn svg {
-  width: 17px;
-  height: 17px;
-  display: block;
-}
 .arch-head .caret {
   flex: none; font-size: var(--ui-fs-xs); color: var(--faint); width: 10px;
   display: inline-flex; align-items: center;
@@ -22,16 +8,14 @@
 #sidebar {
   /* the column container forms its own stacking context: popovers inside cap here, so the settings center/notifications can cover them full-screen */
   isolation: isolate;
-  position: relative; /* anchor for the top-right collapse button */
+  position: relative;
   width: var(--left-w, 240px);
   min-width: 0;
   max-width: var(--left-w, 240px);
   background: transparent;
   display: flex; flex-direction: column;
   min-height: 0;
-  /* 48px blank top strip: same height as the center/right header bars; carries no
-     bottom divider (the two card headers keep theirs) */
-  padding: 48px 0 var(--shell-gap);
+  padding: var(--shell-gap) 0;
   flex: none;
   overflow: hidden;
   opacity: 1;
@@ -44,36 +28,9 @@
               opacity var(--dur-base) var(--swift),
               visibility var(--dur-base);
 }
-/* collapse toggle pinned to the sidebar's top-right corner (vertically centered
-   in the 48px top strip, 6px inset like .sp-head) */
-#sidebar > .side-collapse {
-  position: absolute;
-  top: 11px;
-  right: 6px;
-  flex: none;
-}
-/* macOS: park it right of the native traffic lights, on their center line —
-   the collapsed-state expand button (#sidebarToggle) reuses the same coords */
-html[data-platform="macos"] #sidebar > .side-collapse {
-  position: fixed;
-  right: auto;
-  left: var(--top-toggle-left);
-  top: var(--top-toggle-top);
-}
-/* Windows: no traffic lights to clear, so the button lives in the window's top-left
-   corner. 14px puts it inside the center card's left edge (8px shell gap + 6px) rather
-   than straddling that edge; the collapsed-state expand button (#sidebarToggle) reuses
-   these exact viewport coords (center.css), which is what makes the sidebar toggle in
-   place without moving the mouse. */
-html[data-platform="windows"] #sidebar > .side-collapse {
-  position: fixed;
-  right: auto;
-  left: calc(14px / var(--ui-zoom, 1));
-  top: calc(19px / var(--ui-zoom, 1));
-}
 /* inputs inside the sidebar (rename/new project) regain selection and editing */
 #sidebar input, #sidebar textarea { user-select: text; -webkit-user-select: text; }
-#sidebar > :not(.side-collapse) {
+#sidebar > * {
   width: var(--left-w, 240px);
   flex-shrink: 0;
   box-sizing: border-box;
@@ -532,35 +489,6 @@ body:has(#sidebar.collapsed) #left-resizer {
   color: var(--faint); font-size: var(--ui-fs-sm); padding: 4px 10px 4px 34px; cursor: pointer;
 }
 .more-link:hover, .more-link:focus-visible { color: var(--text); }
-.side-foot {
-  flex: none;
-  height: 52px;
-  padding: 0 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-}
-/* Startup update badge: replaces the profile name in the footer, so it keeps the
-   same weight/size as that label and uses the accent as the only colour cue. */
-.update-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  border: 0;
-  background: none;
-  padding: 0;
-  cursor: pointer;
-  color: var(--accent);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1;
-  text-align: left;
-}
-.update-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.update-pill svg { flex: none; }
-.update-pill:hover { text-decoration: underline; }
 .avatar {
   width: 34px;
   height: 34px;

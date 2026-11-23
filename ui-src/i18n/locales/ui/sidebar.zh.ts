@@ -24,6 +24,7 @@ export const sidebarZh = {
   localTag: "本地",
   remoteTag: "远程",
   updatedAgo: "更新于 {{time}}",
+  home: "主页",
   settings: "设置",
   updateReady: "新版本 {{version}}",
   updateReadyHint: "打开设置，下载并安装",

@@ -2,6 +2,299 @@
   flex: 1;
   display: flex;
   min-width: 0;
+  min-height: 0;
+}
+
+/* ── unified desktop shell (TitleBar + stage row with ActivityRail + stage) ── */
+#shell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: transparent;
+}
+
+#titlebar {
+  height: 48px;
+  flex: none;
+  position: relative;
+  z-index: 70;
+  display: flex;
+  align-items: stretch;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#titlebar button,
+#titlebar input,
+#titlebar .menu,
+#titlebar .sp-pop {
+  -webkit-app-region: no-drag;
+}
+
+.tb-zones {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.tb-rail-spacer {
+  width: var(--rail-w, 54px);
+  flex: none;
+}
+
+.tb-side {
+  width: var(--left-w, 240px);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 10px;
+  min-width: 0;
+  transition: width var(--dur-base) var(--swift);
+}
+
+.tb-profile {
+  font-size: var(--ui-fs-md);
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  line-height: 1;
+}
+
+.tb-side-toggle {
+  flex: none;
+}
+
+body:has(#sidebar.collapsed) .tb-side {
+  width: auto;
+  padding-right: 4px;
+}
+
+/* macOS traffic lights hover over the top-left corner; push profile + toggle clear of them. */
+html[data-platform="macos"] .tb-side {
+  padding-left: max(10px, calc(var(--top-toggle-left) + 8px - var(--rail-w, 54px)));
+}
+
+.tb-div {
+  width: var(--shell-gap);
+  flex: none;
+  height: 100%;
+  position: relative;
+}
+
+.tb-div::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+}
+
+body:has(#sidebar.collapsed) .tb-div.d1 { display: none; }
+
+body:has(#right.collapsed) .tb-div.d2 { display: none; }
+
+.tb-center {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.tb-center .chat-head {
+  flex: 1;
+  height: 100%;
+  border-bottom: 0;
+  padding: 0 10px;
+}
+
+body:has(#right.collapsed) .tb-center {
+  margin-right: var(--shell-gap);
+}
+
+.tb-right {
+  width: var(--right-w, 320px);
+  flex: none;
+  height: 100%;
+  margin-right: var(--shell-gap);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  transition: width var(--dur-base) var(--swift);
+}
+
+body:has(#sidebar.collapsed) .tb-right {
+  width: calc(var(--right-w, 320px) + var(--left-w, 240px) / 2);
+}
+
+body:has(#right.collapsed) .tb-right {
+  display: none;
+}
+
+#tb-right-zone .sp-head {
+  width: 100%;
+  height: 100%;
+  border-bottom: 0;
+  padding: 0 6px;
+}
+
+.tb-win {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding-right: var(--shell-gap);
+  z-index: 2;
+}
+
+html[data-platform="windows"] #tb-right-zone .sp-head {
+  padding-right: 92px;
+}
+
+html[data-platform="windows"] body:has(#right.collapsed) .tb-center .chat-head {
+  padding-right: 92px;
+}
+
+#stage-row {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  isolation: isolate;
+}
+
+#stage {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  isolation: isolate;
+}
+
+#rail {
+  width: var(--rail-w, 54px);
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--shell-gap) 0 calc(var(--shell-gap) + 4px);
+  gap: 6px;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#rail::after {
+  content: "";
+  position: absolute;
+  top: var(--shell-gap);
+  bottom: var(--shell-gap);
+  right: 0;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+body:has(#sidebar.collapsed) #rail::after {
+  display: none;
+}
+
+/* Explicit background:none clears the UA dark buttonface since Tailwind Preflight is absent. */
+.rail-item {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--dim);
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  transition: background var(--dur-snap) var(--swift), color var(--dur-snap) var(--swift), transform var(--dur-slow) var(--spring-press);
+}
+
+.rail-item svg {
+  display: block;
+}
+
+.rail-item:hover {
+  background: var(--hover-fill);
+  color: var(--text);
+}
+
+.rail-item.on {
+  background: var(--select);
+  color: var(--text);
+}
+
+.rail-item:active {
+  transform: scale(.975);
+  transition: transform var(--dur-fast) var(--swift);
+}
+
+button.rail-item:focus-visible:not(.on) {
+  outline: none;
+  background: var(--hover-fill);
+  color: var(--text);
+}
+
+button.rail-item.on:focus-visible {
+  outline: none;
+  background: var(--select);
+  color: var(--text);
+}
+
+.rail-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.rail-spacer {
+  flex: 1;
+}
+
+.rail-brand {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rail-brand img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .resizer {
@@ -99,6 +392,8 @@ body.resizing #sidebar,
 body.resizing #sidebar > *,
 body.resizing #right,
 body.resizing #right > *,
+body.resizing .tb-side,
+body.resizing .tb-right,
 body.resizing #main,
 body.resizing #center,
 body.resizing .chat-head,

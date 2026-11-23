@@ -14,8 +14,7 @@ import Icon from "../../Icon";
 import type { AppLang } from "../../i18n";
 import { buildKeyToPageMap, HIDDEN_KEYS } from "./placement";
 import { LoginBanner, LoginPrompt } from "./common";
-import WindowControls from "../WindowControls";
-import { IS_WINDOWS, MOD, modDown } from "../../platform";
+import { MOD, modDown } from "../../platform";
 import { noMaximizeOnDoubleClick } from "../../lib/titlebar-drag";
 
 // Settings pages are lazy chunks: 27 static page imports dragged every settings
@@ -472,16 +471,6 @@ export default function Settings() {
           <Page />
         </Suspense>
       </div>
-      {/* Windows frameless window controls: the fullscreen settings overlay (z-index 300) covers
-          the shell headers that normally carry .win-controls (chat-head / sp-head), so the
-          overlay pins its own copy to the setBody card's top-right corner. Windows only, and
-          only while open (a hidden copy would keep a redundant resize listener alive);
-          the component no-ops in browser preview (no window API). */}
-      {IS_WINDOWS && settingsOpen && (
-        <div className="set-win-ctl">
-          <WindowControls />
-        </div>
-      )}
     </div>
   );
 }

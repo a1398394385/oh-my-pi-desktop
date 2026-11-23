@@ -3,19 +3,17 @@ import { useTranslation } from "react-i18next";
 import { useAppStore, pathBase, openSessionByPath, send } from "../../store";
 import { isImeKey } from "../../keys";
 import Icon from "../../Icon";
-import WindowControls from "../WindowControls";
 import BranchMenu from "../welcome/BranchMenu";
 import SessCtxMenu from "./sidebar/SessCtxMenu";
 import GitPageHead from "./git/GitPageHead";
 import type { SessionInfo } from "./sidebar/SessionRow";
-import { IS_WINDOWS, MOD } from "../../platform";
+import { MOD } from "../../platform";
 import { termGroupKey } from "./right/termTabs";
 import { noMaximizeOnDoubleClick } from "../../lib/titlebar-drag";
 import { sessionAccentColor } from "../../lib/session-color";
 
-// Middle-column topbar: sidebar toggle + session title + project/branch chips
-// + right panel toggle (the old index.html chat-head structure)
-export default function MainHeader({ onToggleSidebar, onToggleRight }: { onToggleSidebar: () => void; onToggleRight: () => void }) {
+// Unified middle-zone header: rendered inside TitleBar on desktop and inline on narrow layouts.
+export default function MainHeader({ onToggleRight }: { onToggleRight: () => void }) {
   const { t } = useTranslation();
   const isCreatingNew = useAppStore((s) => s.isCreatingNew);
   const gitManage = useAppStore((s) => s.gitManage);
@@ -24,7 +22,6 @@ export default function MainHeader({ onToggleSidebar, onToggleRight }: { onToggl
   const diskProjects = useAppStore((s) => s.diskProjects);
   const archivedSessions = useAppStore((s) => s.archivedSessions);
   const headerGit = useAppStore((s) => s.headerGit);
-  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const rightCollapsed = useAppStore((s) => s.rightCollapsed);
   const bottomTermOpen = useAppStore((s) => s.bottomTermOpen[termGroupKey()] === true);
   const narrow = useAppStore((s) => s.narrow);
@@ -126,11 +123,6 @@ export default function MainHeader({ onToggleSidebar, onToggleRight }: { onToggl
       {narrow && (
         <button className="icon-btn" title={t("remote.backToList")} onClick={() => setMobileCol("left")}>
           <Icon name="chevronLeft" />
-        </button>
-      )}
-      {!narrow && sidebarCollapsed && (
-        <button className="icon-btn" title={t("misc.collapseSidebar", { mod: MOD })} id="sidebarToggle" onClick={onToggleSidebar}>
-          <Icon name="panelLeftOpen" />
         </button>
       )}
       {isSubagent && session?.parentPath ? (
@@ -354,10 +346,6 @@ export default function MainHeader({ onToggleSidebar, onToggleRight }: { onToggl
           <Icon name="panelRightOpen" />
         </button>
       )}
-      {/* Windows frameless window control buttons: when the right panel is
-          collapsed they merge into the main card's top-right corner (rendered
-          on Windows only) */}
-      {IS_WINDOWS && rightCollapsed && <WindowControls />}
     </div>
   );
 }

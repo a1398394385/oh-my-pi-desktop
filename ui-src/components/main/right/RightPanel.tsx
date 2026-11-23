@@ -9,6 +9,7 @@
 // #rightBody gets the detail class, fixed rb-head + scrolling rb-scroll (style.css
 // #rightBody.detail rules).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useAppStore, setBump, activeOpen, refreshGitDiff, effZoom, pathBase } from "../../../store";
 import { isImeKey } from "../../../keys";
@@ -37,10 +38,8 @@ import TerminalPage from "./TerminalPage";
 import BrowserPage from "./BrowserPage";
 import BtwPage from "./BtwPage";
 import { t } from "../../../i18n";
-import WindowControls from "../../WindowControls";
 import type { EditorInfo } from "../../../types/frames";
 import type { FileViewState } from "../../../types/session";
-import { IS_WINDOWS } from "../../../platform";
 
 // Preserve the existing export surface (tab management implementation split into right/tabs.js)
 export { TAB_META, openRightTab, closeRightTab } from "./tabs";
@@ -273,6 +272,11 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
   const setMobileCol = useAppStore((st) => st.setMobileCol);
   const [ovOpen, setOvOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  // Desktop portals .sp-head into #titlebar's #tb-right-zone while preserving TooltipProvider context.
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setPortalTarget(narrow ? null : document.getElementById("tb-right-zone"));
+  }, [narrow]);
   // Project-shared terminals: reconcile after session switches AND after the incoming
   // slot's tab list lands (restore is async relative to the switch, so watching only
   // activePath reconciles against the outgoing session's list)
@@ -400,116 +404,119 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
   else if (rightTab === "btw") body = <BtwPage />;
   else if (rightTab === "submsg") body = <SubagentTranscriptPage />;
   else body = <SubagentPage />;
+  const headNode = (
+    <div className="sp-head" ref={headRef} data-tauri-drag-region="" {...noMaximizeOnDoubleClick}>
+      {/* Narrow: the panel is a full page — back to the chat on the left edge (ZCode's
+          side-pane page). Desktop keeps the tab-overview trigger first. */}
+      {narrow && (
+        <button className="icon-btn shrink-0" title={t("remote.backToChat")} onClick={() => setMobileCol("main")}>
+          <Icon name="chevronLeft" />
+        </button>
+      )}
+      <Tip label={t("right.tabOverview")}>
+        <button
+          className="icon-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            setAddOpen(false);
+            setOvOpen(!ovOpen);
+          }}
+        >
+          <Icon name="chevronsDown" size={15} />
+        </button>
+      </Tip>
+      <div className="rtabs" id="rightTabs" ref={tabsRef}>
+        {tabs.map((name) => (
+          <TabButton
+            key={name}
+            name={name}
+            on={rightTab === name}
+            dragSource={dragFrom}
+            dragOver={dragOver}
+            onDragStart={setDragFrom}
+            onDragEnter={setDragOver}
+            onDrop={endTabDrag}
+          />
+        ))}
+        <Tip label={t("right.openTab")}>
+          <button
+            ref={addBtnRef}
+            className={"icon-btn shrink-0" + (addOpen ? " on" : "")}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOvOpen(false);
+              if (!addOpen) {
+                updateAddMenuPos();
+                setAddOpen(true);
+              } else {
+                setAddOpen(false);
+              }
+            }}
+          >
+            <Icon name="plus" size={15} />
+          </button>
+        </Tip>
+      </div>
+      {isGitTab && (
+        <Tip label={t("right.refresh")}>
+          <button
+            className="icon-btn"
+            id="gitRefresh"
+            onClick={(e) => {
+              e.stopPropagation();
+              const cur = activeOpen();
+              if (!cur || !cur.isGit) return;
+              // Clear cwd to force a refetch (fresh-reference write)
+              setBump({ gitDiffCache: { ...useAppStore.getState().gitDiffCache, cwd: null } });
+              refreshGitDiff();
+            }}
+          >
+            <Icon name="refresh" />
+          </button>
+        </Tip>
+      )}
+      {isGitTab && (
+        <Tip label={t("right.toggleTreeFlat")}>
+          <button
+            className="icon-btn"
+            id="gitViewToggle"
+            onClick={(e) => {
+              e.stopPropagation();
+              setBump({ gitViewMode: gitViewMode === "tree" ? "flat" : "tree" });
+            }}
+          >
+            {gitViewMode === "tree" ? t("right.treeView") : t("right.flatView")}
+          </button>
+        </Tip>
+      )}
+      {/* Collapse button pins to the panel's top-right corner (the expand
+          button takes its exact spot on the center topbar while collapsed).
+          Narrow is a full page: leaving it goes through the header back button. */}
+      {!collapsed && !narrow && (
+        <Tip label={t("misc.collapseRightPanel")}>
+          <button className="icon-btn shrink-0" onClick={toggleRightPanel}>
+            <Icon name="panelRightClose" />
+          </button>
+        </Tip>
+      )}
+      {ovOpen && <TabOverview onClose={() => setOvOpen(false)} />}
+      {addOpen && (
+        <AddTabMenu
+          isGit={!!s?.isGit}
+          menuLeft={menuLeft}
+          onClose={() => setAddOpen(false)}
+        />
+      )}
+    </div>
+  );
   return (
     // Provider scoped locally to the right panel (App.tsx untouched; the coordinator handles
     // the global layer); 400ms delay approximates the native title feel
     <TooltipProvider delayDuration={400}>
+    {!narrow && portalTarget ? createPortal(headNode, portalTarget) : null}
     <aside id="right" className={collapsed ? "collapsed" : ""}>
       <div id="sidepanel">
-        <div className="sp-head" ref={headRef} data-tauri-drag-region="" {...noMaximizeOnDoubleClick}>
-          {/* Narrow: the panel is a full page — back to the chat on the left edge (ZCode's
-              side-pane page). Desktop keeps the tab-overview trigger first. */}
-          {narrow && (
-            <button className="icon-btn shrink-0" title={t("remote.backToChat")} onClick={() => setMobileCol("main")}>
-              <Icon name="chevronLeft" />
-            </button>
-          )}
-          <Tip label={t("right.tabOverview")}>
-            <button
-              className="icon-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                setAddOpen(false);
-                setOvOpen(!ovOpen);
-              }}
-            >
-              <Icon name="chevronsDown" size={15} />
-            </button>
-          </Tip>
-          <div className="rtabs" id="rightTabs" ref={tabsRef}>
-            {tabs.map((name) => (
-              <TabButton
-                key={name}
-                name={name}
-                on={rightTab === name}
-                dragSource={dragFrom}
-                dragOver={dragOver}
-                onDragStart={setDragFrom}
-                onDragEnter={setDragOver}
-                onDrop={endTabDrag}
-              />
-            ))}
-            <Tip label={t("right.openTab")}>
-              <button
-                ref={addBtnRef}
-                className={"icon-btn shrink-0" + (addOpen ? " on" : "")}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setOvOpen(false);
-                  if (!addOpen) {
-                    updateAddMenuPos();
-                    setAddOpen(true);
-                  } else {
-                    setAddOpen(false);
-                  }
-                }}
-              >
-                <Icon name="plus" size={15} />
-              </button>
-            </Tip>
-          </div>
-          {isGitTab && (
-            <Tip label={t("right.refresh")}>
-              <button
-                className="icon-btn"
-                id="gitRefresh"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const cur = activeOpen();
-                  if (!cur || !cur.isGit) return;
-                  // Clear cwd to force a refetch (fresh-reference write)
-                  setBump({ gitDiffCache: { ...useAppStore.getState().gitDiffCache, cwd: null } });
-                  refreshGitDiff();
-                }}
-              >
-                <Icon name="refresh" />
-              </button>
-            </Tip>
-          )}
-          {isGitTab && (
-            <Tip label={t("right.toggleTreeFlat")}>
-              <button
-                className="icon-btn"
-                id="gitViewToggle"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setBump({ gitViewMode: gitViewMode === "tree" ? "flat" : "tree" });
-                }}
-              >
-                {gitViewMode === "tree" ? t("right.treeView") : t("right.flatView")}
-              </button>
-            </Tip>
-           )}
-          {/* Collapse button pins to the panel's top-right corner (the expand
-              button takes its exact spot on the center topbar while collapsed).
-              Narrow is a full page: leaving it goes through the header back button. */}
-          {!collapsed && !narrow && (
-            <Tip label={t("misc.collapseRightPanel")}>
-              <button className="icon-btn shrink-0" onClick={toggleRightPanel}>
-                <Icon name="panelRightClose" />
-              </button>
-            </Tip>
-          )}
-          {IS_WINDOWS && !collapsed && <WindowControls />}
-          {ovOpen && <TabOverview onClose={() => setOvOpen(false)} />}
-          {addOpen && (
-            <AddTabMenu
-              isGit={!!s?.isGit}
-              menuLeft={menuLeft}
-              onClose={() => setAddOpen(false)}
-            />
-          )}
-        </div>
+        {(narrow || !portalTarget) && headNode}
         <div id="rightBody" className={detail ? "detail" : ""}>
           {body}
         </div>

@@ -8,15 +8,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import appIcon from "../../../../ui/app-icon.png";
 import { MOD } from "../../../platform";
 import {
   useAppStore, setBump, send, invoke, showWelcomeScreen, initNewSessionModel, activeOpen,
-  getAvailableProjects, openSettings, pathBase, effZoom, toast,
+  getAvailableProjects, pathBase, effZoom, toast,
 } from "../../../store";
 import { disposeRightSlot } from "../../../store/right";
 import { REMOTE } from "../../../store/layout";
-import { menuZoom, toggleSidebar, toggleTheme } from "../../../shell";
+import { menuZoom, toggleTheme } from "../../../shell";
 import SessionRow from "./SessionRow";
 import Icon from "../../../Icon";
 import type { RenamingState, SessionInfo, SessionRowCallbacks } from "./SessionRow";
@@ -128,8 +127,6 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
   const pinnedSessions = useAppStore((s) => s.pinnedSessions);
   const viewMode = useAppStore((s) => s.viewMode);
   const isProjectManageMode = useAppStore((s) => s.isProjectManageMode);
-  const hostSettings = useAppStore((s) => s.hostSettings);
-  const updateVersion = useAppStore((s) => s.updateVersion);
   // getAvailableProjects() called directly during render (reads latest state internally); its
   // underlying fields must each be subscribed so changes trigger re-render
   const allProjects = useAppStore((s) => s.allProjects);
@@ -544,18 +541,6 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
 
   return (
     <aside id="sidebar" className={(collapsed ? "collapsed" : "") + (narrow && REMOTE ? " ms-remote" : "")} data-tauri-drag-region="" {...noMaximizeOnDoubleClick}>
-      {/* Collapse button at the sidebar's own top-right corner (the expand
-          button lives on the center topbar while collapsed). Narrow is a page,
-          not a resizable column — no collapse affordance (spec §4.3). */}
-      {!collapsed && !narrow && (
-        <button
-          className="icon-btn side-collapse"
-          title={t("misc.collapseSidebar", { mod: MOD })}
-          onClick={toggleSidebar}
-        >
-          <Icon name="panelLeftClose" />
-        </button>
-      )}
       {narrow && <MobileSideHead />}
       {narrow ? (
         <div className="pt-[6px] px-[10px] flex flex-col gap-[6px] flex-none">
@@ -579,7 +564,7 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
           </div>
         </div>
       ) : (
-        <div className="pt-[10px] px-[10px] flex flex-col gap-[6px] flex-none">
+        <div className="px-[10px] flex flex-col gap-[6px] flex-none">
           <div className="nav-item" id="navNew" onClick={newTaskAction}>
             <Icon name="messagePlus" size={19} />
             {t("sidebar.newTask")} <span className="ml-auto text-faint text-ui-sm tracking-[0.5px]" /* style-token-ignore */>{MOD} N</span>
@@ -718,29 +703,6 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
             {flat.map((s) => rowOf(s, {}, `recent:${s.path}`, shortcuts.get(s.path)))}
             {flat.length === 0 && <div className="text-faint text-ui-sm pt-[2px] pr-[10px] pb-[4px] pl-[14px]">{t("sidebar.noTasks")}</div>}
           </>
-        )}
-      </div>
-      <div className="side-foot">
-        <div className="avatar"><img src={appIcon} alt="" /></div>
-        {updateVersion ? (
-          // A newer build takes over the profile slot: the footer is the only place the
-          // user sees at launch, and nobody reads the profile name mid-session.
-          <button className="update-pill" onClick={() => openSettings()} title={t("sidebar.updateReadyHint")}>
-            <Icon name="download" size={14} />
-            <span>{t("sidebar.updateReady", { version: updateVersion })}</span>
-          </button>
-        ) : (
-          <div className="flex items-center gap-[6px] min-w-0">
-            <span className="text-[15px] font-semibold text-text truncate leading-none" /* style-token-ignore */ id="sideProfileName">{hostSettings?.activeProfile || "default"}</span>
-          </div>
-        )}
-        <span className="flex-1"></span>
-        {/* Remote mode (spec §4.2): no settings surface on remote clients — openSettings is a
-            no-op there too; plain browser dev without the Tauri shell also lands here */}
-        {invoke && (
-          <button className="icon-btn" id="settingsBtn" title={t("sidebar.settings")} onClick={() => openSettings()}>
-            <Icon name="settings" size={16} />
-          </button>
         )}
       </div>
 

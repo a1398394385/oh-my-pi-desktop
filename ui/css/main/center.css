@@ -1,5 +1,3 @@
-.chat-head > .win-controls { margin-right: -10px; } /* .chat-head padding (16px) minus the 6px card-edge breathing room */
-
 /* Center column: the chat card (#main) and the bottom terminal card stacked, so both read
    as independent cards beside #right. The center column owns the horizontal margins so
    collapse transitions still animate the edges. The vertical gap lives on the dock's own
@@ -82,8 +80,7 @@ body:has(#right.collapsed) #center { margin-right: var(--shell-gap); }
 
 /* The TODO process card (#statusWrap: absolute + z-60 + shadow) overlays the message area when expanded, without squeezing the message/input content column width; the card sits outside the scroll container and does not scroll */
 .chat-head {
-  /* one header height shared by all three column top bars (left strip / center /
-     right .sp-head): 48px, elements centered in the row — no per-button offsets */
+  /* one header height shared across desktop titlebar and narrow inline card header */
   height: 48px; flex: none;
   display: flex; align-items: center; gap: 8px;
   padding: 0 16px;
@@ -92,45 +89,12 @@ body:has(#right.collapsed) #center { margin-right: var(--shell-gap); }
   min-width: 0;
 }
 
-body:has(#sidebar.collapsed) .chat-head {
-  padding-left: 78px;
-}
 /* Header advisor toggle (right of the collab entry): ON state stays calm — soft green, no
    accent highlight / no selection background; the color alone marks the enabled state. The
    collab entry wears the session accent, so --green here stays the advisor's own marker */
 .chat-head .advisor-toggle.on {
   background: transparent;
   color: var(--green);
-}
-/* macOS: the expand button lands exactly where the collapse button was (fixed viewport
-   coords), so the sidebar toggles without moving the mouse; the title clears it below */
-html[data-platform="macos"] body:has(#sidebar.collapsed) .chat-head {
-  padding-left: calc(var(--top-toggle-left) + 26px + 8px - var(--shell-gap));
-}
-html[data-platform="macos"] body:has(#sidebar.collapsed) #sidebarToggle {
-  position: fixed;
-  left: var(--top-toggle-left);
-  top: var(--top-toggle-top);
-}
-/* Windows: same in-place toggle, pinned to the window's top-left corner — the exact
-   coords the expanded .side-collapse uses (sidebar.css, inset 14px so the button sits
-   inside the center card), so the pointer never moves between collapsing and expanding */
-html[data-platform="windows"] body:has(#sidebar.collapsed) .chat-head {
-  padding-left: calc(14px / var(--ui-zoom, 1) + 26px + 8px - var(--shell-gap));
-}
-html[data-platform="windows"] body:has(#sidebar.collapsed) #sidebarToggle {
-  position: fixed;
-  right: auto;
-  left: calc(14px / var(--ui-zoom, 1));
-  top: calc(19px / var(--ui-zoom, 1));
-}
-/* macOS: same in-place toggle for the right panel. The fixed button shares the
-   sidebar toggle's 19px top inset (26px button centered on the 48px header row:
-   shell-gap 8 + (48 - 26) / 2 = 19). */
-html[data-platform="macos"] body:has(#right.collapsed) #panelToggle {
-  position: fixed;
-  right: calc(var(--shell-gap) + 6px);
-  top: calc(var(--shell-gap) + 11px);
 }
 
 /* Header title sweep while the agent is running: colorless (a neutral sheen, no hue). Two
@@ -330,11 +294,3 @@ body.resizing-v { user-select: none; cursor: row-resize; }
 #bottom-panel .tpane { flex: 1; min-height: 0; }
 
 #bottom-panel .tpane-host-wrap { padding: 6px 4px 6px 10px; }
-
-/* Right panel collapsed: on macOS #panelToggle is pinned to the card's top-right corner,
-   out of flow (see above), so the flow-positioned dock button steps back by
-   32px - shell-gap to keep an 8px row gap instead of stacking underneath it.
-   Windows puts #panelToggle top-left and its window controls back in flow, so no offset. */
-html[data-platform="macos"] body:has(#right.collapsed) .chat-head .dock-toggle {
-  margin-right: calc(32px - var(--shell-gap));
-}
