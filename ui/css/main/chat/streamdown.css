@@ -258,3 +258,23 @@
   margin: 14px auto;
   border-radius: 8px;
 }
+
+/* KaTeX's pre is the display-math wrapper: scroll that outer box so fraction/radical ink
+   keeps its vertical overflow, and avoid doubling the surface's block separation. */
+.md-body.md-surface pre:has(> .katex-display) {
+  max-width: 100%;
+  margin: 0;
+  overflow-x: auto;
+}
+
+.md-body.md-surface .katex-display {
+  margin: 0;
+}
+
+.md-body.md-surface .katex {
+  font-size: 1em;
+}
+
+.md-body.md-surface .katex-error {
+  color: var(--err);
+}

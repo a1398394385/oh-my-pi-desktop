@@ -172,6 +172,7 @@
 | BUG-179 | 单实例下仍报「此会话正在被其他进程写入」——`sessionBusy` 只在 `activeStartedAt` 非空时看 `isStreaming`，turn 间隙放行 evict 后孤儿写入被轮询判成外部进程 | 2026-11-21 |
 | BUG-180 | Windows 路径大小写被当成两个会话——磁盘对账闪回 welcome，重进可能开出第二写入者 | 2026-11-21 |
 | BUG-181 | 新建会话侧栏先显示「空会话」数秒——列表帧早于 prompt 落 host 且兜底行 `firstMessage` 恒空 | 2026-11-21 |
+| BUG-183 | 消息页数学公式原样显示——`MdSurface` 未接数学渲染且官方插件语法不对齐 TUI | 2026-11-26 |
 ---
 
 ## 详情
@@ -2772,3 +2773,21 @@ error 帧无 sessionId → `stream.ts` error handler 兜底 `toast(msg.message)`
 **验证**：真实会话离线重放（splitBlocks + blob 真实尺寸 + deepseek-v3 Tokenizer，params 取 `omp-desktop.json`：tailTurns 2 / tailTokens 5000 / tailUserMessages 10）保护区 **6,715 tokens**（其中 10 条 user 块 1,038），活跃区 504,312 → 可折叠 497,597，`keep + protected ≤ target 100000` 成立。`bun run check` 全绿；ACP 单测 8 个文件 105 pass；10 个 `smoke-acp-*` 脚本全部通过（ephemeral 断言已按稀疏语义更新）。
 
 **教训**：凡是「下限/floor」类参数，必须区分「回溯深度」与「保护集合」——前者天然把中间内容全部圈进来，后者才是名字承诺的语义。用户可见文案（i18n）已经写明「消息本身不被压缩」，实现与文案不一致时以文案承诺为准。
+
+### BUG-183: 消息页数学公式原样显示——`MdSurface` 未接数学渲染且官方插件语法不对齐 TUI
+
+**日期**：2026-11-26
+
+**状态**：已修复。
+
+**分诊**：②确认存量缺陷（Streamdown 统一消息渲染后一直未接数学插件）。
+
+**现象**：会话 `01a21812-3a7a-7579-83cd-189e1e2daa8c` 的表格中，`$i$`、`$\sum d = Nd = I$` 等公式按原始文本显示；同一消息在底座 TUI 中显示为排版后的数学符号。
+
+**根因**：`MdSurface` 的插件表只有 cjk/code，没有数学解析或 KaTeX 输出。官方 `@streamdown/math` 默认还禁用单 `$`，其 remark-math 语法不支持 TUI 的 `\(...\)`、`\[...\]` 与裸数学环境，并会把部分货币和转义场景误判成公式，不能只打开插件开关。
+
+**修复**：统一在 `MdSurface` 前置数学识别，复用底座 `math-delimiters` 的定界符与反货币规则，将识别结果经不透明占位转成 mdast 数学节点，再由 KaTeX 排版；覆盖四种定界符、裸数学环境、表格/列表/引用、CRLF、反斜杠奇偶与代码/HTML 排除。块公式使用外层容器横向滚动，保留分数线和根号的垂直溢出。
+
+**验证**：`scripts/md-math.test.tsx` 与既有 strong-autolink 回归合计 16 pass、54 断言；`scripts/smoke-stream-md.ts` 通过；`bun run ui:typecheck` 与 `bun run ui:build` 通过。隔离 profile 的真宿主浏览器实测最终回复包含 6 个 KaTeX 公式、2 个块级公式、0 个排版错误，截图确认表格、分数与裸 cases 环境均正常显示。
+
+**教训**：渲染能力对齐要共享「什么算数学」的语法层，而不是依赖名称相近的 Markdown 插件默认值；终端的 Unicode/ANSI 表现可不同，但定界符、转义和上下文边界必须一致。

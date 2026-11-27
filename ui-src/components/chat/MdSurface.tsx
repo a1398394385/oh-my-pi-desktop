@@ -2,7 +2,7 @@
 // through (chat messages, tool cards, hub detail blocks). Previously the streamdown config
 // (codePlugin/mdComponents/mdControls/linkSafety) was duplicated verbatim at three call sites
 // and AssistantMsg.tsx carried it; unifying it here keeps every surface on the same
-// parsing/rendering pipeline (engine = streamdown + cjk/code plugins — the web-native
+// parsing/rendering pipeline (engine = streamdown + cjk/code/math plugins — the web-native
 // equivalent of the TUI's self-contained markdown core in tui/src/components/markdown.ts).
 // Visual semantics live in CSS on the wrapper class chain: .md-surface carries the TUI-parity
 // rules (ui/css/main-chat.css); surfaces needing their own font size or page height set them in
@@ -10,6 +10,7 @@
 import { createElement, isValidElement, useMemo, useState, useEffect, type JSX, type MouseEvent as ReactMouseEvent } from "react";
 import { CodeBlock, Streamdown, defaultRehypePlugins, useIsCodeFenceIncomplete, type Components } from "streamdown";
 import { cjk } from "@streamdown/cjk";
+import { createMathPlugin } from "@streamdown/math";
 import type * as mermaidNs from "@streamdown/mermaid";
 import type { DiagramPlugin } from "@streamdown/mermaid";
 import type { Viz } from "@viz-js/viz";
@@ -24,6 +25,7 @@ import { modDown } from "../../platform";
 import { useCopyFeedback } from "../main/sidebar/util";
 import { IMAGE_EXTS } from "./util";
 import { fixStrongAutolink } from "./strong-autolink";
+import { normalizeMathDelimiters, remarkMath } from "./math";
 
 // Subscribe to theme changes and switch the active plugin key when the concrete theme changes.
 // Reads from html[data-theme] (the resolved theme: "dark"/"light"/"midnight"/etc.) rather than
@@ -328,12 +330,22 @@ function mermaidForScheme(): Promise<DiagramPlugin> {
 
 type MdSurfaceProps = { text: string } & Omit<JSX.IntrinsicElements["div"], "children">;
 
+const MATH_PLUGIN = {
+  name: "katex" as const,
+  type: "math" as const,
+  remarkPlugin: remarkMath,
+  rehypePlugin: createMathPlugin({ errorColor: "var(--err)" }).rehypePlugin,
+};
+
 // Reference-stable plugin bundles per code-plugin key: streamdown compares the
 // plugins object by reference on streaming frames, so an inline literal (or a
 // fresh useMemo object) would reset its internal context every render.
-const SURFACE_PLUGINS: Record<CodePluginKey, { code: (typeof CODE_PLUGINS)[CodePluginKey]; cjk: typeof cjk }> = {
-  default: { code: CODE_PLUGINS.default, cjk },
-  nord: { code: CODE_PLUGINS.nord, cjk },
+const SURFACE_PLUGINS: Record<
+  CodePluginKey,
+  { code: (typeof CODE_PLUGINS)[CodePluginKey]; cjk: typeof cjk; math: typeof MATH_PLUGIN }
+> = {
+  default: { code: CODE_PLUGINS.default, cjk, math: MATH_PLUGIN },
+  nord: { code: CODE_PLUGINS.nord, cjk, math: MATH_PLUGIN },
 };
 
 // The single markdown entry: wrapper div carries the surface's classes (md-body + md-surface
@@ -342,7 +354,7 @@ const SURFACE_PLUGINS: Record<CodePluginKey, { code: (typeof CODE_PLUGINS)[CodeP
 // the theme's color intensity.
 export default function MdSurface({ text, ...rest }: MdSurfaceProps) {
   const pluginKey = useActiveCodePlugin();
-  const safeText = useMemo(() => fixStrongAutolink(text), [text]);
+  const safeText = useMemo(() => fixStrongAutolink(normalizeMathDelimiters(text)), [text]);
 
   return (
     <div {...rest}>

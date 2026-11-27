@@ -6,6 +6,7 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+@import "katex/dist/katex.min.css";
 @source "../ui-src/**/*.{ts,tsx}";
 
 /* Domain imports retain base-before-variant precedence. Shared selectors stay unscoped. */

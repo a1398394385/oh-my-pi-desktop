@@ -25,7 +25,7 @@ Tauri 外壳加载 `ui/dist` 构建产物（入口 `ui/index.html`，由 `ui/sty
 
 ## 3. 技术栈
 
-React 19 + TypeScript + Vite 8 + Tailwind v4 + zustand。markdown 渲染 streamdown（cjk/code 插件，`chat/AssistantMsg.tsx`）；输入框 Lexical（`Composer.tsx` + `composer/lexical/`）；shadcn/Radix 基件在 `components/ui/`（`cn` = clsx + tailwind-merge）。
+React 19 + TypeScript + Vite 8 + Tailwind v4 + zustand。markdown 渲染统一走 `chat/MdSurface.tsx`（streamdown cjk/code/math 插件）；数学识别复用底座 `@oh-my-pi/pi-utils/math-delimiters`，由 KaTeX 排版，覆盖 TUI 的四种定界符、裸数学环境及代码/货币/转义边界。输入框 Lexical（`Composer.tsx` + `composer/lexical/`）；shadcn/Radix 基件在 `components/ui/`（`cn` = clsx + tailwind-merge）。
 
 ## 4. 样式约定（不可从代码推断的部分）
 
