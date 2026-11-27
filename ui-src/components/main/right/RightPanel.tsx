@@ -9,13 +9,10 @@
 // #rightBody gets the detail class, fixed rb-head + scrolling rb-scroll (style.css
 // #rightBody.detail rules).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useAppStore, setBump, activeOpen, refreshGitDiff, effZoom, pathBase } from "../../../store";
 import { isImeKey } from "../../../keys";
 import Icon from "../../../Icon";
-import { toggleRightPanel } from "../../../shell";
-import { noMaximizeOnDoubleClick } from "../../../lib/titlebar-drag";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../ui/tooltip";
 import {
   TAB_META,
@@ -272,11 +269,6 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
   const setMobileCol = useAppStore((st) => st.setMobileCol);
   const [ovOpen, setOvOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  // Desktop portals .sp-head into #titlebar's #tb-right-zone while preserving TooltipProvider context.
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    setPortalTarget(narrow ? null : document.getElementById("tb-right-zone"));
-  }, [narrow]);
   // Project-shared terminals: reconcile after session switches AND after the incoming
   // slot's tab list lands (restore is async relative to the switch, so watching only
   // activePath reconciles against the outgoing session's list)
@@ -405,7 +397,7 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
   else if (rightTab === "submsg") body = <SubagentTranscriptPage />;
   else body = <SubagentPage />;
   const headNode = (
-    <div className="sp-head" ref={headRef} data-tauri-drag-region="" {...noMaximizeOnDoubleClick}>
+    <div className="sp-head" ref={headRef} data-tauri-drag-region="">
       {/* Narrow: the panel is a full page — back to the chat on the left edge (ZCode's
           side-pane page). Desktop keeps the tab-overview trigger first. */}
       {narrow && (
@@ -425,7 +417,7 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
           <Icon name="chevronsDown" size={15} />
         </button>
       </Tip>
-      <div className="rtabs" id="rightTabs" ref={tabsRef}>
+      <div className="rtabs" id="rightTabs" ref={tabsRef} data-tauri-drag-region="">
         {tabs.map((name) => (
           <TabButton
             key={name}
@@ -489,16 +481,6 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
           </button>
         </Tip>
       )}
-      {/* Collapse button pins to the panel's top-right corner (the expand
-          button takes its exact spot on the center topbar while collapsed).
-          Narrow is a full page: leaving it goes through the header back button. */}
-      {!collapsed && !narrow && (
-        <Tip label={t("misc.collapseRightPanel")}>
-          <button className="icon-btn shrink-0" onClick={toggleRightPanel}>
-            <Icon name="panelRightClose" />
-          </button>
-        </Tip>
-      )}
       {ovOpen && <TabOverview onClose={() => setOvOpen(false)} />}
       {addOpen && (
         <AddTabMenu
@@ -513,10 +495,9 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
     // Provider scoped locally to the right panel (App.tsx untouched; the coordinator handles
     // the global layer); 400ms delay approximates the native title feel
     <TooltipProvider delayDuration={400}>
-    {!narrow && portalTarget ? createPortal(headNode, portalTarget) : null}
     <aside id="right" className={collapsed ? "collapsed" : ""}>
       <div id="sidepanel">
-        {(narrow || !portalTarget) && headNode}
+        {headNode}
         <div id="rightBody" className={detail ? "detail" : ""}>
           {body}
         </div>

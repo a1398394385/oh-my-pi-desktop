@@ -222,7 +222,7 @@ export function anchorMenuToSelection(sel: HTMLElement, menu: HTMLElement): void
   const shift = on.getBoundingClientRect().top - menu.getBoundingClientRect().top;
   let top = -shift / zoom;
   menu.style.top = `${top}px`;
-  const bound = sel.closest("#setBody");
+  const bound = sel.closest("#setBody, #stage-page");
   if (bound) {
     const over = menu.getBoundingClientRect().top - bound.getBoundingClientRect().top;
     if (over < 0) menu.style.top = `${top - over / zoom}px`;

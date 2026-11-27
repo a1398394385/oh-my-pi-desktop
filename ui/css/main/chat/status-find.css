@@ -6,7 +6,7 @@
 
 #statusWrap {
   position: absolute;
-  top: 56px;
+  top: 16px;
   right: 14px;
   z-index: 60;
   /* Width follows the content: the card grows to the width of its longest todo row and

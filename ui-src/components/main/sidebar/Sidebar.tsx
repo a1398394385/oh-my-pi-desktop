@@ -28,7 +28,7 @@ import ProjAddPop from "./ProjAddPop";
 import ArchiveGroup from "./ArchiveGroup";
 import WorktreeRemoveDialog from "./WorktreeRemoveDialog";
 import { computeSidebarSessionShortcuts, computeArchiveGroups, sessionLabel, copyText, SUCCESS_FLASH_MS } from "./util";
-import { noMaximizeOnDoubleClick } from "../../../lib/titlebar-drag";
+import { headerbarDoubleClickOnly } from "../../../lib/titlebar-drag";
 
 // Content of the delete/remove confirm dialog
 interface ConfirmSpec {
@@ -540,7 +540,10 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
   };
 
   return (
-    <aside id="sidebar" className={(collapsed ? "collapsed" : "") + (narrow && REMOTE ? " ms-remote" : "")} data-tauri-drag-region="" {...noMaximizeOnDoubleClick}>
+    <aside id="sidebar" className={(collapsed ? "collapsed" : "") + (narrow && REMOTE ? " ms-remote" : "")} data-tauri-drag-region="" {...headerbarDoubleClickOnly}>
+      {!narrow && (
+        <div className="side-head" data-tauri-drag-region="" />
+      )}
       {narrow && <MobileSideHead />}
       {narrow ? (
         <div className="pt-[6px] px-[10px] flex flex-col gap-[6px] flex-none">
@@ -568,13 +571,6 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
           <div className="nav-item" id="navNew" onClick={newTaskAction}>
             <Icon name="messagePlus" size={19} />
             {t("sidebar.newTask")} <span className="ml-auto text-faint text-ui-sm tracking-[0.5px]" /* style-token-ignore */>{MOD} N</span>
-          </div>
-          <div className="nav-item" id="navAutomations" onClick={() => {
-            useAppStore.getState().setMobileCol("main"); // narrow: automations render in the chat column
-            useAppStore.getState().openAutomations();
-          }}>
-            <Icon name="clock" size={19} />
-            {t("sidebar.automations")}
           </div>
           <div className="nav-item" id="navSearch" onClick={() => useAppStore.getState().openPalette()}>
             <Icon name="search" size={19} />

@@ -305,13 +305,15 @@ export const SPECIAL_KEY_PAGES: Record<string, string> = {
   "commands.enableOpencodeUser": "pg-skills",
   "commands.enableOpencodeProject": "pg-skills",
   "extensionHandlers.toolCallTimeoutMs": "pg-hooks",
-  // Fully managed by dedicated graphical controls (model manager opened from the
-  // model page's first row / skills page master switch / extensions page source
-  // master switch / foreign-tool-dir opt-in), written through dedicated RPCs — no
-  // raw SchemaRows editor anywhere. Search lands on pg-model, which owns the entry row.
-  "enabledModels": "pg-model",
-  "modelRoles": "pg-model",
-  "cycleOrder": "pg-model",
+  // Fully managed by dedicated graphical controls (top-level model manager /
+  // skills page master switch / extensions page source master switch /
+  // foreign-tool-dir opt-in), written through dedicated RPCs — no raw
+  // SchemaRows editor anywhere. Search lands on the owning top-level page.
+  "enabledModels": "pg-models",
+  "modelRoles": "pg-models",
+  "modelProviderOrder": "pg-models",
+  "modelTags": "pg-models",
+  "cycleOrder": "pg-models",
   "skills.enabled": "pg-skills",
   "skills.ignoredSkills": "pg-skills",
   // Rendered by the page's dedicated multi-select picker (ManualSkillsPicker.tsx), not

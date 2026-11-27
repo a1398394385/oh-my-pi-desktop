@@ -301,21 +301,34 @@ const TRAFFIC_OPTICAL_OFFSET = 3;
 function syncTrafficLights(): void {
   const invoke = window.__TAURI__?.core?.invoke;
   if (!IS_MAC || !invoke) return;
-  const tbBottom = document.getElementById("titlebar")?.getBoundingClientRect().bottom ?? 48 * effZoom();
-  void invoke("set_traffic_light_y", { y: tbBottom / 2 + TRAFFIC_CENTER_BIAS + TRAFFIC_OPTICAL_OFFSET });
+  const z = effZoom();
+  const head =
+    document.querySelector<HTMLElement>("#sidebar:not(.collapsed) .side-head") ??
+    document.querySelector<HTMLElement>("#main .chat-head");
+  const rect = head?.getBoundingClientRect();
+  const centerY = rect
+    ? (rect.top + rect.bottom) / 2
+    : (() => {
+        const card = document.getElementById("stage-card") ?? document.getElementById("settings");
+        return card ? card.getBoundingClientRect().top + 20 * z : 28 * z;
+      })();
+  void invoke("set_traffic_light_y", { y: centerY + TRAFFIC_CENTER_BIAS + TRAFFIC_OPTICAL_OFFSET });
 }
 
 export function applyZoom(): void {
   const zoomTargets = [
-    document.getElementById("titlebar"),
     document.getElementById("rail"),
+    document.getElementById("topLeftBar"),
+    document.getElementById("topRightBar"),
     document.getElementById("sidebar"),
     // Zoom the center COLUMN (#center wraps the chat card and the bottom dock), not the
     // chat card alone: a zoomed node's own margins scale with it, so #right's shell-gap
     // would drift inward against an unscaled #center. Narrow layouts render #main bare.
     document.getElementById("center") ?? document.getElementById("main"),
     document.getElementById("right"),
+    document.getElementById("stage-card"),
     document.getElementById("settings"),
+    document.getElementById("winControlsFloat"),
   ];
   // style.zoom is a non-standard property (absent from TS lib.dom): assert the
   // write, semantics unchanged from the original. The narrow baseline folds in here:
@@ -362,10 +375,11 @@ export function updateRailVisibility(): void {
   const main = document.getElementById("main");
   const dock = document.querySelector(".dock");
   if (!main || !dock || dock.classList.contains("hidden")) return;
+  const col = main.querySelector<HTMLElement>(".main-body-col") ?? main;
   // rect diff is visual (both boxes live in the zoomed subtree); the 65px threshold
   // is layout px, so divide the zoom factor back out
   const z = effZoom();
-  const m = (dock.getBoundingClientRect().left - main.getBoundingClientRect().left) / z;
+  const m = (dock.getBoundingClientRect().left - col.getBoundingClientRect().left) / z;
   main.classList.toggle("rail-off", m < 65);
 }
 // Fixed menu coordinate compensation: set zoom first, then divide it back out

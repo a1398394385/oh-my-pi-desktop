@@ -74,19 +74,71 @@
 
 .dz-sub { font-size: var(--ui-fs-sm); color: var(--faint); }
 
-body:has(#sidebar.collapsed) #center { margin-left: var(--shell-gap); }
-
 body:has(#right.collapsed) #center { margin-right: var(--shell-gap); }
 
 /* The TODO process card (#statusWrap: absolute + z-60 + shadow) overlays the message area when expanded, without squeezing the message/input content column width; the card sits outside the scroll container and does not scroll */
 .chat-head {
-  /* one header height shared across desktop titlebar and narrow inline card header */
-  height: 48px; flex: none;
+  /* one header height shared across desktop and narrow inline card headers */
+  height: 40px; flex: none;
   display: flex; align-items: center; gap: 8px;
   padding: 0 16px;
   border-bottom: 1px solid var(--line-soft);
-  transition: padding-left var(--dur-base) var(--swift);
+  transition: padding-left var(--dur-base) var(--swift), padding-right var(--dur-base) var(--swift);
   min-width: 0;
+}
+
+/* Collapsed sidebar on desktop: shift .chat-head content past the stationary #topLeftBar. */
+body:has(#shell):has(#sidebar.collapsed) #main .chat-head {
+  padding-left: calc(var(--top-left-w, 180px) - var(--shell-gap) / var(--ui-zoom, 1) + 8px);
+}
+
+.head-profile {
+  flex: none;
+  max-width: 140px;
+  font-size: var(--ui-fs-md);
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1;
+}
+
+.head-sep {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--line);
+  margin: 0 2px;
+}
+
+/* Body row under .chat-head: holds the left rail spacer (widening when sidebar is collapsed
+   to reserve room for the stationary #rail overlay) beside .main-body-col. */
+.main-body-row {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.main-rail-spacer {
+  width: 0;
+  flex: none;
+  position: relative;
+  transition: width var(--dur-base) var(--swift);
+}
+
+body:has(#sidebar.collapsed) #main .main-rail-spacer {
+  width: var(--rail-w, 54px);
+}
+
+.main-body-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
 }
 
 /* Header advisor toggle (right of the collab entry): ON state stays calm — soft green, no

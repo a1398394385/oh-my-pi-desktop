@@ -6,7 +6,6 @@
 // shortcuts); re-exported here to preserve the existing export surface.
 import { lazy, Suspense, useEffect, useRef, useState, useMemo, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
-import appIcon from "../../../ui/app-icon.png";
 import { useAppStore, openSettings, closeSettings, refreshSettingsData, effZoom } from "../../store";
 import { applyAppearance } from "../../appearance";
 
@@ -15,7 +14,7 @@ import type { AppLang } from "../../i18n";
 import { buildKeyToPageMap, HIDDEN_KEYS } from "./placement";
 import { LoginBanner, LoginPrompt } from "./common";
 import { MOD, modDown } from "../../platform";
-import { noMaximizeOnDoubleClick } from "../../lib/titlebar-drag";
+import { headerbarDoubleClickOnly } from "../../lib/titlebar-drag";
 
 // Settings pages are lazy chunks: 27 static page imports dragged every settings
 // surface and its dependency subtree (SchemaRows' locale dictionaries, the
@@ -29,7 +28,6 @@ const ExperimentalPage = lazy(() => import("./pages/ExperimentalPage"));
 const RemotePage = lazy(() => import("./pages/RemotePage"));
 const ComputerPage = lazy(() => import("./pages/ComputerPage"));
 const PluginsPage = lazy(() => import("./pages/PluginsPage"));
-const ExtensionsPage = lazy(() => import("./pages/ExtensionsPage"));
 const HooksPage = lazy(() => import("./pages/HooksPage"));
 const ModelSettingsPage = lazy(() => import("./pages/ModelSettingsPage"));
 const McpPage = lazy(() => import("./pages/McpPage"));
@@ -67,7 +65,6 @@ const NAV_SECTIONS = [
       { id: "pg-memory", icon: "memory", label: "settingsPage.nav.memory" },
       { id: "pg-skills", icon: "skills", label: "settingsPage.nav.skills" },
       { id: "pg-plugins", icon: "plugins", label: "settingsPage.nav.plugins" },
-      { id: "pg-extensions", icon: "extensions", label: "settingsPage.nav.extensions" },
       { id: "pg-mcp", icon: "mcp", label: "settingsPage.nav.mcp" },
       { id: "pg-hooks", icon: "hook", label: "settingsPage.nav.hooks" },
       { id: "pg-agents", icon: "agents", label: "settingsPage.nav.subagents" },
@@ -104,7 +101,6 @@ const PAGES: Record<string, ComponentType> = {
   "pg-remote": RemotePage,
   "pg-computer": ComputerPage,
   "pg-plugins": PluginsPage,
-  "pg-extensions": ExtensionsPage,
   "pg-hooks": HooksPage,
   "pg-model": ModelSettingsPage,
   "pg-mcp": McpPage,
@@ -122,13 +118,16 @@ const PAGES: Record<string, ComponentType> = {
   "pg-advanced": AdvancedPage,
 };
 
-// page id → page-title i18n key (extracted from NAV_SECTIONS)
+// page id → page-title i18n key (extracted from NAV_SECTIONS, plus top-level rail pages
+// so settings search results display their destination title accurately).
 const PAGE_LABELS: Record<string, string> = {};
 for (const sec of NAV_SECTIONS) {
   for (const it of sec.items) {
     PAGE_LABELS[it.id] = it.label;
   }
 }
+PAGE_LABELS["pg-extensions"] = "settingsPage.nav.extensions";
+PAGE_LABELS["pg-models"] = "settingsPage.model.manageTitle";
 
 // How long the landed search row keeps its tint. Must stay >= the .search-flash animation
 // duration in ui/css/settings/common.css (kept in sync there by SEARCH_FLASH_MS in the comment).
@@ -206,10 +205,9 @@ export function useAllSettingsItems() {
 
 export default function Settings() {
   const { t } = useTranslation();
-  // Selector subscriptions: settingsOpen / settingsPage / hostSettings changes trigger re-render
+  // Selector subscriptions: settingsOpen / settingsPage changes trigger re-render
   const settingsOpen = useAppStore((s) => s.settingsOpen);
   const settingsPage = useAppStore((s) => s.settingsPage);
-  const hostSettings = useAppStore((s) => s.hostSettings);
   // ≤768px: the overlay shows the nav as a top bar and the body full width (#settings.set-narrow
   // in ui/css/settings/common.css) instead of the 180px nav + 50vw content column.
   const narrow = useAppStore((s) => s.narrow);
@@ -353,19 +351,20 @@ export default function Settings() {
   }, [settingsOpen]);
 
   const Page = PAGES[pageId] || GeneralPage;
-  const profileName = (hostSettings && hostSettings.activeProfile) || "default";
 
   return (
-    <div id="settings" ref={settingsRef} className={`${settingsOpen ? "" : "hidden"}${narrow ? " set-narrow" : ""}`.trim()}>
+    <div
+      id="settings"
+      ref={settingsRef}
+      className={`${settingsOpen ? "" : "hidden"}${narrow ? " set-narrow" : ""}`.trim()}
+      data-tauri-drag-region=""
+      {...headerbarDoubleClickOnly}
+    >
       {/* OMP login-in-progress banner + paste-code dialog: mounted at the shell root so page switches or logging in on any settings page don't interrupt it (old version mounted globally on document.body) */}
       <LoginBanner />
       <LoginPrompt />
-      <nav id="setNav" data-tauri-drag-region {...noMaximizeOnDoubleClick}>
+      <nav id="setNav" data-tauri-drag-region {...headerbarDoubleClickOnly}>
         <div id="setNavResizer" title={t("settingsPage.shell.dragResize")}></div>
-        <button type="button" className="set-back" id="setBack" onClick={closeSettings}>
-          <Icon name="back" size={14} />
-          {t("settingsPage.shell.backToWorkspace")}
-        </button>
         <div className="set-search-wrap">
           <span className="set-search-icon">
             <Icon name="search" size={13} />
@@ -456,17 +455,9 @@ export default function Settings() {
               </div>
             ))
           )}
-          <div className="set-foot">
-            <span className="avatar">
-              <img src={appIcon} alt="" />
-            </span>
-            <span className="uname" id="setFootProfile">
-              {profileName}
-            </span>
-          </div>
         </div>
       </nav>
-      <div id="setBody" ref={setBodyRef}>
+      <div id="setBody" ref={setBodyRef} data-tauri-drag-region="" {...headerbarDoubleClickOnly}>
         <Suspense fallback={null}>
           <Page />
         </Suspense>

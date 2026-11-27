@@ -30,9 +30,8 @@ export const settingsPageZh = {
     remote: "远程与 SSH",
     stats: "使用统计",
   },
-  // ---- Settings shell: back button, search box, resizer (Settings.tsx) ----
+  // ---- Settings shell: search box, resizer (Settings.tsx) ----
   shell: {
-    backToWorkspace: "返回工作区",
     searchPlaceholder: "搜索设置项...",
     searchClear: "清空搜索",
     searchCount: "找到 {{count}} 个设置项",

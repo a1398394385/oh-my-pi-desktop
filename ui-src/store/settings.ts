@@ -42,7 +42,9 @@ export interface RemoteConfigState {
 export interface SettingsSlice {
   settingsOpen: boolean; // fullscreen overlay open state
   settingsPage: string; // current settings page id
-  settingsModelManage: boolean; // pg-model shows the catalog/roles manager instead of the config rows
+  settingsModelManage: boolean; // legacy manage-view flag retained for compatibility
+  modelsOpen: boolean; // top-level ActivityRail model manager view
+  extensionsOpen: boolean; // top-level ActivityRail extension center view
   updateVersion: string | null; // newer build found by the startup probe (sidebar badge + settings button)
   hostSettings: SettingsPayload | null;
   settingsSchema: Record<string, SchemaDef> | null; // entry shape matches SETTINGS_SCHEMA
@@ -94,6 +96,10 @@ export interface SettingsSlice {
   remoteConfig: RemoteConfigState | null;
   openSettings(pageId?: string, view?: "manage"): void;
   closeSettings(): void;
+  openModels(): void;
+  closeModels(): void;
+  openExtensions(): void;
+  closeExtensions(): void;
   probeUpdate(): Promise<void>;
   refreshSettingsData(): void;
 }
@@ -102,6 +108,8 @@ export const createSettingsSlice: StateCreator<AppStore, [], [], SettingsSlice> 
   settingsOpen: false,
   settingsPage: "pg-general",
   settingsModelManage: false,
+  modelsOpen: false,
+  extensionsOpen: false,
   updateVersion: null,
   hostSettings: null,
   settingsSchema: null,
@@ -153,10 +161,42 @@ export const createSettingsSlice: StateCreator<AppStore, [], [], SettingsSlice> 
     // Remote mode (spec §4.2): no settings surface on remote clients; host denylist is the
     // backstop, this only hides the entry points (Sidebar button is likewise not rendered)
     if (REMOTE) return;
-    set((s) => ({ settingsOpen: true, settingsPage: pageId, settingsModelManage: view === "manage" }));
+    if (view === "manage" || pageId === "pg-models") {
+      get().openModels();
+      return;
+    }
+    if (pageId === "pg-extensions") {
+      get().openExtensions();
+      return;
+    }
+    set({
+      settingsOpen: true,
+      settingsPage: pageId,
+      settingsModelManage: false,
+      modelsOpen: false,
+      extensionsOpen: false,
+      automationsOpen: false,
+    });
   },
   closeSettings() {
-    set((s) => ({ settingsOpen: false }));
+    set({ settingsOpen: false });
+  },
+  openModels() {
+    if (REMOTE) return;
+    set({ modelsOpen: true, extensionsOpen: false, settingsOpen: false, automationsOpen: false });
+    get().send({ type: "get_settings" });
+    get().send({ type: "get_models_catalog" });
+    get().send({ type: "get_model_roles" });
+  },
+  closeModels() {
+    set({ modelsOpen: false });
+  },
+  openExtensions() {
+    if (REMOTE) return;
+    set({ extensionsOpen: true, modelsOpen: false, settingsOpen: false, automationsOpen: false });
+  },
+  closeExtensions() {
+    set({ extensionsOpen: false });
   },
   // Startup probe: one silent update_check so the sidebar can advertise a new build
   // before the user opens settings. Only desktop installs have the updater — the

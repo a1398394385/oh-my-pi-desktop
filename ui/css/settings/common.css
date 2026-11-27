@@ -100,8 +100,10 @@
 #settings {
   position: absolute; inset: 0; z-index: 300;
   display: grid; grid-template-columns: var(--setnav-w, 180px) 1fr;
-  background: var(--base); --hover-fill: var(--panel-2);
-  padding: 0 var(--shell-gap) var(--shell-gap) 0;
+  grid-template-rows: minmax(0, 1fr);
+  background: var(--card); --hover-fill: var(--card-hl);
+  padding: 0 0 0 calc(var(--shell-gap) / var(--ui-zoom, 1) + var(--rail-w, 54px));
+  overflow: hidden;
 }
 
 #settings.hidden { display: none; }
@@ -114,7 +116,7 @@
    the ui/ Textarea + Input primitives, page-local search boxes) and a new page must not need a
    fifth opt-in. background-color, not background: the stats page's native select draws its caret
    with background-image. */
-#settings :is(
+:is(#settings, #stage-page .set-page) :is(
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
   textarea,
   select
@@ -122,7 +124,7 @@
   background-color: transparent;
 }
 
-#settings :is(.sel-value, [data-slot="select-trigger"]) {
+:is(#settings, #stage-page .set-page) :is(.sel-value, [data-slot="select-trigger"]) {
   border-radius: 9px;
   box-shadow: inset 0 0 0 1px var(--line-soft);
   /* --text, not the base --dim: with the filled plate gone, a dimmed trigger reads as a
@@ -137,7 +139,7 @@
    Every settings field carries a real 1px border (transparent for .inp-style fields, which
    paint the hairline with an inset shadow — both are cleared), so border-color is the whole
    focus treatment. */
-#settings :is(
+:is(#settings, #stage-page .set-page) :is(
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
   textarea,
   select
@@ -149,63 +151,63 @@
 
 /* The plate is gone, so hover/open feedback moves to the label only (color still comes from the
    base rules: .sel in controls.css, hover:text-text on the Radix trigger) */
-#settings :is(.sel-value, [data-slot="select-trigger"]):hover,
-#settings :is(.sel-value, [data-slot="select-trigger"])[data-state="open"],
-#settings .sel-value:has(.menu.open) { background-color: transparent; }
+:is(#settings, #stage-page .set-page) :is(.sel-value, [data-slot="select-trigger"]):hover,
+:is(#settings, #stage-page .set-page) :is(.sel-value, [data-slot="select-trigger"])[data-state="open"],
+:is(#settings, #stage-page .set-page) .sel-value:has(.menu.open) { background-color: transparent; }
 
 /* Value triggers are laid out at the widest option's width (measured in Sel), so the menu it
    opens is exactly as wide and opening never widens the block. */
-#settings .sel-value > .menu { min-width: 100%; }
+:is(#settings, #stage-page .set-page) .sel-value > .menu { min-width: 100%; }
 /* 32px grid shared by the trigger and the option row: in-place expansion lines the selected row
    up with the button, so a 27px button next to 32px rows would visibly drift. */
-#settings :is(.sel-value, [data-slot="select-trigger"]) { min-height: 32px; box-sizing: border-box; }
+:is(#settings, #stage-page .set-page) :is(.sel-value, [data-slot="select-trigger"]) { min-height: 32px; box-sizing: border-box; }
 /* Vertical padding moves to the 32px min-height so a trigger whose button is a child (ScopeSel,
    mcp-form-sel) fills the same box instead of growing past the 32px row grid. */
-#settings .sel-value { padding-top: 0; padding-bottom: 0; }
+:is(#settings, #stage-page .set-page) .sel-value { padding-top: 0; padding-bottom: 0; }
 /* Trigger text sits in a 20px line box like .mi-tx rows; the browser default ("normal", ~1.35)
    centres the label 2px lower than the option text, so the label jumps on open. */
-#settings :is(.sel-value, [data-slot="select-trigger"]) { font-size: var(--ui-fs-sm); line-height: 20px; }
+:is(#settings, #stage-page .set-page) :is(.sel-value, [data-slot="select-trigger"]) { font-size: var(--ui-fs-sm); line-height: 20px; }
 /* Radix popovers portal to <body>, outside the style.zoom on #settings: without this the menu
    renders at 100% under a zoomed trigger (font, row height and padding all 1/zoom smaller). */
 [data-slot="select-content"] { zoom: var(--ui-zoom, 1); }
 [data-slot="select-item"] { font-size: var(--ui-fs-sm); line-height: 20px; }
 /* The caret and selected-row check occupy the same 14px right-edge slot. With the trigger sized
    to its menu, the standard 10px content inset makes the check replace the caret in place. */
-#settings .sel-value .caret-svg { margin-left: auto; width: 14px; height: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
-#settings .sel-value > .menu .mi .ck { height: 14px; display: inline-flex; align-items: center; justify-content: center; }
-#settings .scope-sel-btn { width: 100%; }
-#settings .scope-menu { width: 100%; padding: 5px; }
-#settings .scope-menu .mi { gap: 6px; }
+:is(#settings, #stage-page .set-page) .sel-value .caret-svg { margin-left: auto; width: 14px; height: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+:is(#settings, #stage-page .set-page) .sel-value > .menu .mi .ck { height: 14px; display: inline-flex; align-items: center; justify-content: center; }
+:is(#settings, #stage-page .set-page) .scope-sel-btn { width: 100%; }
+:is(#settings, #stage-page .set-page) .scope-menu { width: 100%; padding: 5px; }
+:is(#settings, #stage-page .set-page) .scope-menu .mi { gap: 6px; }
 /* In-place expansion: the trigger's content steps aside while the menu's matching row sits on
    top of it (see anchorMenuToSelection), so one box appears to grow out of the button.
    color: transparent covers the options-mode label, which is a bare text node. */
-#settings .sel-value:has(> .menu.open) { color: transparent; }
-#settings .sel-value:has(> .menu.open) > *:not(.menu) { visibility: hidden; }
-#settings [data-slot="select-trigger"][data-state="open"] { visibility: hidden; }
+:is(#settings, #stage-page .set-page) .sel-value:has(> .menu.open) { color: transparent; }
+:is(#settings, #stage-page .set-page) .sel-value:has(> .menu.open) > *:not(.menu) { visibility: hidden; }
+:is(#settings, #stage-page .set-page) [data-slot="select-trigger"][data-state="open"] { visibility: hidden; }
 /* The selected row IS the trigger while open: no plate, the ✓ marks it. */
-#settings .sel-value > .menu .mi.on { background: none; }
-#settings .sel-value > .menu .mi { min-height: 32px; padding: 6px 4px; }
+:is(#settings, #stage-page .set-page) .sel-value > .menu .mi.on { background: none; }
+:is(#settings, #stage-page .set-page) .sel-value > .menu .mi { min-height: 32px; padding: 6px 4px; }
 /* In-place expansion must not animate: a 180ms fade + 6px slide is exactly what reads as "a
    popover floating up over the button" instead of the button's own box growing. The drop shadow
    goes with it for the same reason (a shadow implies a layer above). Radix and model-cascade
    content are unscoped because they portal to <body>, outside #settings. */
-#settings .sel-value > .menu { animation: none; box-shadow: none; }
+:is(#settings, #stage-page .set-page) .sel-value > .menu { animation: none; box-shadow: none; }
 [data-slot="select-content"][data-state="open"],
 .menu.open.sel-value-portal { animation: none; box-shadow: none; }
 /* 20px content line + 6+6 padding = the 32px grid; the base 1.35 line-height pushed single-line
    rows to 35px. Rows carrying a .mi-note just grow one more line. */
-#settings .sel-value > .menu .mi .mi-tx { line-height: 20px; }
+:is(#settings, #stage-page .set-page) .sel-value > .menu .mi .mi-tx { line-height: 20px; }
 /* Icon+label option content is an inline-flex span (tailwind gap-1.5): as an inline box the 16px
    glyph rides the text baseline and inflates the row to 23px. Blockifying it holds the row on the
    20px content line, so the icon stays vertically centred instead of pushing the row open. */
-#settings .sel-value > .menu .mi .mi-tt > .inline-flex { display: flex; height: 20px; }
-#settings .sel-value > .menu .mi :is(.mi-ic, .mi-icon) {
+:is(#settings, #stage-page .set-page) .sel-value > .menu .mi .mi-tt > .inline-flex { display: flex; height: 20px; }
+:is(#settings, #stage-page .set-page) .sel-value > .menu .mi :is(.mi-ic, .mi-icon) {
   width: 16px; flex: none; display: inline-flex; align-items: center; justify-content: center;
 }
-#settings .sel-value > .menu .mi .mi-icon svg { width: 16px; height: 16px; }
+:is(#settings, #stage-page .set-page) .sel-value > .menu .mi .mi-icon svg { width: 16px; height: 16px; }
 
 #setNav {
-  background: transparent; padding: var(--shell-gap) 10px 0;
+  background: transparent; padding: 40px 10px var(--shell-gap);
   display: flex; flex-direction: column;
   /* same as #sidebar: navigation text not selectable; the tap-selection blue is noise */
   user-select: none;
@@ -215,25 +217,10 @@
   min-height: 0;
 }
 
-/* nav scroll area: back button pinned at the top, only this scrolls; the bottom avatar keeps its sticky bottom pin */
+/* nav scroll area: only this scrolls */
 .set-nav-scroll { flex: 1; min-height: 0; margin-top: 6px; overflow-y: auto; display: flex; flex-direction: column; scrollbar-gutter: stable; }
 
 #setNav button { -webkit-app-region: no-drag; }
-
-.set-back {
-  display: flex; align-items: center; gap: 7px;
-  /* same 34px row height as #sidebar .nav-item for the same corner position */
-  height: 34px; padding: 0 10px; color: var(--text); cursor: pointer;
-  border-radius: 10px; font-size: var(--ui-fs-base);
-  border: 0; background: var(--base); --hover-fill: var(--panel-2); width: 100%; text-align: left; font: inherit;
-  transition: background var(--dur-snap) var(--swift), color var(--dur-snap) var(--swift);
-}
-
-.set-back:hover { background: var(--tint-nav-hover-420); color: var(--text); }
-:is([data-theme="light"], [data-theme-mode="light"]) .set-back:hover { background: var(--tint-black-60); }
-.set-back svg { transition: transform var(--dur-base) var(--spring); }
-
-.set-back:hover svg { transform: translateX(-2px); }
 
 /* settings left-sidebar search box and results */
 .set-search-wrap {
@@ -419,20 +406,8 @@
 
 .set-item.on .si { color: var(--accent, var(--blue)); }
 
-.set-foot {
-  margin-top: auto; display: flex; align-items: center; gap: 10px;
-  padding: 12px 10px 9px 4px;
-  /* pixel-aligned with the main sidebar's .side-foot (avatar left edge 14px, vertical center 34px, gap 10px),
-     so the bottom-left avatar/title doesn't move a pixel when entering/leaving settings */
-  position: sticky; bottom: 0;
-  background: var(--base); --hover-fill: var(--panel-2);
-}
-
 #setBody {
-  overflow-y: auto; padding: 32px 40px 60px;
-  background: var(--card); --hover-fill: var(--card-hl);
-  border-radius: var(--r-card);
-  margin: var(--shell-gap) 0 0;
+  overflow-y: auto; padding: 40px 40px 60px;
   min-width: 0;
   /* custom webkit scrollbars take layout width (BUG-133), so the whole page must not shift
      when a page grows past the fold */
@@ -457,13 +432,17 @@
 .set-page.set-page-compact { max-width: min(860px, 50vw, calc(100% - clamp(24px, 6vw, 100px))); }
 
 /* Narrow windows (≤768px, the shell's own single-column breakpoint in ui-src/store/layout.ts):
-   the nav column turns into a top bar — back button and search field on the first line, the page
-   list as wrapping chips below — and the body takes the full width instead of the 50vw column.
-   The section labels and the footer avatar only read in the vertical layout, so they are
-   dropped here; the search results overlay the body instead of joining the chip flow. */
+   the nav column turns into a top bar — search field on the first line, the page list as
+   wrapping chips below — and the body takes the full width instead of the 50vw column.
+   The section labels only read in the vertical layout, so they are dropped here; the search
+   results overlay the body instead of joining the chip flow. */
 #settings.set-narrow {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
+  background: var(--base); --hover-fill: var(--panel-2);
+  border-radius: 0;
+  margin: 0;
+  padding-left: 0;
 }
 
 #settings.set-narrow #setNav {
@@ -478,17 +457,15 @@
 
 #settings.set-narrow #setNavResizer { display: none; }
 
-#settings.set-narrow .set-back { width: auto; flex: none; padding: 0 8px; }
-
 #settings.set-narrow .set-search-wrap { flex: 1 1 120px; width: auto; margin: 0; }
 
 /* the section wrappers dissolve so every page button joins the chip flow, and the row takes a
    line of its own: all pages stay visible instead of hiding behind a horizontal scroll */
 #settings.set-narrow .set-nav-scroll { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 4px; margin-top: 0; max-height: 40vh; min-width: 0; }
 
-#settings.set-narrow .set-nav-scroll > div:not(.set-foot):not(.set-search-results) { display: contents; }
+#settings.set-narrow .set-nav-scroll > div:not(.set-search-results) { display: contents; }
 
-#settings.set-narrow .set-sec, #settings.set-narrow .set-foot { display: none; }
+#settings.set-narrow .set-sec { display: none; }
 
 #settings.set-narrow .set-item { width: auto; flex: none; padding: 6px 10px; white-space: nowrap; }
 
@@ -499,7 +476,12 @@
   box-shadow: 0 12px 32px var(--tint-black-500);
 }
 
-#settings.set-narrow #setBody { padding: 20px 16px 40px; }
+#settings.set-narrow #setBody {
+  padding: 20px 16px 40px;
+  background: var(--card); --hover-fill: var(--card-hl);
+  border-radius: var(--r-card);
+  margin: var(--shell-gap) 0 0;
+}
 
 #settings.set-narrow .set-page { max-width: none; }
 
@@ -525,7 +507,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion="on"]) .set-page > * { animation: none; }
-  html:not([data-motion="on"]) .set-back svg, html:not([data-motion="on"]) .sel .caret-svg, html:not([data-motion="on"]) .tg i { transition: none; }
+  html:not([data-motion="on"]) .sel .caret-svg, html:not([data-motion="on"]) .tg i { transition: none; }
   html:not([data-motion="on"]) .srow.search-flash { animation-duration: .01s; }
 }
 
@@ -688,31 +670,39 @@
 
 /* expansion-area bottom buttons uniformly use .confirm-btn / .confirm-btn.danger (the global confirmation dialog language) */
 /* ── settings sidebar resize (#setNavResizer, logic in Settings.tsx) and scrollbar fade-in ── */
-#settings *::-webkit-scrollbar-thumb {
+:is(#settings, #stage-page) *::-webkit-scrollbar-thumb,
+#stage-page::-webkit-scrollbar-thumb {
   background-color: transparent;
   transition: background-color var(--dur-base) var(--swift);
 }
 
-#settings *:hover::-webkit-scrollbar-thumb {
+:is(#settings, #stage-page) *:hover::-webkit-scrollbar-thumb,
+#stage-page:hover::-webkit-scrollbar-thumb {
   background-color: transparent;
 }
 
-#settings *.scrolling::-webkit-scrollbar-thumb,
-#settings *.is-scrolling::-webkit-scrollbar-thumb {
+:is(#settings, #stage-page) *.scrolling::-webkit-scrollbar-thumb,
+:is(#settings, #stage-page) *.is-scrolling::-webkit-scrollbar-thumb,
+#stage-page.scrolling::-webkit-scrollbar-thumb,
+#stage-page.is-scrolling::-webkit-scrollbar-thumb {
   background-color: var(--panel-3);
 }
 
-#settings *::-webkit-scrollbar-thumb:hover {
+:is(#settings, #stage-page) *::-webkit-scrollbar-thumb:hover,
+#stage-page::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in srgb, var(--panel-3) 45%, var(--dim));
 }
 
-#settings * {
+:is(#settings, #stage-page) *,
+#stage-page {
   scrollbar-color: transparent transparent;
   transition: scrollbar-color var(--dur-base) var(--swift);
 }
 
-#settings *.scrolling,
-#settings *.is-scrolling {
+:is(#settings, #stage-page) *.scrolling,
+:is(#settings, #stage-page) *.is-scrolling,
+#stage-page.scrolling,
+#stage-page.is-scrolling {
   scrollbar-color: var(--panel-3) transparent;
 }
 

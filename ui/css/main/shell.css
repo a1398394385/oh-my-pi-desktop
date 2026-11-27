@@ -5,7 +5,7 @@
   min-height: 0;
 }
 
-/* ── unified desktop shell (TitleBar + stage row with ActivityRail + stage) ── */
+/* ── desktop shell (stage row with ActivityRail + column cards / stage card) ── */
 #shell {
   flex: 1;
   display: flex;
@@ -13,160 +13,116 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
-  background: transparent;
-}
-
-#titlebar {
-  height: 48px;
-  flex: none;
   position: relative;
-  z-index: 70;
-  display: flex;
-  align-items: stretch;
   background: transparent;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
-#titlebar button,
-#titlebar input,
-#titlebar .menu,
-#titlebar .sp-pop {
+/* Windows frameless window controls float over the top-right card corner so every
+   desktop page (workspace, stage-card, settings) keeps them in the exact same spot. */
+.win-controls-float {
+  position: absolute;
+  top: var(--shell-gap);
+  right: var(--shell-gap);
+  height: 40px;
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+  z-index: 400;
+  pointer-events: none;
+}
+
+.win-controls-float .win-controls {
+  pointer-events: auto;
+}
+
+.win-controls-float button {
   -webkit-app-region: no-drag;
 }
 
-.tb-zones {
-  flex: 1;
-  min-width: 0;
+/* Reserve space inside desktop card headers for the stationary #topRightBar (#panelToggle). */
+body:has(#shell) #right .sp-head {
+  padding-right: 38px;
+}
+
+body:has(#shell):has(#right.collapsed) #main .chat-head {
+  padding-right: 44px;
+}
+
+html[data-platform="windows"]:not([data-remote="true"]) #topRightBar {
+  padding-right: 96px;
+}
+
+html[data-platform="windows"]:not([data-remote="true"]) body:has(#shell) #right .sp-head {
+  padding-right: 128px;
+}
+
+html[data-platform="windows"]:not([data-remote="true"]) body:has(#shell):has(#right.collapsed) #main .chat-head {
+  padding-right: 128px;
+}
+
+/* Stationary header corner overlays in #stage-row: keep profile name and collapse/new-task
+   buttons fixed in place while columns expand or collapse underneath. */
+.top-left-slot,
+.top-right-slot {
+  position: absolute;
+  top: var(--shell-gap);
+  height: calc(40px * var(--ui-zoom, 1));
+  z-index: 350;
+  pointer-events: none;
   display: flex;
-  align-items: center;
 }
 
-.tb-rail-spacer {
-  width: var(--rail-w, 54px);
-  flex: none;
+.top-left-slot {
+  left: 0;
 }
 
-.tb-side {
-  width: var(--left-w, 240px);
-  flex: none;
+.top-right-slot {
+  right: var(--shell-gap);
+}
+
+#topLeftBar {
+  height: 40px;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 8px 0 10px;
-  min-width: 0;
-  transition: width var(--dur-base) var(--swift);
+  padding-left: var(--top-toggle-left);
 }
 
-.tb-profile {
-  font-size: var(--ui-fs-md);
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
+#topLeftBar .head-profile {
+  max-width: max(0px, calc(var(--left-w, 240px) + var(--rail-w, 54px) + var(--shell-gap) / var(--ui-zoom, 1) - var(--top-toggle-left) - 40px));
+}
+
+.top-left-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 0;
+  opacity: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-  line-height: 1;
+  pointer-events: none;
+  transition: max-width var(--dur-base) var(--swift), opacity var(--dur-base) var(--swift);
 }
 
-.tb-side-toggle {
-  flex: none;
+.top-left-extra.open {
+  max-width: 60px;
+  opacity: 1;
 }
 
-body:has(#sidebar.collapsed) .tb-side {
-  width: auto;
-  padding-right: 4px;
-}
-
-/* macOS traffic lights hover over the top-left corner; push profile + toggle clear of them. */
-html[data-platform="macos"] .tb-side {
-  padding-left: max(10px, calc(var(--top-toggle-left) + 8px - var(--rail-w, 54px)));
-}
-
-.tb-div {
-  width: var(--shell-gap);
-  flex: none;
-  height: 100%;
-  position: relative;
-}
-
-.tb-div::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 1px;
-  height: 16px;
-  background: var(--line);
-}
-
-body:has(#sidebar.collapsed) .tb-div.d1 { display: none; }
-
-body:has(#right.collapsed) .tb-div.d2 { display: none; }
-
-.tb-center {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
+#topRightBar {
+  height: 40px;
   display: flex;
   align-items: center;
+  padding-right: 6px;
 }
 
-.tb-center .chat-head {
-  flex: 1;
-  height: 100%;
-  border-bottom: 0;
-  padding: 0 10px;
+.top-left-slot button,
+.top-right-slot button {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
 }
 
-body:has(#right.collapsed) .tb-center {
-  margin-right: var(--shell-gap);
-}
-
-.tb-right {
-  width: var(--right-w, 320px);
-  flex: none;
-  height: 100%;
-  margin-right: var(--shell-gap);
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  transition: width var(--dur-base) var(--swift);
-}
-
-body:has(#sidebar.collapsed) .tb-right {
-  width: calc(var(--right-w, 320px) + var(--left-w, 240px) / 2);
-}
-
-body:has(#right.collapsed) .tb-right {
-  display: none;
-}
-
-#tb-right-zone .sp-head {
-  width: 100%;
-  height: 100%;
-  border-bottom: 0;
-  padding: 0 6px;
-}
-
-.tb-win {
-  position: absolute;
-  top: 0;
-  right: 0;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  padding-right: var(--shell-gap);
-  z-index: 2;
-}
-
-html[data-platform="windows"] #tb-right-zone .sp-head {
-  padding-right: 92px;
-}
-
-html[data-platform="windows"] body:has(#right.collapsed) .tb-center .chat-head {
-  padding-right: 92px;
+.top-left-extra:not(.open) button {
+  pointer-events: none;
 }
 
 #stage-row {
@@ -187,8 +143,64 @@ html[data-platform="windows"] body:has(#right.collapsed) .tb-center .chat-head {
   isolation: isolate;
 }
 
+#stage.in-ws {
+  padding-left: calc(var(--shell-gap) + var(--rail-w, 54px) * var(--ui-zoom, 1));
+  transition: padding-left var(--dur-base) var(--swift);
+}
+
+#stage.in-ws.collapsed-side {
+  padding-left: var(--shell-gap);
+}
+
+#stage.in-page {
+  padding-left: 0;
+  transition: none;
+}
+
+#stage-card {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  background: var(--card);
+  --hover-fill: var(--card-hl);
+  padding-left: calc(var(--shell-gap) / var(--ui-zoom, 1) + var(--rail-w, 54px));
+  overflow: hidden;
+}
+
+#stage-page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 40px 40px 60px;
+  scrollbar-gutter: stable;
+  --col-w: min(var(--col-user-max, 100vw), min(var(--col-max, 50vw), max(calc(100% - 150px), min(var(--col-max-35, 35vw), calc(100% - 40px)))));
+}
+
+#stage-page > .al-page {
+  padding: 0;
+  overflow-y: visible;
+}
+
+/* Unzoomed outer wrapper keeps #rail's top/left coordinates aligned across WebKit and Blink
+   while #rail itself scales cleanly with style.zoom. */
+.rail-slot {
+  position: absolute;
+  top: calc(var(--shell-gap) + 40px * var(--ui-zoom, 1));
+  left: 0;
+  bottom: 0;
+  width: calc(var(--shell-gap) + var(--rail-w, 54px) * var(--ui-zoom, 1));
+  z-index: 350;
+  pointer-events: none;
+  display: flex;
+}
+
+/* Persistent desktop activity rail: anchored below the 40px header strip so its
+   icons never shift when #sidebar collapses or #stage-card / #settings mount. */
 #rail {
-  width: var(--rail-w, 54px);
+  width: calc(var(--rail-w, 54px) + var(--shell-gap) / var(--ui-zoom, 1));
   flex: none;
   position: relative;
   display: flex;
@@ -197,23 +209,46 @@ html[data-platform="windows"] body:has(#right.collapsed) .tb-center .chat-head {
   padding: var(--shell-gap) 0 calc(var(--shell-gap) + 4px);
   gap: 6px;
   background: transparent;
+  pointer-events: none;
+  overflow-y: auto;
+  scrollbar-width: none;
   user-select: none;
   -webkit-user-select: none;
 }
 
-#rail::after {
+#rail::-webkit-scrollbar {
+  display: none;
+}
+
+#rail button {
+  -webkit-app-region: no-drag;
+}
+
+#rail .rail-item {
+  pointer-events: auto;
+}
+
+.rail-slot::after {
   content: "";
   position: absolute;
-  top: var(--shell-gap);
-  bottom: var(--shell-gap);
+  top: 0;
+  height: calc(100% - var(--shell-gap));
   right: 0;
   width: 1px;
   background: var(--line);
   pointer-events: none;
 }
 
-body:has(#sidebar.collapsed) #rail::after {
-  display: none;
+body:has(#sidebar.collapsed) .rail-slot::after {
+  height: var(--rail-divider-h, calc(100% - var(--shell-gap)));
+}
+
+/* Collapsed-sidebar workspace: the divider stays pinned on .rail-slot::after so it never
+   flickers or changes height; only the brand mark fades out to clear the center card. */
+#rail.collapsed-host .rail-spacer,
+#rail.collapsed-host .rail-brand {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Explicit background:none clears the UA dark buttonface since Tailwind Preflight is absent. */
@@ -288,6 +323,7 @@ button.rail-item.on:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: opacity var(--dur-base) var(--swift);
 }
 
 .rail-brand img {
@@ -392,10 +428,9 @@ body.resizing #sidebar,
 body.resizing #sidebar > *,
 body.resizing #right,
 body.resizing #right > *,
-body.resizing .tb-side,
-body.resizing .tb-right,
 body.resizing #main,
 body.resizing #center,
+body.resizing .main-rail-spacer,
 body.resizing .chat-head,
 body.resizing #stream,
 body.resizing .dock,

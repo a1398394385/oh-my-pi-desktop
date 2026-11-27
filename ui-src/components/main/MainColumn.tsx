@@ -5,7 +5,7 @@ import { useAppStore } from "../../store";
 import { addIncomingFiles } from "../../lib/incoming-files";
 import Icon from "../../Icon";
 import { bashAccentColor, sessionAccentColor } from "../../lib/session-color";
-import { toggleRightPanel, bindColResizer, updateRailVisibility } from "../../shell";
+import { bindColResizer, updateRailVisibility } from "../../shell";
 import MainHeader from "./MainHeader";
 import Welcome from "./WelcomePage";
 import MessagePage from "./chat/MessagePage";
@@ -24,9 +24,10 @@ import SessionNotice from "../composer/SessionNotice";
 import ConnBanner from "./ConnBanner";
 import ModelFallbackNotice from "./ModelFallbackNotice";
 
-export default function MainColumn({ bare = false }: { bare?: boolean }) {
+export default function MainColumn() {
   const { t } = useTranslation();
   const mainRef = useRef<HTMLElement>(null);
+  const narrow = useAppStore((s) => s.narrow);
   const isCreatingNew = useAppStore((s) => s.isCreatingNew);
   const automationsOpen = useAppStore((s) => s.automationsOpen);
   const gitManage = useAppStore((s) => s.gitManage);
@@ -166,14 +167,39 @@ export default function MainColumn({ bare = false }: { bare?: boolean }) {
       for (const sub of subs) void sub.then((un) => un());
     };
   }, []);
-  // Bind rail visibility observer on each #main mount so leaving and re-entering the stage restores it.
+  // Bind rail visibility observer and keep the rail divider height aligned with #main's
+  // bottom edge (so opening or resizing BottomTerminal trims the divider cleanly above it).
   useEffect(() => {
     const el = mainRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    updateRailVisibility();
-    const ro = new ResizeObserver(updateRailVisibility);
+    if (!el) return;
+    const syncDivider = () => {
+      const slot = document.querySelector(".rail-slot");
+      if (!slot) return;
+      const mr = el.getBoundingClientRect();
+      const sr = slot.getBoundingClientRect();
+      if (mr.height > 0 && sr.height > 0) {
+        document.documentElement.style.setProperty("--rail-divider-h", `${Math.max(0, mr.bottom - sr.top)}px`);
+      }
+    };
+    const sync = () => {
+      syncDivider();
+      updateRailVisibility();
+    };
+    sync();
+    window.addEventListener("omp:zoom", sync);
+    if (typeof ResizeObserver === "undefined") {
+      return () => {
+        window.removeEventListener("omp:zoom", sync);
+        document.documentElement.style.removeProperty("--rail-divider-h");
+      };
+    }
+    const ro = new ResizeObserver(sync);
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("omp:zoom", sync);
+      document.documentElement.style.removeProperty("--rail-divider-h");
+    };
   }, []);
   // The session's accent is published on <main> (not just the dock) so the message column
   // resolves the same --ring-focus the input edge shows; see the lit speaker button.
@@ -205,78 +231,83 @@ export default function MainColumn({ bare = false }: { bare?: boolean }) {
           void addIncomingFiles([...e.dataTransfer.files]);
         }}
       >
-        {!bare && <MainHeader onToggleRight={toggleRightPanel} />}
-        <ConnBanner />
-        {gitManage ? (
-          <GitPage />
-        ) : automationsOpen && !isCreatingNew ? (
-          <AutomationsPage />
-        ) : isCreatingNew ? (
-          <Welcome />
-        ) : hubOpen ? (
-          <AgentHub />
-        ) : ctxView ? (
-          <ContextViewer />
-        ) : session && mainViewMode === "tree" ? (
-          <MainSessionTree />
-        ) : (
-          <>
-            <ModelFallbackNotice />
-            <MessagePage />
-          </>
-        )}
-        {!isCreatingNew && !automationsOpen && !hubOpen && !gitManage && !ctxView && (
-          <>
-            {/* Goal bar -> queue card -> input dock: three stacked cards from
-                top down (the goal bar shifts up as the queue grows). Each card
-                pulls up with -mb-28px and the next card presses on its bottom
-                edge with z, exposing the upper half as a second-level stack */}
-            <GoalCard />
-            <QueueCard />
-            <div
-              className={(pendingApproval ? "dock approval-active" : "dock") + (accent ? " has-session-accent" : "")}
-              ref={dockRef}
-              style={
-                accent
-                  ? ({ "--bash": bashAccent } as CSSProperties)
-                  : undefined
-              }
-            >
-              {pendingApproval ? (
-                pendingApproval.form ? (
-                  <AskFormCard key={pendingApproval.requestId} item={pendingApproval} />
-                ) : (
-                  <ApprovalCard key={pendingApproval.requestId} item={pendingApproval} />
-                )
-              ) : null}
-              <Composer key={activePath || "composer"} inWelcome={false} blocking={Boolean(pendingApproval)} />
-              {/* Traveling ring: rendered always, shown by CSS only for a titled session or in
-                  bash mode (both are focus states). The rect fills the svg viewport so its
-                  stroke straddles the viewport edge; the effect above snaps the viewport to
-                  the device-pixel grid. pathLength=100 normalises the dash to percent of
-                  perimeter. */}
-              <svg className="dock-ring" aria-hidden="true" ref={ringRef}>
-                <rect width="100%" height="100%" rx="15.5" pathLength="100" />
-              </svg>
-            </div>
-            {/* Below-dock slot: the stats row and the base notice strip share one
-                cell (composer.css), so the notice replaces the row instead of
-                pushing the message area up. */}
-            <div className="below-dock">
-              <SessionStatsBar />
-              <SessionNotice />
-            </div>
-          </>
-        )}
-        {/* Column width drag handles: gutter strips beside the content column.
-            Only the session detail page hosts them, and wiring follows their mount
-            (bindColResizer in shell.ts) instead of initShell's one-shot boot. */}
-        {showSessionDetail && (
-          <>
-            <div className="col-resize-h" data-side="left" />
-            <div className="col-resize-h" data-side="right" />
-          </>
-        )}
+        <MainHeader />
+        <div className="main-body-row">
+          {!narrow && <div className="main-rail-spacer" aria-hidden="true" />}
+          <div className="main-body-col">
+            <ConnBanner />
+            {gitManage ? (
+              <GitPage />
+            ) : automationsOpen && !isCreatingNew ? (
+              <AutomationsPage />
+            ) : isCreatingNew ? (
+              <Welcome />
+            ) : hubOpen ? (
+              <AgentHub />
+            ) : ctxView ? (
+              <ContextViewer />
+            ) : session && mainViewMode === "tree" ? (
+              <MainSessionTree />
+            ) : (
+              <>
+                <ModelFallbackNotice />
+                <MessagePage />
+              </>
+            )}
+            {!isCreatingNew && !automationsOpen && !hubOpen && !gitManage && !ctxView && (
+              <>
+                {/* Goal bar -> queue card -> input dock: three stacked cards from
+                    top down (the goal bar shifts up as the queue grows). Each card
+                    pulls up with -mb-28px and the next card presses on its bottom
+                    edge with z, exposing the upper half as a second-level stack */}
+                <GoalCard />
+                <QueueCard />
+                <div
+                  className={(pendingApproval ? "dock approval-active" : "dock") + (accent ? " has-session-accent" : "")}
+                  ref={dockRef}
+                  style={
+                    accent
+                      ? ({ "--bash": bashAccent } as CSSProperties)
+                      : undefined
+                  }
+                >
+                  {pendingApproval ? (
+                    pendingApproval.form ? (
+                      <AskFormCard key={pendingApproval.requestId} item={pendingApproval} />
+                    ) : (
+                      <ApprovalCard key={pendingApproval.requestId} item={pendingApproval} />
+                    )
+                  ) : null}
+                  <Composer key={activePath || "composer"} inWelcome={false} blocking={Boolean(pendingApproval)} />
+                  {/* Traveling ring: rendered always, shown by CSS only for a titled session or in
+                      bash mode (both are focus states). The rect fills the svg viewport so its
+                      stroke straddles the viewport edge; the effect above snaps the viewport to
+                      the device-pixel grid. pathLength=100 normalises the dash to percent of
+                      perimeter. */}
+                  <svg className="dock-ring" aria-hidden="true" ref={ringRef}>
+                    <rect width="100%" height="100%" rx="15.5" pathLength="100" />
+                  </svg>
+                </div>
+                {/* Below-dock slot: the stats row and the base notice strip share one
+                    cell (composer.css), so the notice replaces the row instead of
+                    pushing the message area up. */}
+                <div className="below-dock">
+                  <SessionStatsBar />
+                  <SessionNotice />
+                </div>
+              </>
+            )}
+            {/* Column width drag handles: gutter strips beside the content column.
+                Only the session detail page hosts them, and wiring follows their mount
+                (bindColResizer in shell.ts) instead of initShell's one-shot boot. */}
+            {showSessionDetail && (
+              <>
+                <div className="col-resize-h" data-side="left" />
+                <div className="col-resize-h" data-side="right" />
+              </>
+            )}
+          </div>
+        </div>
         {/* Visual acceptance area for the whole-column drop (the drop handler itself
             sits on #main); pointer-events stay off so the drag never leaves #main. */}
         {dropActive && (

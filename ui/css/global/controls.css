@@ -30,11 +30,11 @@
   outline: none;
   background: var(--hover-fill); color: var(--text);
 }
-:is(.nav-item, .set-back, .set-item):focus-visible {
+:is(.nav-item, .set-item):focus-visible {
   outline: none;
   background: var(--tint-nav-hover-420); color: var(--text);
 }
-:is([data-theme="light"], [data-theme-mode="light"]) :is(.nav-item, .set-back, .set-item):focus-visible {
+:is([data-theme="light"], [data-theme-mode="light"]) :is(.nav-item, .set-item):focus-visible {
   background: var(--tint-black-60);
 }
 .save-btn:focus-visible { outline: none; background: var(--button-hover-dark); color: var(--text); }

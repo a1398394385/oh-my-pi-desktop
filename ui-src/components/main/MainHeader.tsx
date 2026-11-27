@@ -9,11 +9,10 @@ import GitPageHead from "./git/GitPageHead";
 import type { SessionInfo } from "./sidebar/SessionRow";
 import { MOD } from "../../platform";
 import { termGroupKey } from "./right/termTabs";
-import { noMaximizeOnDoubleClick } from "../../lib/titlebar-drag";
 import { sessionAccentColor } from "../../lib/session-color";
 
-// Unified middle-zone header: rendered inside TitleBar on desktop and inline on narrow layouts.
-export default function MainHeader({ onToggleRight }: { onToggleRight: () => void }) {
+// Main-column header: sits at the top of #main on both desktop and narrow layouts.
+export default function MainHeader() {
   const { t } = useTranslation();
   const isCreatingNew = useAppStore((s) => s.isCreatingNew);
   const gitManage = useAppStore((s) => s.gitManage);
@@ -22,7 +21,6 @@ export default function MainHeader({ onToggleRight }: { onToggleRight: () => voi
   const diskProjects = useAppStore((s) => s.diskProjects);
   const archivedSessions = useAppStore((s) => s.archivedSessions);
   const headerGit = useAppStore((s) => s.headerGit);
-  const rightCollapsed = useAppStore((s) => s.rightCollapsed);
   const bottomTermOpen = useAppStore((s) => s.bottomTermOpen[termGroupKey()] === true);
   const narrow = useAppStore((s) => s.narrow);
   const setMobileCol = useAppStore((s) => s.setMobileCol);
@@ -115,11 +113,9 @@ export default function MainHeader({ onToggleRight }: { onToggleRight: () => voi
   }, [branchMenu, moreMenu]);
 
   return (
-    <div className="chat-head" data-tauri-drag-region="" {...noMaximizeOnDoubleClick}>
-      {/* Sidebar/right-panel toggles live on their own panel's top corner while
-          it is expanded; the center topbar only carries the expand buttons.
-          Narrow (ZCode remote model): back to the session list on the left, right
-          column opens as a drawer — the desktop collapse toggles do not apply. */}
+    <div className="chat-head" data-tauri-drag-region="">
+      {/* Narrow (ZCode remote model): back to the session list on the left, right
+          column opens as a drawer — desktop collapse toggles live in HeaderOverlays. */}
       {narrow && (
         <button className="icon-btn" title={t("remote.backToList")} onClick={() => setMobileCol("left")}>
           <Icon name="chevronLeft" />
@@ -274,7 +270,7 @@ export default function MainHeader({ onToggleRight }: { onToggleRight: () => voi
           <Icon name="eye" size={15} />
         </button>
       )}
-      <span className="sp"></span>
+      <span className="sp" data-tauri-drag-region=""></span>
       {/* Git page's own refresh/close: the page's top row moved into this bar, so
           they park left of the terminal toggle. */}
       {gitManage && (
@@ -337,13 +333,9 @@ export default function MainHeader({ onToggleRight }: { onToggleRight: () => voi
           <Icon name="termBox" size={15} />
         </button>
       )}
-      {narrow ? (
+      {narrow && (
         <button className="icon-btn" id="panelToggle" title={t("remote.openPanel")} onClick={() => setMobileCol("right")}>
           <Icon name="panelRight" />
-        </button>
-      ) : rightCollapsed && (
-        <button className="icon-btn" title={t("misc.collapseRightPanel")} id="panelToggle" onClick={onToggleRight}>
-          <Icon name="panelRightOpen" />
         </button>
       )}
     </div>

@@ -42,7 +42,7 @@
 .sp-head {
   position: relative;
   display: flex; gap: 4px; align-items: center; flex: none;
-  height: 48px; padding: 0 6px;
+  height: 40px; padding: 0 6px;
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -62,14 +62,10 @@
 
 .rtab:hover { background: var(--hover-fill); color: var(--text); }
 
-/* active: plate highlight + brighter text. Inside #right (narrow mode) the card face uses
-   --rtab-on; inside #tb-right-zone (desktop titlebar chassis) it uses --select to stay
-   distinct from hover (--panel-2) and match other active items on --base. */
+/* active: plate highlight + brighter text */
 .rtab.on { background: var(--panel-2); color: var(--text); }
 
 #right .rtab.on { background: var(--rtab-on); }
-
-#tb-right-zone .rtab.on { background: var(--select); }
 
 .rtab.drag-over { background: var(--panel-2); }
 

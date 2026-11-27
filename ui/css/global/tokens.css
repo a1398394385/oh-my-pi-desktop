@@ -121,16 +121,16 @@
   --ui-fs-xl: calc(var(--ui-fs) * 1.25);   /* ~16.25px */
   --r-sm: 6px; --r-md: 10px; --r-lg: 12px; --r-card: 16px;
   --shell-gap: 8px;
-  --rail-w: 54px;
+  --rail-w: 46px;
   /* macOS top-left strip: sidebar toggle sits right of the native traffic lights.
      x: the lights keep window points (trafficLightPosition x 25 → dots 25..84) and do
      NOT scale with the UI zoom, so 94 = dot right edge + 10 divided back by --ui-zoom
      (published by applyZoom).
      y: the lights DO ride the zoom (the shell re-places them via set_traffic_light_y),
-     so they live in the same CSS space as this strip — centered on the 48px header
-     strip (shell-gap 8 + 48/2 = 32), minus half of the 26px button. No zoom division here. */
-  --top-toggle-left: calc(94px / var(--ui-zoom, 1));
-  --top-toggle-top: 19px;
+     so they live in the same CSS space as this strip — centered on the 40px header
+     strip (shell-gap 8 + 40/2 = 28), minus half of the 26px button. No zoom division here. */
+  --top-toggle-left: calc(104px / var(--ui-zoom, 1));
+  --top-toggle-top: 15px;
   --todo-w: 280px;
   --chat-gutter: 48px;
   /* Floating surfaces (dropdown menus, popovers, dialogs, tooltips) share the
@@ -179,8 +179,9 @@
    never has them (they are native chrome of the HOST window). Either way the top-left
    strip reserved for them is dead space, so collapse it to the Windows inset. */
 html[data-platform="macos"][data-fullscreen="true"],
-html[data-platform="macos"][data-remote="true"] {
-  --top-toggle-left: calc(14px / var(--ui-zoom, 1));
+html[data-platform="macos"][data-remote="true"],
+html[data-platform="windows"] {
+  --top-toggle-left: calc(24px / var(--ui-zoom, 1));
 }
 
 :root[data-theme="light"] {

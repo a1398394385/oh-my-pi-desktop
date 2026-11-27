@@ -77,6 +77,10 @@ export const refreshGitDiff = (force = false): void => useAppStore.getState().re
 export const openSettings = (pageId = "pg-general", view?: "manage"): void =>
   useAppStore.getState().openSettings(pageId, view);
 export const closeSettings = (): void => useAppStore.getState().closeSettings();
+export const openModels = (): void => useAppStore.getState().openModels();
+export const closeModels = (): void => useAppStore.getState().closeModels();
+export const openExtensions = (): void => useAppStore.getState().openExtensions();
+export const closeExtensions = (): void => useAppStore.getState().closeExtensions();
 export const refreshSettingsData = (): void => useAppStore.getState().refreshSettingsData();
 
 export { ingestModels, getSupportedThinkingForModel, modelDefaultThinking } from "./store/models";

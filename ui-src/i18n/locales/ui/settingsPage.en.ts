@@ -32,9 +32,8 @@ export const settingsPageEn = {
     remote: "Remote & SSH",
     stats: "Usage Stats",
   },
-  // ---- Settings shell: back button, search box, resizer (Settings.tsx) ----
+  // ---- Settings shell: search box, resizer (Settings.tsx) ----
   shell: {
-    backToWorkspace: "Back to workspace",
     searchPlaceholder: "Search settings...",
     searchClear: "Clear search",
     searchCount: "Found {{count}} settings",

@@ -283,6 +283,8 @@ export const sessionHandlers = {
         } as OpenSession),
         isCreatingNew: false,
         automationsOpen: false, // any session taking over the main column closes the tasks view
+        modelsOpen: false,
+        extensionsOpen: false,
         newSessionPlanMode: false, // intent consumed by the created session
         newSessionComputerMode: null, // intent consumed by the created session; back to following the desktop default
       };

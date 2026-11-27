@@ -24,7 +24,7 @@
         "visible": false,
         "trafficLightPosition": {
           "x": 25,
-          "y": 30
+          "y": 33
         },
         "dragDropEnabled": true
       }

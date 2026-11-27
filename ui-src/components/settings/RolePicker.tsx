@@ -169,7 +169,7 @@ export function ModelCascadePicker({
     const sel = selRef.current;
     if (!sel) return;
     const z = effZoom();
-    const bound = sel.closest("#setBody") ?? document.body;
+    const bound = sel.closest("#setBody, #stage-page") ?? document.body;
     const selRect = sel.getBoundingClientRect();
     const boundRect = bound.getBoundingClientRect();
     const availBelow = Math.round((boundRect.bottom - selRect.bottom) / z) - 6;
@@ -204,7 +204,7 @@ export function ModelCascadePicker({
     const rowBottom = rowTop + row.offsetHeight;
     fly.style.top = "auto";
     fly.style.bottom = sel.clientHeight - rowBottom - 5 + "px";
-    const bound = sel.closest("#setBody") ?? document.body;
+    const bound = sel.closest("#setBody, #stage-page") ?? document.body;
     const boundRect = bound.getBoundingClientRect();
     const rowRect = row.getBoundingClientRect();
     const availAbove = Math.round((rowRect.bottom - boundRect.top) / z) - 4;

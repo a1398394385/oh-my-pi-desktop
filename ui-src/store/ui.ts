@@ -433,14 +433,14 @@ export const createUiSlice: StateCreator<AppStore, [], [], UiSlice> = (set, get)
 
   openAutomations() {
     // Available from anywhere (incl. the welcome page): entering the tasks
-    // view leaves the new-session page, a session click takes over as usual.
-    set({ automationsOpen: true, isCreatingNew: false, gitManage: null });
+    // view leaves the new-session page and other rail views; a session click takes over as usual.
+    set({ automationsOpen: true, isCreatingNew: false, gitManage: null, settingsOpen: false, modelsOpen: false, extensionsOpen: false });
   },
 
   openAutomationEditor(id) {
     // Same takeover as openAutomations, plus the id the page consumes to land on
     // that task's editor (the clock on an automation-delivered turn).
-    set({ automationsOpen: true, automationEditId: id, isCreatingNew: false, gitManage: null });
+    set({ automationsOpen: true, automationEditId: id, isCreatingNew: false, gitManage: null, settingsOpen: false, modelsOpen: false, extensionsOpen: false });
   },
 
   closeAutomations() {
@@ -474,7 +474,7 @@ export const createUiSlice: StateCreator<AppStore, [], [], UiSlice> = (set, get)
     // disposed the slot themselves.
     const leaving = get().activePath;
     if (leaving) saveRightSlot(leaving);
-    set((s) => ({ isCreatingNew: true, activePath: null, mainViewMode: "chat", automationsOpen: false, gitManage: null, editingEntry: null, newSessionWorktree: false, worktreeSessionCreating: false }));
+    set((s) => ({ isCreatingNew: true, activePath: null, mainViewMode: "chat", automationsOpen: false, modelsOpen: false, extensionsOpen: false, settingsOpen: false, gitManage: null, editingEntry: null, newSessionWorktree: false, worktreeSessionCreating: false }));
     restoreRightSlot(null); // welcome pseudo-slot: same save/restore lifecycle as sessions
     if (!alreadyOpen) {
       get().send({ type: "reload_settings" }); // the local config may have changed; pull the latest model settings
@@ -503,7 +503,7 @@ export const createUiSlice: StateCreator<AppStore, [], [], UiSlice> = (set, get)
   },
 
   hideWelcomeScreen() {
-    set((s) => ({ isCreatingNew: false, mainViewMode: "chat", automationsOpen: false, gitManage: null }));
+    set((s) => ({ isCreatingNew: false, mainViewMode: "chat", automationsOpen: false, modelsOpen: false, extensionsOpen: false, settingsOpen: false, gitManage: null }));
   },
 
   setWelcomeProject(cwd) {

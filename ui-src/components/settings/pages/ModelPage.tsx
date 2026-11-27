@@ -1078,7 +1078,7 @@ export default function ModelPage({ onBack }: { onBack?: () => void } = {}) {
             <Icon name="back" size={15} />
           </button>
         )}
-        {t("settingsPage.nav.model")}
+        {t("settingsPage.model.manageTitle")}
       </div>
       <div className="set-desc-row">
         <span className="text-ui-sm text-faint">{t("settingsPage.model.desc")}</span>
