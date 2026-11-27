@@ -82,7 +82,7 @@ const MODES: Array<{ name: string; config: string; tools: boolean; prompt: boole
 const writeMcpConfig = () =>
   writeFileSync(
     mcpPath,
-    JSON.stringify({ mcpServers: { "probe-fake": { type: "stdio", sharing: "global", command: "bun", args: [serverPath] } } }, null, 2),
+    JSON.stringify({ mcpServers: { "probe-fake": { type: "stdio", command: "bun", args: [serverPath] } } }, null, 2),
   );
 
 let child: ReturnType<typeof spawn> | null = null;

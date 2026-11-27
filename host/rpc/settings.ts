@@ -44,7 +44,7 @@ import { handleListSessions } from "./session";
 import type { RpcHandler } from "./types";
 import { openExternal } from "../open-external.ts";
 import { getFileOpenTargets, openInEditor } from "../editors.ts";
-import { settingsSet, settingsSchemaRecord } from "../settings-compat.ts";
+import { settingsGet, settingsSet, settingsSchemaRecord } from "../settings-compat.ts";
 import { safeStderr } from "../stderr.ts";
 
 export const settingsHandlers: Record<string, RpcHandler> = {
@@ -59,6 +59,7 @@ export const settingsHandlers: Record<string, RpcHandler> = {
     // Local config files may have been hand-edited: reload from disk (model settings only) and push the new model list
     try {
       await H.settings.reloadFromDisk();
+      H.sharedMcpHold?.set(settingsGet(H.settings, "mcp.shared") !== false);
       rebuildScopedModels();
       ws.send(JSON.stringify(modelsFrame()));
       // settingsFrame, not settingsSnapshot: the UI replaces hostSettings wholesale, and the
@@ -109,6 +110,7 @@ export const settingsHandlers: Record<string, RpcHandler> = {
       if (!(await isDictationModelReady())) throw new Error(hostI18n.t("errors.sttModelNotReady"));
     }
     settingsSet(H.settings, key, value);
+    if (key === "mcp.shared") H.sharedMcpHold?.set(Boolean(value));
     // Post-write side effect: sleep prevention must apply to the process immediately
     if (key === "power.sleepPrevention") applySleepPrevention(value);
     // Post-write side effect: closing the computer-use master gate force-kills

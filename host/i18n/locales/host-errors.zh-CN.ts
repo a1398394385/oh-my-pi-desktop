@@ -302,7 +302,7 @@ export const hostErrorsZh = {
   mcpMount: {
     preloadVisibleFailed: "[mcp-mount] 预载可见集计算失败: {{detail}}\n",
     preloadServerFailed: "[mcp-mount] 预载服务器 \"{{name}}\" 失败: {{detail}}\n",
-    preloadDone: "[mcp-mount] 预载完成 cwd={{cwd}}: {{servers}} 台共享服务器已入池(耗时 {{ms}}ms)\n",
+    preloadDone: "[mcp-mount] 预载完成 cwd={{cwd}}: 已预热 {{servers}} 台服务器(耗时 {{ms}}ms)\n",
     visibleFailed: "[mcp-mount] 可见集计算失败: {{detail}}\n",
     mountFailed: "[mcp-mount] 服务器 \"{{name}}\" 挂载失败: {{detail}}\n",
     refreshFailed: "[mcp-mount] 工具面刷新失败: {{detail}}\n",
@@ -311,16 +311,9 @@ export const hostErrorsZh = {
     midMounted: "[mcp-mount] 会话 {{sessionId}} 中途挂载 {{name}}（{{tools}} 个工具）\n",
     midMountFailed: "[mcp-mount] 会话中途挂载 \"{{name}}\" 失败: {{detail}}\n",
   },
-  mcpPool: {
-    sharedDisconnected: "[mcp-pool] 共享连接 \"{{name}}\" 意外断开，正在就地透明重连...\n",
-    sharedReconnected: "[mcp-pool] 共享连接 \"{{name}}\" 透明重连成功\n",
-    sharedReconnectFailed: "[mcp-pool] 共享连接 \"{{name}}\" 透明重连失败: {{detail}}\n",
-    idleClosed: "[mcp-pool] 闲置超时({{sec}}s)，已安全关闭共享实例: {{name}}\n",
-    idleCloseFailed: "[mcp-pool] 关闭共享实例出错: {{detail}}\n",
-  },
   mcpBuiltin: {
     warmNotBuiltin: "[mcp-builtin] 预热 {{name}} 失败: 未安装或非内置服务器\n",
-    warmed: "[mcp-builtin] 内置服务器 {{name}} 已预热入池\n",
+    warmed: "[mcp-builtin] 内置服务器 {{name}} 探测通过\n",
     warmFailed: "[mcp-builtin] 预热 {{name}} 失败: {{detail}}\n",
   },
   mcpDiscovery: {

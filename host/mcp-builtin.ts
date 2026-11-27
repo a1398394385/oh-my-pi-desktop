@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { McpServerAsset } from "./mcp-assets.ts";
-import { acquireSharedMcpConnection } from "./mcp-pool.ts";
+import { connectToServer, disconnectServer, listTools } from "./bootstrap.ts";
 import { H } from "./state.ts";
 import { safeStderr } from "./stderr.ts";
 import { hostI18n } from "./i18n/host.ts";
@@ -68,16 +68,12 @@ export function builtinServerAsset(name: string): McpServerAsset | undefined {
     readOnly: true,
     scope: "profile",
     status: "disabled",
-    sharing: "global",
   };
 }
 
 /**
- * Warm the shared pool for a builtin server: acquire-then-release the global
- * connection so it sits pooled and the idle TTL owns its lifecycle afterwards
- * (same pattern as preloadMcpForCwd). Doubles as the connection probe for the
- * settings page's test button. Returns false when the server is not installed
- * or the connect/list fails (details on stderr).
+ * Probe and prime the builtin server through the base MCP host (warm daemon
+ * cache or verify binary startup; doubles as the settings page's test button).
  */
 export async function warmBuiltinServer(name: string): Promise<boolean> {
   const server = builtinServerAsset(name);
@@ -86,13 +82,16 @@ export async function warmBuiltinServer(name: string): Promise<boolean> {
     return false;
   }
   try {
-    const { release } = await acquireSharedMcpConnection({
-      serverName: name,
-      sharing: "global",
-      scopeKey: H.agentDir,
-      config: { type: "stdio", command: server.command, args: server.args },
-    });
-    release(); // refCount back to 0: the idle TTL now owns the connection
+    const conn = await connectToServer(
+      name,
+      { type: "stdio", command: server.command ?? "", args: server.args },
+      { cwd: H.agentDir, live: true },
+    );
+    try {
+      await listTools(conn);
+    } finally {
+      await disconnectServer(conn).catch(() => {});
+    }
     safeStderr(hostI18n.t("errors.mcpBuiltin.warmed", { name }));
     return true;
   } catch (err) {

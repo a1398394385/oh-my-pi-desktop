@@ -23,15 +23,14 @@
 // frame assembly) / session-lifecycle.ts (session lifecycle and event wiring) /
 // plan.ts · goal.ts · queue.ts (domain logic) / translate.ts (omp events →
 // narrow events) / rpc/ (nine RPC handler domains) / assets.ts ·
-// extensions.ts · models.ts · stats.ts · limits/ · mcp-pool.ts · mcp-mount.ts · pty.ts ·
+// extensions.ts · models.ts · stats.ts · limits/ · mcp-mount.ts · pty.ts ·
 // session-poll.ts (pooled-session file polling).
-import { initialProfile } from "./bootstrap.ts";
+import { initialProfile, disposeLocalMcpHost } from "./bootstrap.ts";
 import { H, sessions, eachUiWs } from "./state.ts";
 import { hostI18n } from "./i18n/host.ts";
 import { applyProfile, refreshAvailableProfiles } from "./profile.ts";
 import { modelsFrame } from "./frames.ts";
 import { handleStatsHttp } from "./stats.ts";
-import { closeAllSharedMcpConnections } from "./mcp-pool.ts";
 import { startSessionPoll } from "./session-poll.ts";
 import { startAutoArchiveSweep } from "./auto-archive-sweep.ts";
 import { refreshAllLimits } from "./limits/index";
@@ -100,7 +99,7 @@ startBrowserMirror();
 process.on("SIGTERM", async () => {
   // Tauri shell exit fallback; dispose triggers the persistence wind-down
   await Promise.allSettled([...sessions.values()].map((e) => e.session.dispose()));
-  await closeAllSharedMcpConnections();
+  await disposeLocalMcpHost();
   process.exit(0);
 });
 

@@ -14,11 +14,9 @@ import {
   readDisabledServers,
   readEnabledServers,
 } from "./bootstrap.ts";
-import { getMcpSharingConfig } from "./profile.ts";
 import { safeStderr } from "./stderr.ts";
 import { validDesktopProjects, nearestProjectOmpDir, mcpCandidates } from "./asset-paths.ts";
 import type { McpAssetStatus, McpHealthStatus } from "./wire/payloads.ts";
-import type { McpSharingMode } from "./mcp-pool.ts";
 
 // MCP health probe cache (avoids re-connecting within 60s). This used to live
 // inside the listAgentAssets function body, which left server-layer
@@ -250,7 +248,7 @@ export async function probeMcpServerHealth(server: {
   };
   try {
     const conn = await Promise.race([
-      connectToServer(`probe_${Date.now()}_${server.name}`, config),
+      connectToServer(`probe_${Date.now()}_${server.name}`, config, { live: true }),
       // Structured timeout marker: matched by MCP_TIMEOUT below, never by
       // display text — the branch must survive language switches.
       new Promise<never>((_, reject) =>
@@ -306,7 +304,6 @@ export interface McpServerAsset {
   status: McpAssetStatus;
   error?: string;
   log?: string;
-  sharing?: McpSharingMode;
   /** Config file belongs to a plugin package or another tool: the UI keeps the toggle, never the editor */
   readOnly: boolean;
 }
@@ -329,26 +326,6 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
   };
 
   const allServersMap = new Map<string, McpServerAsset>();
-  const rawFileCache = new Map<string, any>();
-  const readRawSharing = async (filePath?: string, serverName?: string): Promise<McpSharingMode | undefined> => {
-    if (!filePath || !serverName) return undefined;
-    const desktopSharing = getMcpSharingConfig(filePath, serverName);
-    if (desktopSharing) return desktopSharing;
-    try {
-      let doc = rawFileCache.get(filePath);
-      if (!doc) {
-        if (fs.existsSync(filePath)) {
-          doc = JSON.parse(await readFile(filePath, "utf8"));
-          rawFileCache.set(filePath, doc);
-        }
-      }
-      const raw = doc?.mcpServers?.[serverName]?.sharing;
-      if (raw === "session" || raw === "project" || raw === "global") return raw;
-      return undefined;
-    } catch {
-      return undefined;
-    }
-  };
 
   const serverKey = (scope: string, name: string) => `${scope}::${name}`;
 
@@ -362,10 +339,6 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
       const transport = s.transport ?? (s.command ? "stdio" : s.url ? "http" : "stdio");
       const enabled = isServerEnabled(s.name, s.enabled);
       const filePath = s._source?.path ?? userMcpPath;
-      const fileSharing = await readRawSharing(filePath, s.name);
-      const rawSharing = fileSharing ?? s.sharing ?? (s as any)._config?.sharing;
-      const sharing: McpSharingMode =
-        (rawSharing === "global" || rawSharing === "project") ? rawSharing : "session";
       allServersMap.set(serverKey("profile", s.name), {
         name: s.name,
         transport,
@@ -376,7 +349,6 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
         env: s.env,
         cwd: s.cwd,
         enabled,
-        sharing,
         source: {
           provider: s._source?.provider ?? "native",
           providerName: s._source?.providerName ?? "OMP",
@@ -393,16 +365,13 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
     safeStderr(hostI18n.t("errors.mcpDiscovery.userScopeFailed", { detail: String(err) }));
   }
 
-  // Read the current profile's mcp.json directly so freshly saved config and the sharing field stay 100% in sync
+  // Read the current profile's mcp.json directly so freshly saved config stays 100% in sync
   if (fs.existsSync(userMcpPath)) {
     try {
       const rawUserDoc = JSON.parse(await readFile(userMcpPath, "utf8"));
       for (const [name, cfg] of Object.entries<any>(rawUserDoc.mcpServers || {})) {
         const transport = (cfg.type ?? (cfg.command ? "stdio" : cfg.url ? "http" : "stdio")) as "stdio" | "http" | "sse";
         const enabled = isServerEnabled(name, cfg.enabled);
-        const rawSharing = getMcpSharingConfig(userMcpPath, name) ?? cfg.sharing;
-        const sharing: McpSharingMode =
-          (rawSharing === "global" || rawSharing === "project") ? rawSharing : "session";
         const uKey = serverKey("profile", name);
         const existing = allServersMap.get(uKey);
         if (existing) {
@@ -412,7 +381,6 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
           existing.headers = cfg.headers ?? existing.headers;
           existing.env = cfg.env ?? existing.env;
           existing.cwd = cfg.cwd ?? existing.cwd;
-          existing.sharing = sharing;
           existing.transport = transport;
         } else {
           allServersMap.set(uKey, {
@@ -425,7 +393,6 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
             env: cfg.env,
             cwd: cfg.cwd,
             enabled,
-            sharing,
             source: {
               provider: "native",
               providerName: "OMP",
@@ -457,10 +424,6 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
         const transport = s.transport ?? (s.command ? "stdio" : s.url ? "http" : "stdio");
         const enabled = isServerEnabled(s.name, s.enabled);
         const filePath = s._source?.path ?? projMcpFile;
-        const fileSharing = await readRawSharing(filePath, s.name);
-        const rawSharing = fileSharing ?? s.sharing ?? (s as any)._config?.sharing;
-        const sharing: McpSharingMode =
-          rawSharing === "project" ? "project" : "session"; // rule 2: global forbidden inside a project; rule 1: default session
         const item: McpServerAsset = {
           name: s.name,
           transport,
@@ -471,7 +434,6 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
           env: s.env,
           cwd: s.cwd ?? cwd,
           enabled,
-          sharing,
           source: {
             provider: s._source?.provider ?? "native",
             providerName: s._source?.providerName ?? hostI18n.t("flows.mcp.projectConfig"),
@@ -491,16 +453,13 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
       safeStderr(hostI18n.t("errors.mcpDiscovery.projectScopeFailed", { cwd, detail: String(err) }));
     }
 
-    // Read the project .omp/mcp.json directly so project-level additions and sharing sync 100%
+    // Read the project .omp/mcp.json directly so project-level additions sync 100%
     if (fs.existsSync(projMcpFile)) {
       try {
         const rawProjDoc = JSON.parse(await readFile(projMcpFile, "utf8"));
         for (const [name, cfg] of Object.entries<any>(rawProjDoc.mcpServers || {})) {
           const transport = (cfg.type ?? (cfg.command ? "stdio" : cfg.url ? "http" : "stdio")) as "stdio" | "http" | "sse";
           const enabled = isServerEnabled(name, cfg.enabled);
-          const rawSharing = getMcpSharingConfig(projMcpFile, name) ?? cfg.sharing;
-          const sharing: McpSharingMode =
-            rawSharing === "project" ? "project" : "session";
           const pKey = serverKey(projScope, name);
           const existing = allServersMap.get(pKey);
           if (existing) {
@@ -510,7 +469,6 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
             existing.headers = cfg.headers ?? existing.headers;
             existing.env = cfg.env ?? existing.env;
             existing.cwd = cfg.cwd ?? existing.cwd ?? cwd;
-            existing.sharing = sharing;
             existing.transport = transport;
           } else {
             allServersMap.set(pKey, {
@@ -523,7 +481,6 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
               env: cfg.env,
               cwd: cfg.cwd ?? cwd,
               enabled,
-              sharing,
               source: {
                 provider: "native",
                 providerName: hostI18n.t("flows.mcp.projectConfig"),

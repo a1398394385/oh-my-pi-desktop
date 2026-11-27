@@ -27,7 +27,6 @@ import {
   type AssetKind,
 } from "../asset-paths.ts";
 import { setPluginEnabled, installPluginPackage } from "../plugin-assets.ts";
-import { setMcpSharingConfig, deleteMcpSharingConfig } from "../profile.ts";
 import {
   buildExtensionsPayload,
   toggleExtensionItem,
@@ -328,27 +327,11 @@ export const assetsHandlers: Record<string, RpcHandler> = {
     const files = scopeMcpFiles(scope);
     const targetPath = files[0];
     const sourcePath = msg.sourcePath ? String(msg.sourcePath) : undefined;
-    // Rule 2: the project scope forbids global; force-correct to project
-    if (scope.startsWith("project:") && cfg.sharing === "global") {
-      cfg.sharing = "project";
-    }
-    // Rule 1: the default is strictly the session level
-    if (!cfg.sharing) {
-      cfg.sharing = "session";
-    }
     if (sourcePath && !files.some((p) => path.resolve(p) === path.resolve(sourcePath))) {
-      // Read-only row (plugin package, another tool's config): the source file keeps
-      // its definition, but the sharing mode lives in omp-desktop.json (which sessions
-      // get the server), so that one field stays editable.
-      await setMcpSharingConfig(sourcePath, name, cfg.sharing);
-      mcpHealthCache.delete(name);
-      ws.send(JSON.stringify({ type: "agent_assets", assets: await listAgentAssets() }));
-      return;
+      throw new Error(hostI18n.t("errors.mcp.readOnlySource"));
     }
     await mkdir(path.dirname(targetPath), { recursive: true });
     await updateMCPServer(targetPath, name, cfg);
-    // Record the sharing in omp-desktop.json in sync with the config file
-    await setMcpSharingConfig(targetPath, name, cfg.sharing);
 
     mcpHealthCache.delete(name);
     ws.send(JSON.stringify({ type: "agent_assets", assets: await listAgentAssets() }));
@@ -365,8 +348,6 @@ export const assetsHandlers: Record<string, RpcHandler> = {
       throw new Error(hostI18n.t("errors.mcp.readOnlySource"));
     }
     const file = sourcePath ?? targetPath;
-    await deleteMcpSharingConfig(file, name);
-    if (path.resolve(file) !== path.resolve(targetPath)) await deleteMcpSharingConfig(targetPath, name);
     await removeMCPServer(file, name);
     mcpHealthCache.delete(name);
     ws.send(JSON.stringify({ type: "agent_assets", assets: await listAgentAssets() }));

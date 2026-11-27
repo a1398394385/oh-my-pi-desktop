@@ -150,7 +150,7 @@ const ALLOWED_EDGES = new Set([
   "gui-path.ts→stderr.ts",
   "desktop-json.ts→stderr.ts", // A1: refuses merge-write over an unreadable/corrupt omp-desktop.json
   "editors.ts→stderr.ts", // editor icon decode failures land on stderr only (best-effort icon path)
-  "keepalive.ts→stderr.ts", "main.ts→stderr.ts", "mcp-mount.ts→stderr.ts", "mcp-pool.ts→stderr.ts",
+  "keepalive.ts→stderr.ts", "main.ts→stderr.ts", "mcp-mount.ts→stderr.ts",
   // queue.ts: an idle-run follow-up continue that still fails after the busy retry lands on stderr
   "queue.ts→stderr.ts",
   "plan-approve.ts→stderr.ts", "profile.ts→stderr.ts", "session-lifecycle.ts→stderr.ts",
@@ -173,17 +173,9 @@ const ALLOWED_EDGES = new Set([
   // state.ts's PoolEntry holds the controller instance (goal.ts depends only on its own narrow interface, one-way downward)
   "main.ts→goal.ts", "state.ts→goal.ts",
   // (REF_TAG_RE was inlined into translate.ts at the T10 prototype retirement)
-  // Shared MCP connection pool: main.ts drives lifecycle and RPC, depends on bootstrap's connectToServer and state.
-  // state/profile/mcp-assets borrow the one sharing-mode vocabulary from mcp-pool (type-only imports:
-  // erased at runtime, so the mcp-pool→state runtime edge stays acyclic and no second literal union regrows).
-  "main.ts→mcp-pool.ts", "mcp-pool.ts→bootstrap.ts", "mcp-pool.ts→state.ts",
-  "state.ts→mcp-pool.ts", "profile.ts→mcp-pool.ts", "mcp-assets.ts→mcp-pool.ts",
-  // Session-bound MCP mounting (pool-lifecycle boundaries): mcp-mount owns the
-  // per-session tool-surface mounts; it computes visibility from assets' scan,
-  // acquires from the pool, and reads/stamps state. Consumers: session-lifecycle
-  // (create + switch-back mount), rpc/assets (mcp_detach), rpc/session
-  // (delete/reload release), capabilities (registry snapshot).
-  "mcp-mount.ts→bootstrap.ts", "mcp-mount.ts→mcp-pool.ts", "mcp-mount.ts→assets.ts", "mcp-mount.ts→state.ts",
+  // Session-bound MCP mounting: mcp-mount owns the per-session tool-surface
+  // mounts; sharing and idle eviction delegate to the base MCP host/daemon.
+  "mcp-mount.ts→bootstrap.ts", "mcp-mount.ts→settings-compat.ts", "mcp-mount.ts→assets.ts", "mcp-mount.ts→state.ts",
   "session-lifecycle.ts→mcp-mount.ts", "rpc/assets.ts→mcp-mount.ts", "rpc/session.ts→mcp-mount.ts",
   "capabilities.ts→mcp-mount.ts",
   // Mount-notice rewrite: the host collapses the base's per-tool xd:// notice to
@@ -195,11 +187,11 @@ const ALLOWED_EDGES = new Set([
   "session-lifecycle.ts→xdev-mount-notice.ts", "translate.ts→xdev-mount-notice.ts",
   "mcp-mount.ts→mcp-owners.ts", "session-lifecycle.ts→mcp-owners.ts", "translate.ts→mcp-owners.ts",
   // Code-owned builtin MCP servers (computer-use kimi-cu): mcp-builtin holds
-  // the definitions + the pool warm-up (never read from or written to
+  // the definitions + the probe warm-up (never read from or written to
   // mcp.json; a same-named user entry is shadowed). mcp-mount resolves
   // builtins first on the mid-session mount path; rpc/assets' test_kimi_cu
   // probes via the warm; frames carries the install probe for the option gate.
-  "mcp-builtin.ts→assets.ts", "mcp-builtin.ts→mcp-pool.ts", "mcp-builtin.ts→state.ts", "mcp-builtin.ts→stderr.ts",
+  "mcp-builtin.ts→bootstrap.ts", "mcp-builtin.ts→assets.ts", "mcp-builtin.ts→state.ts", "mcp-builtin.ts→stderr.ts",
   "mcp-mount.ts→mcp-builtin.ts", "rpc/assets.ts→mcp-builtin.ts", "frames.ts→mcp-builtin.ts",
   // Plan mode domain: main.ts mounts the /plan dispatch and the plan_mode RPC; approval/output bridges and event stamps live in state
   "main.ts→plan.ts", "plan.ts→bootstrap.ts", "plan.ts→state.ts",
@@ -587,7 +579,7 @@ const ALLOWED_EDGES = new Set([
   "assets.ts→i18n/host.ts", "bootstrap.ts→i18n/host.ts", "btw.ts→i18n/host.ts", "computer-display.ts→i18n/host.ts",
   "computer-mode.ts→i18n/host.ts",
   "editors.ts→i18n/host.ts", "extensions.ts→i18n/host.ts", "goal.ts→i18n/host.ts",
-  "main.ts→i18n/host.ts", "mcp-builtin.ts→i18n/host.ts", "mcp-mount.ts→i18n/host.ts", "mcp-pool.ts→i18n/host.ts",
+  "main.ts→i18n/host.ts", "mcp-builtin.ts→i18n/host.ts", "mcp-mount.ts→i18n/host.ts",
   "plan-approve.ts→i18n/host.ts",
   "plan.ts→i18n/host.ts", "profile.ts→i18n/host.ts", "pty.ts→i18n/host.ts",
   "queue.ts→i18n/host.ts", "session-lifecycle.ts→i18n/host.ts", "session-poll.ts→i18n/host.ts", "state.ts→i18n/host.ts",

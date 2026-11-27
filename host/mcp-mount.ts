@@ -1,31 +1,19 @@
-// Session-bound MCP mounting (pool-lifecycle edition): mounts pooled MCP
-// connections into a pooled session's tool surface at pool boundaries only —
-// session create / first history load / switch-back after frontend eviction —
-// and releases them on frontend eviction (mcp_detach RPC), session delete or
-// reload. One deliberate exception: the computer-use provider toggle mounts a
-// single named server (kimi-cu) mid-session, see mountServerForSession below.
+// Session-bound MCP mounting: mounts visible MCP servers into a pooled
+// session's tool surface at pool boundaries only (session create / first
+// history load / switch-back after frontend eviction) and releases them on
+// frontend eviction (mcp_detach RPC), session delete or reload. One deliberate
+// exception: the computer-use provider toggle mounts a single named server
+// (kimi-cu) mid-session, see mountServerForSession below.
 //
-// Tool ownership is tracked per server per session (sessionMounts): the pool
-// boundary and mid-session paths mint tools into the same map, so every
-// refreshMCPTools call can rebuild the full surface and a mid-session unmount
-// can surgically drop one server's tools without touching the rest.
-//
-// Connection sharing follows each server's configured level:
-//   - global  → shared pool entry, one connection process-wide
-//   - project → shared pool entry keyed by the session's cwd
-//   - session → private connection owned by this entry alone
-// Tools are minted via MCPTool.fromTools (canonical mcp__<server>_<tool>
-// names) and pushed onto the tool surface with session.refreshMCPTools.
-// MCP prompts/resources and the mcp:// device stay manager-bound and are NOT
-// wired here (enableMCP stays false; OAuth-configured servers are unsupported
-// — connectToServer has no auth storage on this path).
+// Connection sharing and idle eviction are delegated to OMP's MCP host/daemon
+// (controlled by `mcp.shared` and `mcp.idleStopMinutes`).
 import type { MCPServerConfig, MCPServerConnection } from "@oh-my-pi/pi-coding-agent/mcp/types";
 import type { MCPTool as McpToolInstance } from "@oh-my-pi/pi-coding-agent/mcp/tool-bridge";
 import { connectToServer, disconnectServer, listTools, MCPTool } from "./bootstrap.ts";
-import { acquireSharedMcpConnection } from "./mcp-pool.ts";
 import { loadAllMcpScoped, type McpServerAsset } from "./mcp-assets.ts";
 import { builtinServerAsset } from "./mcp-builtin.ts";
 import { rememberToolOwners } from "./mcp-owners.ts";
+import { settingsGet } from "./settings-compat.ts";
 import { H, stampEvent, type PoolEntry } from "./state.ts";
 import { safeStderr } from "./stderr.ts";
 import { hostI18n } from "./i18n/host.ts";
@@ -90,20 +78,21 @@ export function mcpMountedSnapshot(sessionId: string): MountedStatus | undefined
   return mountedRegistry.get(sessionId);
 }
 
-/** Visible set for a cwd: user-level config everywhere, project-level config only in its own project. sharing decides the connection reuse mode, not the visibility. */
+function configuredIdleMs(): number {
+  const minutes = Number(settingsGet(H.settings, "mcp.idleStopMinutes") ?? 5);
+  return Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes * 60_000) : 0;
+}
+
+/** Visible set for a cwd: user-level config everywhere, project-level config only in its own project. */
 function visibleMcpServers(servers: McpServerAsset[], cwd: string): McpServerAsset[] {
   const projectScope = `project:${cwd}`;
   return servers.filter((s) => s.enabled && (s.scope === "profile" || s.scope === projectScope));
 }
 
 /**
- * Warm the shared pool for a cwd before any session exists: acquire-then-release
- * each visible shared server so the connection sits pooled (the idle TTL then
- * owns its lifecycle — typing for over 2 minutes simply lets it be reclaimed,
- * degrading to the non-preloaded behavior). Session-level servers are skipped:
- * their connections are session-private and would be built for nobody.
- * When the session does arrive, mountMcpForSession hits the pool instead of
- * paying the connect.
+ * Warm the OMP MCP host store/daemon for a cwd before any session exists:
+ * discover tools and release immediately so modern units linger under
+ * `mcp.idleStopMinutes` and tool catalogs are cached for create_session.
  */
 export async function preloadMcpForCwd(cwd: string): Promise<void> {
   let servers: McpServerAsset[];
@@ -113,26 +102,24 @@ export async function preloadMcpForCwd(cwd: string): Promise<void> {
     safeStderr(hostI18n.t("errors.mcpMount.preloadVisibleFailed", { detail: String(err) }));
     return;
   }
-  const shared = visibleMcpServers(servers, cwd).filter(
-    (s) => s.sharing === "global" || s.sharing === "project",
-  );
+  const visible = visibleMcpServers(servers, cwd);
+  const idleMs = configuredIdleMs();
   const startedAt = Date.now();
   await Promise.all(
-    shared.map(async (s) => {
+    visible.map(async (s) => {
       try {
-        const { release } = await acquireSharedMcpConnection({
-          serverName: s.name,
-          sharing: s.sharing === "global" ? "global" : "project",
-          scopeKey: s.sharing === "global" ? H.agentDir : cwd,
-          config: toServerConfig(s, cwd),
-        });
-        release(); // refCount back to 0: the idle TTL now owns the connection
+        const conn = await connectToServer(s.name, toServerConfig(s, cwd), { cwd, idleMs });
+        try {
+          await listTools(conn);
+        } finally {
+          await disconnectServer(conn).catch(() => {});
+        }
       } catch (err) {
         safeStderr(hostI18n.t("errors.mcpMount.preloadServerFailed", { name: s.name, detail: String(err) }));
       }
     }),
   );
-  safeStderr(hostI18n.t("errors.mcpMount.preloadDone", { cwd, servers: shared.length, ms: Date.now() - startedAt }));
+  safeStderr(hostI18n.t("errors.mcpMount.preloadDone", { cwd, servers: visible.length, ms: Date.now() - startedAt }));
 }
 
 /** Assemble the transport config for one server (union discriminant must be a literal) */
@@ -194,26 +181,13 @@ async function doMountMcpForSession(sessionId: string, entry: PoolEntry): Promis
         prev.release();
       } catch {}
     }
+    const idleMs = configuredIdleMs();
     try {
       const config = toServerConfig(s, entry.cwd);
-      let hold: () => void;
-      let conn: MCPServerConnection;
-      if (s.sharing === "global" || s.sharing === "project") {
-        const acquired = await acquireSharedMcpConnection({
-          serverName: s.name,
-          sharing: s.sharing,
-          scopeKey: s.sharing === "global" ? H.agentDir : entry.cwd,
-          config,
-        });
-        conn = acquired.connection;
-        hold = acquired.release;
-      } else {
-        // Session-private connection: the pool is bypassed entirely
-        conn = await connectToServer(s.name, config);
-        hold = () => {
-          void disconnectServer(conn).catch(() => {});
-        };
-      }
+      const conn = await connectToServer(s.name, config, { cwd: entry.cwd, idleMs });
+      const hold = () => {
+        void disconnectServer(conn).catch(() => {});
+      };
       if (stale(entry, gen)) {
         hold();
         return;
@@ -225,12 +199,8 @@ async function doMountMcpForSession(sessionId: string, entry: PoolEntry): Promis
         return;
       }
 
-      // Self-healing reconnect for stale connections: a fresh connection is
-      // registered as an extra session hold (released on unmount), so it can
-      // never leak. The dead pool entry cleans itself up through the pool's
-      // own onClose/idle machinery.
       const reconnect = async () => {
-        const fresh = await connectToServer(s.name, config);
+        const fresh = await connectToServer(s.name, config, { cwd: entry.cwd, idleMs });
         if (stale(entry, gen)) {
           void disconnectServer(fresh).catch(() => {});
         } else {
@@ -260,13 +230,16 @@ async function doMountMcpForSession(sessionId: string, entry: PoolEntry): Promis
   sessionMounts.set(sessionId, new Map([...carried, ...fresh]));
   const surface = flattenMounts(sessionMounts.get(sessionId)!);
   rememberToolOwners(surface);
-  mountedRegistry.set(sessionId, { servers: statuses.sort((a, b) => a.name.localeCompare(b.name)), tools: surface.length });
-  // refreshMCPTools returns a promise: an async rejection escapes a sync
-  // try/catch, so observe it with .catch() instead of try { void ... } catch.
-  entry.session.refreshMCPTools(surface).catch((err) => {
+  // Await tool registry commit and system-prompt rebuild before publishing
+  // mountedRegistry/pushMcpFrame or settling mcpMountInFlight.
+  try {
+    await entry.session.refreshMCPTools(surface);
+  } catch (err) {
     safeStderr(hostI18n.t("errors.mcpMount.refreshFailed", { detail: String(err) }));
-  });
-  if (!stale(entry, gen)) pushMcpFrame(sessionId, entry);
+  }
+  if (stale(entry, gen)) return;
+  mountedRegistry.set(sessionId, { servers: statuses.sort((a, b) => a.name.localeCompare(b.name)), tools: surface.length });
+  pushMcpFrame(sessionId, entry);
   if (surface.length || statuses.length) {
     safeStderr(hostI18n.t("errors.mcpMount.mounted", { sessionId: sessionId.slice(0, 8), servers: statuses.length, tools: surface.length }));
   }
@@ -339,33 +312,22 @@ export async function mountServerForSession(sessionId: string, entry: PoolEntry,
   if (!server) return false;
   try {
     const config = toServerConfig(server, entry.cwd);
-    let hold: () => void;
-    let conn: MCPServerConnection;
-    if (server.sharing === "global" || server.sharing === "project") {
-      const acquired = await acquireSharedMcpConnection({
-        serverName: name,
-        sharing: server.sharing,
-        scopeKey: server.sharing === "global" ? H.agentDir : entry.cwd,
-        config,
-      });
-      conn = acquired.connection;
-      hold = acquired.release;
-    } else {
-      conn = await connectToServer(name, config);
-      hold = () => {
-        void disconnectServer(conn).catch(() => {});
-      };
-    }
+    const conn = await connectToServer(name, config, { cwd: entry.cwd, idleMs: configuredIdleMs() });
+    const hold = () => {
+      void disconnectServer(conn).catch(() => {});
+    };
     const defs = await listTools(conn);
     const minted = MCPTool.fromTools(conn, defs);
     perSession = perSession ?? new Map();
     perSession.set(name, { tools: minted, release: hold });
     sessionMounts.set(sessionId, perSession);
     rememberToolOwners(minted);
-    upsertRegistry(sessionId, name, "connected");
-    entry.session.refreshMCPTools(flattenMounts(perSession)).catch((err) => {
+    try {
+      await entry.session.refreshMCPTools(flattenMounts(perSession));
+    } catch (err) {
       safeStderr(`[mcp-mount] mid-session mount refresh failed for session ${sessionId.slice(0, 8)}: ${err}\n`);
-    });
+    }
+    upsertRegistry(sessionId, name, "connected");
     pushMcpFrame(sessionId, entry);
     safeStderr(hostI18n.t("errors.mcpMount.midMounted", { sessionId: sessionId.slice(0, 8), name, tools: minted.length }));
     return true;

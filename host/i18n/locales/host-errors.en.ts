@@ -298,7 +298,7 @@ export const hostErrorsEn = {
   mcpMount: {
     preloadVisibleFailed: "[mcp-mount] Failed to compute the preload visible set: {{detail}}\n",
     preloadServerFailed: "[mcp-mount] Failed to preload server \"{{name}}\": {{detail}}\n",
-    preloadDone: "[mcp-mount] Preload done cwd={{cwd}}: {{servers}} shared servers pooled (took {{ms}}ms)\n",
+    preloadDone: "[mcp-mount] Preload done cwd={{cwd}}: {{servers}} servers primed (took {{ms}}ms)\n",
     visibleFailed: "[mcp-mount] Failed to compute the visible set: {{detail}}\n",
     mountFailed: "[mcp-mount] Failed to mount server \"{{name}}\": {{detail}}\n",
     refreshFailed: "[mcp-mount] Tool surface refresh failed: {{detail}}\n",
@@ -307,16 +307,9 @@ export const hostErrorsEn = {
     midMounted: "[mcp-mount] Session {{sessionId}} mid-session mounted {{name}} ({{tools}} tools)\n",
     midMountFailed: "[mcp-mount] Mid-session mount of \"{{name}}\" failed: {{detail}}\n",
   },
-  mcpPool: {
-    sharedDisconnected: "[mcp-pool] Shared connection \"{{name}}\" dropped unexpectedly; reconnecting transparently in place...\n",
-    sharedReconnected: "[mcp-pool] Shared connection \"{{name}}\" transparent reconnect succeeded\n",
-    sharedReconnectFailed: "[mcp-pool] Shared connection \"{{name}}\" transparent reconnect failed: {{detail}}\n",
-    idleClosed: "[mcp-pool] Idle timeout ({{sec}}s); shared instance closed safely: {{name}}\n",
-    idleCloseFailed: "[mcp-pool] Error closing the shared instance: {{detail}}\n",
-  },
   mcpBuiltin: {
     warmNotBuiltin: "[mcp-builtin] Failed to warm {{name}}: not installed or not a builtin server\n",
-    warmed: "[mcp-builtin] Builtin server {{name}} warmed and pooled\n",
+    warmed: "[mcp-builtin] Builtin server {{name}} probed\n",
     warmFailed: "[mcp-builtin] Failed to warm {{name}}: {{detail}}\n",
   },
   mcpDiscovery: {

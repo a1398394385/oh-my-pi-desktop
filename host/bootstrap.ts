@@ -137,6 +137,8 @@ export const {
   readEnabledServers,
 } = await import("@oh-my-pi/pi-coding-agent/mcp/config-writer");
 export const { connectToServer, disconnectServer, listTools } = await import("@oh-my-pi/pi-coding-agent/mcp/client");
+export const { holdSharedMcp } = await import("@oh-my-pi/pi-coding-agent/mcp/host/access");
+export const { disposeLocalMcpHost } = await import("@oh-my-pi/pi-coding-agent/mcp/host/local");
 // Dynamic import is load-order-mandated here, same as the line above (header: setProfile must precede the SDK graph)
 export const { MCPTool } = await import("@oh-my-pi/pi-coding-agent/mcp/tool-bridge");
 // Model roles (@role): catalog/metadata pure functions + a resolver from role value to concrete model (for the settings page role config)

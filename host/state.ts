@@ -18,7 +18,6 @@ import { normalizePathForComparison } from "@oh-my-pi/pi-utils";
 // import surface (translate/session-lifecycle/rpc domains) stays untouched.
 // The wire version is the field superset (adds role "error" + the `intent` field).
 import type { TranscriptItem, TurnUsage, AdvisorNote } from "./wire/payloads.ts";
-import type { McpSharingMode } from "./mcp-pool.ts";
 import type { GoalController } from "./goal.ts";
 import type { AssistantMessageLike } from "./assistant-text.ts";
 export type { TranscriptItem, TurnUsage, AdvisorNote };
@@ -490,7 +489,6 @@ export type DesktopProjects = {
   expandedProjects: string[];
   pinnedSessions: string[];
   archivedSessions: string[];
-  mcpSharing?: Record<string, McpSharingMode>;
 };
 export type DesktopEnv = { httpProxy: string; noProxy: string; caCerts: string };
 
@@ -511,7 +509,9 @@ export const H = {
   desktopEnv: { httpProxy: "", noProxy: "", caCerts: "" } as DesktopEnv,
   // Desktop project manifest
   desktopProjectsPath: "",
-  desktopProjects: { allProjects: [], removedProjects: [], expandedProjects: [], pinnedSessions: [], archivedSessions: [], mcpSharing: {} } as DesktopProjects,
+  desktopProjects: { allProjects: [], removedProjects: [], expandedProjects: [], pinnedSessions: [], archivedSessions: [] } as DesktopProjects,
+  // Process-wide hold controlling whether connectToServer uses the shared OMP daemon or localMcpHost()
+  sharedMcpHold: null as { set(enabled: boolean): void; release(): void } | null,
   // Model catalog (refreshed with profile / login / start-stop)
   availableModels: [] as any[], // chat-only pool: sessions, enable/disable scoping, composer menu
   allModels: [] as any[], // all kinds incl. keyless local runners: settings catalog + role assignment

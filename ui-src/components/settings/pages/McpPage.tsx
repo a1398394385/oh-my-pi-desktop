@@ -48,7 +48,6 @@ interface McpServer {
   args?: string[];
   url?: string;
   scope?: string;
-  sharing?: "session" | "project" | "global";
   cwd?: string;
   projectName?: string;
   env?: Record<string, string>;
@@ -146,7 +145,6 @@ interface McpPayload {
   env?: Record<string, string>;
   url?: string;
   headers?: Record<string, string>;
-  sharing?: "session" | "project" | "global";
 }
 
 // Collapsible-section JSON text -> string map. Empty text yields {}; invalid JSON / non-string values toast and return null.
@@ -212,7 +210,7 @@ function rowKey(s: McpServer): string {
 }
 
 // Server row: a click opens the page-level editor window. Same row language as the skills
-// page (icon box + status dot, title line with transport/sharing/ext-source badges, and the
+// page (icon box + status dot, title line with transport/ext-source badges, and the
 // command preview line).
 function ServerRow({ server, scopeAll, onEdit, onViewLog }: {
   server: McpServer;
@@ -240,11 +238,6 @@ function ServerRow({ server, scopeAll, onEdit, onViewLog }: {
         <div className="mcp-server-head">
           <span className="text-ui-base font-semibold truncate text-text">{server.name}</span>
           {server.transport ? <span className="mcp-server-badge">{server.transport}</span> : null}
-          {server.sharing === "global" ? (
-            <span className="mcp-server-badge mcp-badge-shared">{t("settingsPage.mcp.badgeGlobal")}</span>
-          ) : server.sharing === "project" ? (
-            <span className="mcp-server-badge mcp-badge-shared">{t("settingsPage.mcp.badgeProjectShared")}</span>
-          ) : null}
           <ExtSourceTag kind="mcp" name={server.name} path={server.source?.path} />
           {scopeAll
             ? (server.projectName || server.source?.providerName
@@ -327,16 +320,8 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
   const targetScope = server?.scope && server.scope !== "project"
     ? server.scope
     : (defaultScope === "all" ? "profile" : defaultScope);
-  const isProjectScope = targetScope !== "profile";
   const [name, setName] = useState(server?.name || "");
   const [transport, setTransport] = useState(server?.transport || "stdio");
-  const [sharing, setSharing] = useState<"session" | "project" | "global">(() => {
-    if (server?.sharing) {
-      if (isProjectScope && server.sharing === "global") return "session";
-      return server.sharing;
-    }
-    return "session";
-  });
   const [cmd, setCmd] = useState(server?.command || "");
   // Single-line space-separated args (ZCodium editor parity); whitespace split also tolerates pasted newlines
   const [args, setArgs] = useState((server?.args || []).join(" "));
@@ -370,15 +355,6 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
     if (server) {
       setName(server.name || "");
       setTransport(server.transport || "stdio");
-      const target = server.scope && server.scope !== "project"
-        ? server.scope
-        : (defaultScope === "all" ? "profile" : defaultScope);
-      const isProj = target !== "profile";
-      if (server.sharing) {
-        setSharing(isProj && server.sharing === "global" ? "session" : server.sharing);
-      } else {
-        setSharing("session");
-      }
       setCmd(server.command || "");
       setArgs((server.args || []).join(" "));
       setEnv(server.env ? JSON.stringify(server.env, null, 2) : "");
@@ -400,7 +376,6 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
 
   // Assemble the server object from form content (for testing); return null + toast when required fields are missing
   const buildPayload = (): McpPayload | null => {
-    const finalSharing = isProjectScope && sharing === "global" ? "session" : sharing;
     if (transport === "stdio") {
       const c = cmd.trim();
       if (!c) {
@@ -410,7 +385,7 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
       const argList = args.trim() ? args.trim().split(/\s+/).filter(Boolean) : [];
       const envObj = parseJsonKv(env, t("settingsPage.mcp.envJsonInvalid"));
       if (!envObj) return null;
-      return { name: name.trim(), transport: "stdio", command: c, args: argList, env: envObj, sharing: finalSharing };
+      return { name: name.trim(), transport: "stdio", command: c, args: argList, env: envObj };
     }
     const u = url.trim();
     if (!u) {
@@ -419,7 +394,7 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
     }
     const hdrObj = parseJsonKv(headers, t("settingsPage.mcp.headersJsonInvalid"));
     if (!hdrObj) return null;
-    return { name: name.trim(), transport, url: u, headers: hdrObj, sharing: finalSharing };
+    return { name: name.trim(), transport, url: u, headers: hdrObj };
   };
 
   const onTest = () => {
@@ -434,28 +409,14 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
   };
 
   const onSave = () => {
-    if (readOnly && server) {
-      // Read-only row: only the sharing mode is ours — the host keeps it in
-      // omp-desktop.json (which sessions get the server) and never touches the source file
-      const finalSharing = isProjectScope && sharing === "global" ? "session" : sharing;
-      send({
-        type: "save_mcp_server",
-        name: server.name,
-        config: { sharing: finalSharing },
-        scope: targetScope,
-        sourcePath: server.source?.path,
-      });
-      onClose();
-      return;
-    }
+    if (readOnly) return;
     if (!name.trim()) {
       toast(t("settingsPage.mcp.nameRequired"));
       return;
     }
     const serverObj = buildPayload();
     if (!serverObj) return;
-    const finalSharing = isProjectScope && sharing === "global" ? "session" : sharing;
-    const config: Record<string, unknown> = { type: transport, sharing: finalSharing };
+    const config: Record<string, unknown> = { type: transport };
     if (transport === "stdio") {
       config.command = serverObj.command;
       if (serverObj.args && serverObj.args.length) config.args = serverObj.args;
@@ -497,14 +458,6 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
       (!result && server?.status === "error" && (server.log || server.error)),
   );
   // Dropdown current-value labels (match the menu item wording)
-  const sharingCurLabel =
-    sharing === "global"
-      ? t("settingsPage.mcp.shareGlobal")
-      : sharing === "project"
-      ? isProjectScope
-        ? t("settingsPage.mcp.shareProjectWorkspace")
-        : t("settingsPage.mcp.shareProjectIsolated")
-      : t("settingsPage.mcp.shareSession");
   const transportCurLabel =
     transport === "stdio"
       ? t("settingsPage.mcp.transportStdio")
@@ -532,9 +485,11 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
         <button type="button" className="save-btn" disabled={testing} onClick={onTest}>
           {testing ? t("settingsPage.mcp.testingBtn") : t("settingsPage.mcp.testBtn")}
         </button>
-        <button type="button" className="frm-primary" onClick={onSave}>
-          {t("common.save")}
-        </button>
+        {!readOnly ? (
+          <button type="button" className="frm-primary" onClick={onSave}>
+            {t("common.save")}
+          </button>
+        ) : null}
       </EditWindowHead>
       <div className="set-card set-edit-card mcp-edit-card">
         <div className="frm-rows">
@@ -549,76 +504,32 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
               onChange={(e) => setName(e.target.value)}
             />
           </FormRow>
-          <div className="frm-pair">
-            <FormRow label={t("settingsPage.mcp.transportLabel")}>
-              <Sel
-                className="mcp-form-sel"
-                inPlace
-                btnClassName="mcp-form-sel-btn"
-                disabled={readOnly}
-                btnChildren={
-                  <>
-                    <span className="mcp-form-sel-cur">{transportCurLabel}</span>
-                    <span className="caret-svg"><Icon name="caret" size={14} /></span>
-                  </>
-                }
-                onPickMi={(mi) => setTransport(mi.dataset.v || "stdio")}
-              >
-                {[
-                  ["stdio", t("settingsPage.mcp.transportStdio")],
-                  ["http", t("settingsPage.mcp.transportHttp")],
-                  ["sse", t("settingsPage.mcp.transportSse")],
-                ].map(([v, label]) => (
-                  <div key={v} className="mi" data-v={v}>
-                    <span className="ck" style={{ visibility: transport === v ? "visible" : "hidden" }}><Icon name="check" size={14} /></span>
-                    <span className="mi-label">{label}</span>
-                  </div>
-                ))}
-              </Sel>
-            </FormRow>
-            <FormRow label={t("settingsPage.mcp.sharingFieldLabel")}>
-              <Sel
-                className="mcp-form-sel"
-                inPlace
-                btnClassName="mcp-form-sel-btn"
-                btnChildren={
-                  <>
-                    <span className="mcp-form-sel-cur">{sharingCurLabel}</span>
-                    <span className="caret-svg"><Icon name="caret" size={14} /></span>
-                  </>
-                }
-                onPickMi={(mi) => setSharing((mi.dataset.v as "session" | "project" | "global") || "session")}
-              >
-                {(isProjectScope
-                  ? [
-                      ["session", t("settingsPage.mcp.shareSession")],
-                      ["project", t("settingsPage.mcp.shareProjectWorkspace")],
-                    ]
-                  : [
-                      ["session", t("settingsPage.mcp.shareSession")],
-                      ["project", t("settingsPage.mcp.shareProjectIsolated")],
-                      ["global", t("settingsPage.mcp.shareGlobal")],
-                    ]
-                ).map(([v, label]) => (
-                  <div key={v} className="mi" data-v={v}>
-                    <span className="ck" style={{ visibility: sharing === v ? "visible" : "hidden" }}><Icon name="check" size={14} /></span>
-                    <span className="mi-label">{label}</span>
-                  </div>
-                ))}
-              </Sel>
-              {!isNew ? (
-                <div className="frm-hint">
-                  {sharing === "global"
-                    ? t("settingsPage.mcp.shareHintGlobal")
-                    : sharing === "project"
-                    ? isProjectScope
-                      ? t("settingsPage.mcp.shareHintProjectLocal")
-                      : t("settingsPage.mcp.shareHintProjectSplit")
-                    : t("settingsPage.mcp.shareHintSession")}
+          <FormRow label={t("settingsPage.mcp.transportLabel")}>
+            <Sel
+              className="mcp-form-sel"
+              inPlace
+              btnClassName="mcp-form-sel-btn"
+              disabled={readOnly}
+              btnChildren={
+                <>
+                  <span className="mcp-form-sel-cur">{transportCurLabel}</span>
+                  <span className="caret-svg"><Icon name="caret" size={14} /></span>
+                </>
+              }
+              onPickMi={(mi) => setTransport(mi.dataset.v || "stdio")}
+            >
+              {[
+                ["stdio", t("settingsPage.mcp.transportStdio")],
+                ["http", t("settingsPage.mcp.transportHttp")],
+                ["sse", t("settingsPage.mcp.transportSse")],
+              ].map(([v, label]) => (
+                <div key={v} className="mi" data-v={v}>
+                  <span className="ck" style={{ visibility: transport === v ? "visible" : "hidden" }}><Icon name="check" size={14} /></span>
+                  <span className="mi-label">{label}</span>
                 </div>
-              ) : null}
-            </FormRow>
-          </div>
+              ))}
+            </Sel>
+          </FormRow>
           {transport === "stdio" ? (
             <>
               <FormRow label={reqLabel(t("settingsPage.mcp.cmdLabel"))}>

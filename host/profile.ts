@@ -8,7 +8,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { readdir } from "node:fs/promises";
 import { H, DesktopEnv, DesktopProjects, defaultCwd, defaultWorkspaceDir, ensureDefaultWorkspaceDir, eachUiWs, releasePoolForProfileSwitch } from "./state.ts";
-import { Settings, ModelRegistry, discoverAuthStorage, saveProfileToDisk, initializeWithSettings, lookupSetting } from "./bootstrap.ts";
+import { Settings, ModelRegistry, discoverAuthStorage, saveProfileToDisk, initializeWithSettings, lookupSetting, holdSharedMcp } from "./bootstrap.ts";
 import { initVoiceMode } from "./voice.ts";
 import { rebuildScopedModels, syncAvailableModels } from "./models.ts";
 import { registerStatsJudge } from "./stats-judge.ts";
@@ -24,7 +24,6 @@ import { settingsGet } from "./settings-compat.ts";
 import { readDesktopJson, readDesktopSection, writeDesktopSection, writeDesktopSections } from "./desktop-json.ts";
 import type * as BunFfi from "bun:ffi";
 import { safeStderr } from "./stderr.ts";
-import type { McpSharingMode } from "./mcp-pool.ts";
 
 // ---------- desktop env (desktop-env.json under agentDir: proxy / CA certs) ----------
 export function defaultDesktopEnv(): DesktopEnv {
@@ -92,14 +91,6 @@ export function readDesktopProjects(): DesktopProjects {
     const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
     // One entry per directory: folds the symlink/realpath duplicates in an existing file
     const cwds = (v: unknown) => [...new Set<string>(strs(v).map(canonicalCwd))];
-    const mcpSharing: Record<string, McpSharingMode> = {};
-    if (raw.mcpSharing && typeof raw.mcpSharing === "object") {
-      for (const [k, v] of Object.entries<any>(raw.mcpSharing)) {
-        if (v === "session" || v === "project" || v === "global") {
-          mcpSharing[k] = v;
-        }
-      }
-    }
     return {
       // Strip the app-owned backing dir on read: an older build (or a hand-edited
       // manifest) may have recorded it as a project, and the sidebar's fixed row
@@ -109,10 +100,9 @@ export function readDesktopProjects(): DesktopProjects {
       expandedProjects: cwds(raw.expandedProjects),
       pinnedSessions: strs(raw.pinnedSessions),
       archivedSessions: strs(raw.archivedSessions),
-      mcpSharing,
     };
   } catch {
-    return { allProjects: [], removedProjects: [], expandedProjects: [], pinnedSessions: [], archivedSessions: [], mcpSharing: {} };
+    return { allProjects: [], removedProjects: [], expandedProjects: [], pinnedSessions: [], archivedSessions: [] };
   }
 }
 
@@ -121,39 +111,6 @@ export async function saveDesktopProjects() {
   // user-written unmanaged sections (e.g. acp config) must survive untouched.
   // The shared writer refuses to touch a present-but-unreadable file (A1).
   writeDesktopSections({ ...H.desktopProjects });
-}
-
-export function computeMcpSharingKey(sourcePath: string, name: string): string {
-  return `${path.resolve(sourcePath)}::${name.trim()}`;
-}
-
-export function getMcpSharingConfig(sourcePath?: string, name?: string): McpSharingMode | undefined {
-  if (!sourcePath || !name) return undefined;
-  const key = computeMcpSharingKey(sourcePath, name);
-  const val = H.desktopProjects?.mcpSharing?.[key];
-  if (val === "session" || val === "project" || val === "global") return val;
-  return undefined;
-}
-
-export async function setMcpSharingConfig(sourcePath: string, name: string, mode: McpSharingMode | null): Promise<void> {
-  if (!H.desktopProjects.mcpSharing) H.desktopProjects.mcpSharing = {};
-  const key = computeMcpSharingKey(sourcePath, name);
-  if (!mode || mode === "session") {
-    // Default/session level is not redundantly persisted (unrecorded means the session default, keeping the config lean)
-    delete H.desktopProjects.mcpSharing[key];
-  } else {
-    H.desktopProjects.mcpSharing[key] = mode;
-  }
-  await saveDesktopProjects();
-}
-
-export async function deleteMcpSharingConfig(sourcePath?: string, name?: string): Promise<void> {
-  if (!sourcePath || !name || !H.desktopProjects.mcpSharing) return;
-  const key = computeMcpSharingKey(sourcePath, name);
-  if (key in H.desktopProjects.mcpSharing) {
-    delete H.desktopProjects.mcpSharing[key];
-    await saveDesktopProjects();
-  }
 }
 
 // Merge projects newly seen in history scans into the all-projects list (appended at the tail); returns whether anything was added.
@@ -332,6 +289,8 @@ export async function applyProfile(profileName: string) {
   // Sync the capability discovery registry: disabledProviders/enabledProviders -> in-memory registry (same call as the CLI entry;
   // without it, third-party sources the user disabled still show up / count as enabled at the discovery layer)
   initializeWithSettings(H.settings);
+  H.sharedMcpHold?.release();
+  H.sharedMcpHold = holdSharedMcp(settingsGet(H.settings, "mcp.shared") !== false);
   // Stats dashboard judge: the host must register a judge for the frustration
   // page's classification, otherwise that page only has regex signals and its
   // judge button stays disabled. Background import — it must not delay the

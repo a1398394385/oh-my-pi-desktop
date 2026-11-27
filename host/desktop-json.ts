@@ -1,5 +1,5 @@
 // Shared read / merge-write helpers for omp-desktop.json (the per-profile
-// desktop state file: projects, mcpSharing, ui/browser/computer sections).
+// desktop state file: projects and ui/browser/computer sections).
 // Reads distinguish "file absent" (a legal empty state, {}) from "file present
 // but unreadable/corrupt" (null): merging into a scratch {} base would rewrite
 // the whole file and silently drop every non-managed section (acp, keepalive,
