@@ -122,11 +122,11 @@ export function LoginPrompt() {
       onKeyDown={(e) => { if (e.key === "Enter") reply(text); }}
     >
       <div className="lp-box">
-        <div className="lp-msg">{msg.message || t("settingsPage.login.authPrompt")}</div>
+        <div className="lp-msg" style={{ whiteSpace: "pre-wrap" }}>{msg.message || t("settingsPage.login.authPrompt")}</div>
         <input
           className="inp"
           type={msg.secret ? "password" : "text"}
-          placeholder={t("settingsPage.login.authPlaceholder")}
+          placeholder={msg.placeholder || t("settingsPage.login.authPlaceholder")}
           value={text}
           autoFocus
           onChange={(e) => setText(e.target.value)}

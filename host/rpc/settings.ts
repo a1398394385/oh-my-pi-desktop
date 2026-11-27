@@ -443,14 +443,17 @@ export const settingsHandlers: Record<string, RpcHandler> = {
     if (process.env.OMP_PLAN_APPROVE_SMOKE !== "1") return;
     const entry = sessions.get(msg.sessionId);
     if (!entry) throw new Error(hostI18n.t("errors.session.notFound", { sessionId: msg.sessionId }));
-    dispatchFromToolEnd(ws, msg.sessionId, entry, "write", {
+    dispatchFromToolEnd(ws, msg.sessionId, entry, "bash", {
       details: {
-        xdev: {
-          tool: "propose",
-          mode: "execute",
-          args: { title: String(msg.title ?? "smoke") },
-          inner: { planFilePath: String(msg.planFilePath), title: String(msg.title ?? "smoke"), planExists: true },
-        },
+        toolCommands: [
+          {
+            tool: "propose",
+            mode: "execute",
+            exitCode: 0,
+            args: { title: String(msg.title ?? "smoke") },
+            inner: { planFilePath: String(msg.planFilePath), title: String(msg.title ?? "smoke"), planExists: true },
+          },
+        ],
       },
     });
   },

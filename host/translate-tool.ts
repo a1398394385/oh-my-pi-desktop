@@ -249,10 +249,12 @@ export function summarizeResult(name: string, args: any, result: any, pendingWri
     // `cwd` is the directory the base actually ran in (call `cwd` arg or a hoisted leading
     // `cd`); without it the right panel can only guess the session cwd.
     const ranCwd = typeof details?.cwd === "string" ? details.cwd : undefined;
-    if (details?.async || ranCwd) {
+    const toolCommands = Array.isArray(details?.toolCommands) ? details.toolCommands : undefined;
+    if (details?.async || ranCwd || toolCommands) {
       patch.details = {
         ...(details?.async ? { async: details.async } : {}),
         ...(ranCwd ? { cwd: ranCwd } : {}),
+        ...(toolCommands ? { toolCommands } : {}),
       };
     }
     return patch;

@@ -35,8 +35,9 @@ const ACP_ALIGN_WINDOW = 64;
  */
 function isContextStatusResult(m: { toolName?: string; details?: unknown }): boolean {
 	if (m.toolName === "context_status") return true;
-	const xdev = (m.details as { xdev?: { tool?: string } } | undefined)?.xdev;
-	return xdev?.tool === "context_status";
+	const details = m.details as { xdev?: { tool?: string }; toolCommands?: Array<{ tool?: string }> } | undefined;
+	if (details?.xdev?.tool === "context_status") return true;
+	return Array.isArray(details?.toolCommands) && details.toolCommands.some((c) => c?.tool === "context_status");
 }
 
 /**

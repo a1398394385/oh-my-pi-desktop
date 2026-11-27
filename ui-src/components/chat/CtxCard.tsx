@@ -188,22 +188,22 @@ const ROW_DOT_COLORS = [
 interface CtxBreakdown {
   usedTokens: number;
   contextWindow: number;
-  /** MCP schema tokens carried in the request's tools array (tools.xdev off). */
+  /** MCP schema tokens carried in the request's tools array (tools.commands off). */
   mcpToolsTokens?: number;
   /** Host split of the MCP cost in prompt text: inlined docs, block 0. */
   mcpPromptTokens?: number;
-  /** Host split of the MCP cost in prompt text: the device catalog, blocks 1+. */
+  /** Host split of the MCP cost in prompt text: the tool-command catalog, blocks 1+. */
   mcpContextTokens?: number;
   systemToolsTokens: number;
   systemPromptTokens: number;
   skillsTokens: number;
   messagesTokens: number;
   systemContextTokens: number;
-  /** Host-side split of systemContextTokens: the <repo-rules> region (AGENTS.md / CLAUDE.md). */
+  /** <repo-rules> (AGENTS.md / CLAUDE.md) tokens: SDK instructionFilesTokens or host fallback split. */
   repoRulesTokens?: number;
   /** Host-side split of systemContextTokens: the memory guidance block. */
   memoryTokens?: number;
-  /** Host-side remainder of systemContextTokens after the regions above. */
+  /** Remainder of systemContextTokens after host-split regions. */
   otherTokens?: number;
   /**
    * ACP dual-zone split (see ContextBreakdown in types/frames.ts): present only while ACP

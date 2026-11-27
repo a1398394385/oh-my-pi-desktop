@@ -1,5 +1,5 @@
 diff --git a/src/db.ts b/src/db.ts
-index f8b9b46..f5788c8 100644
+index 62b5008589d34a46a178c7eddef10e168ee8f847..9bd048888aba8df104e7f09aae84e4c413ae0997 100644
 --- a/src/db.ts
 +++ b/src/db.ts
 @@ -7,6 +7,8 @@ import {
@@ -11,7 +11,7 @@ index f8b9b46..f5788c8 100644
  	hasRecurringTariff,
  } from "@oh-my-pi/pi-catalog/models";
  import type { ModelCost } from "@oh-my-pi/pi-catalog/types";
-@@ -127,8 +129,10 @@ const COST_UNPRICED_BACKFILL_KEY = "messages_cost_unpriced_v1";
+@@ -130,8 +132,10 @@ const COST_UNPRICED_BACKFILL_KEY = "messages_cost_unpriced_v1";
  const NO_CACHE_INPUT_BACKFILL_KEY = "cost_no_cache_input_v1";
  // Zero-cost rows are repriced from the bundled catalog once per release (the
  // value stored is the version that ran it), since only a catalog update can
@@ -24,7 +24,7 @@ index f8b9b46..f5788c8 100644
  // The Spotlight tables are filled by the parser; transcripts ingested before
  // they existed are re-parsed once. Only files modified since the experiment
  // shipped can hold its entries, so older cursors stay put.
-@@ -554,6 +558,24 @@ function hasBillableCost(cost: ModelCost): boolean {
+@@ -606,6 +610,24 @@ function hasBillableCost(cost: ModelCost): boolean {
  	return cost.input !== 0 || cost.output !== 0 || cost.cacheRead !== 0 || cost.cacheWrite !== 0;
  }
  
@@ -49,7 +49,7 @@ index f8b9b46..f5788c8 100644
  function getBundledModelCost(provider: string, modelId: string): ModelCost | null {
  	const model = getBundledModel(provider as GeneratedProvider, modelId);
  	return model?.cost ?? null;
-@@ -580,7 +602,7 @@ function getCatalogCost(provider: string, modelId: string): ModelCost | null {
+@@ -632,7 +654,7 @@ function getCatalogCost(provider: string, modelId: string): ModelCost | null {
  		}
  	}
  

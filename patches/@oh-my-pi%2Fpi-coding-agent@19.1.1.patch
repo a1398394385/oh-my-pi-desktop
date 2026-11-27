@@ -1,8 +1,36 @@
+diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensibility/extensions/types.d.ts
+index 123a2d7a9576dc67c8643378be6217115f28a6e1..fd035af9f6b796bbf22d7e35045a861fe613e744 100644
+--- a/dist/types/extensibility/extensions/types.d.ts
++++ b/dist/types/extensibility/extensions/types.d.ts
+@@ -13,7 +13,7 @@ import type { type as ArkType } from "@oh-my-pi/omptype";
+ import type * as TypeBox from "@oh-my-pi/omptype/typebox";
+ import type * as zod from "@oh-my-pi/omptype/zod";
+ import type { AgentMessage, AgentToolResult, AgentToolUpdateCallback, ThinkingLevel, ToolApproval, ToolLoadMode } from "@oh-my-pi/pi-agent-core";
+-import type { CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
++import type { CompactionPreparation, CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
+ import type { ContextUsage } from "@oh-my-pi/pi-tui/status-line/types";
+ import type { LoopConditionConfig } from "@oh-my-pi/pi-tui/status-line/loop";
+ import type { LivePhase } from "@oh-my-pi/pi-tui/apps/live-visualizer";
+@@ -350,6 +350,14 @@ export interface CompactOptions {
+      * skipped, so the switch does not land on a placeholder summary.
+      */
+     readerModel?: Model;
++    /**
++     * A host-derived compaction preparation (an ACP projection) to use instead
++     * of the base's own `prepareCompaction` over the raw journal. When set, the
++     * base consumes exactly this object and never recomputes one from journal
++     * messages, including across method fallbacks. Omitted = the default
++     * behavior.
++     */
++    preparation?: CompactionPreparation;
+ }
+ /**
+  * Context passed to extension event handlers.
 diff --git a/dist/types/sdk.d.ts b/dist/types/sdk.d.ts
-index 812adda..8caab87 100644
+index 21161b8c3b8dfcda952581688d4a8e521284bf10..cba47eaa1700100336d11b56bcab805705cb0539 100644
 --- a/dist/types/sdk.d.ts
 +++ b/dist/types/sdk.d.ts
-@@ -409,6 +409,14 @@ export interface CreateAgentSessionOptions {
+@@ -420,6 +420,14 @@ export interface CreateAgentSessionOptions {
      localProtocolOptions?: LocalProtocolOptions;
      /** Settings instance. Default: Settings.init({ cwd, agentDir }) */
      settings?: Settings;
@@ -18,10 +46,10 @@ index 812adda..8caab87 100644
       * Legacy alias for `settings`. Older Pi extensions pass SettingsManager.create(...)
       * through this field; accept it so their SDK calls keep the configured settings.
 diff --git a/dist/types/session/agent-session-types.d.ts b/dist/types/session/agent-session-types.d.ts
-index 23f50b4..48a927b 100644
+index 312f419192ca691475eacbb1945492a459986dee..5285e44eaf4093106c04542fe5372ac6ca6cf747 100644
 --- a/dist/types/session/agent-session-types.d.ts
 +++ b/dist/types/session/agent-session-types.d.ts
-@@ -308,6 +308,14 @@ export interface AgentSessionConfig {
+@@ -320,6 +320,14 @@ export interface AgentSessionConfig {
      sideStreamFn?: StreamFn;
      /** Stream wrapper for advisor requests. */
      advisorStreamFn?: StreamFn;
@@ -37,10 +65,10 @@ index 23f50b4..48a927b 100644
      codexResetCoordinator?: CodexAutoRedeemCoordinator;
      /** Provider payload hook used by the active session request path. */
 diff --git a/dist/types/session/session-advisors.d.ts b/dist/types/session/session-advisors.d.ts
-index 8daffbd..cec1332 100644
+index 3f1ea9af2c087cf2d13e2457b0d44674a7743c25..69bb53b9075f8739f56cb4b34abe2bae6e6cb765 100644
 --- a/dist/types/session/session-advisors.d.ts
 +++ b/dist/types/session/session-advisors.d.ts
-@@ -138,6 +138,13 @@ export interface SessionAdvisorsOptions {
+@@ -156,6 +156,13 @@ export interface SessionAdvisorsOptions {
      streamFn?: StreamFn;
      /** Builds each advisor's provider request transform; called once per advisor agent. */
      createTransformProviderContext?: () => (context: Context, model: Model) => Context | Promise<Context>;
@@ -54,11 +82,39 @@ index 8daffbd..cec1332 100644
  }
  /** Options accepted when an advisor injects a primary-session message. */
  export interface AdvisorMessageDeliveryOptions {
+diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extensions/types.ts
+index b88dc9c24e7d45b326ad39890cb334c4cebc30f6..d791fa35b22af92c5b764126a39f12873e6605f3 100644
+--- a/src/extensibility/extensions/types.ts
++++ b/src/extensibility/extensions/types.ts
+@@ -42,7 +42,7 @@ import type {
+ 	ToolApproval,
+ 	ToolLoadMode,
+ } from "@oh-my-pi/pi-agent-core";
+-import type { CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
++import type { CompactionPreparation, CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
+ import type { ContextUsage } from "@oh-my-pi/pi-tui/status-line/types";
+ import type { LoopConditionConfig } from "@oh-my-pi/pi-tui/status-line/loop";
+ import type { LivePhase } from "@oh-my-pi/pi-tui/apps/live-visualizer";
+@@ -557,6 +557,14 @@ export interface CompactOptions {
+ 	 * skipped, so the switch does not land on a placeholder summary.
+ 	 */
+ 	readerModel?: Model;
++	/**
++	 * A host-derived compaction preparation (an ACP projection) to use instead
++	 * of the base's own `prepareCompaction` over the raw journal. When set, the
++	 * base consumes exactly this object and never recomputes one from journal
++	 * messages, including across method fallbacks. Omitted = the default
++	 * behavior.
++	 */
++	preparation?: CompactionPreparation;
+ }
+ 
+ /**
 diff --git a/src/sdk.ts b/src/sdk.ts
-index ad253ff..322ee42 100644
+index ab915d99ca12ab987866928e7176a666f7c2bc4c..c5f6b2bd82d7b5635708484a45de28eca50dd8ed 100644
 --- a/src/sdk.ts
 +++ b/src/sdk.ts
-@@ -958,6 +958,14 @@ export interface CreateAgentSessionOptions {
+@@ -1016,6 +1016,14 @@ export interface CreateAgentSessionOptions {
  
  	/** Settings instance. Default: Settings.init({ cwd, agentDir }) */
  	settings?: Settings;
@@ -73,7 +129,7 @@ index ad253ff..322ee42 100644
  	/**
  	 * Legacy alias for `settings`. Older Pi extensions pass SettingsManager.create(...)
  	 * through this field; accept it so their SDK calls keep the configured settings.
-@@ -5223,6 +5231,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
+@@ -5562,6 +5570,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
  			onResponse,
  			sideStreamFn: settingsAwareStreamFn,
  			advisorStreamFn: settingsAwareStreamFn,
@@ -82,10 +138,10 @@ index ad253ff..322ee42 100644
  			rebuildSystemPrompt,
  			systemPromptSources,
 diff --git a/src/session/agent-session-types.ts b/src/session/agent-session-types.ts
-index 1ed1225..eddd24f 100644
+index f16e2c9c9b23c0ca54bd81e834161f504818d8a0..e7bb7de07aa58b0ffa5d2d4ce60b943ca72181aa 100644
 --- a/src/session/agent-session-types.ts
 +++ b/src/session/agent-session-types.ts
-@@ -338,6 +338,14 @@ export interface AgentSessionConfig {
+@@ -350,6 +350,14 @@ export interface AgentSessionConfig {
  	sideStreamFn?: StreamFn;
  	/** Stream wrapper for advisor requests. */
  	advisorStreamFn?: StreamFn;
@@ -101,10 +157,10 @@ index 1ed1225..eddd24f 100644
  	codexResetCoordinator?: CodexAutoRedeemCoordinator;
  	/** Provider payload hook used by the active session request path. */
 diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
-index 8fdbac3..5cab5d2 100644
+index 5d053c3bc9457dacceef662d40c102a2534e3744..173b5645cf392ac73f86df448521eeaa266c8a64 100644
 --- a/src/session/agent-session.ts
 +++ b/src/session/agent-session.ts
-@@ -2921,6 +2921,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -3057,6 +3057,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  			createTransformProviderContext:
  				config.createAdvisorTransformProviderContext ??
  				(sharedTransformProviderContext ? () => sharedTransformProviderContext : undefined),
@@ -113,10 +169,10 @@ index 8fdbac3..5cab5d2 100644
  
  		const maintenanceHost: SessionMaintenanceHost = {
 diff --git a/src/session/session-advisors.ts b/src/session/session-advisors.ts
-index 059ef1e..9357ae4 100644
+index b3485a87a4af0d8b6c402fc74667ba04932abe5e..d95c8384df49af8a38914be58ed98ee30a8c9f40 100644
 --- a/src/session/session-advisors.ts
 +++ b/src/session/session-advisors.ts
-@@ -472,6 +472,19 @@ export interface SessionAdvisorsOptions {
+@@ -496,6 +496,19 @@ export interface SessionAdvisorsOptions {
  	streamFn?: StreamFn;
  	/** Builds each advisor's provider request transform; called once per advisor agent. */
  	createTransformProviderContext?: () => (context: Context, model: Model) => Context | Promise<Context>;
@@ -136,7 +192,7 @@ index 059ef1e..9357ae4 100644
  }
  
  /** Options accepted when an advisor injects a primary-session message. */
-@@ -573,6 +586,8 @@ export class SessionAdvisors {
+@@ -594,6 +607,8 @@ export class SessionAdvisors {
  	#advisorContextPrompt: string | undefined;
  	#advisorMemoryPrompt: string | undefined;
  	#advisorStreamFn: StreamFn | undefined;
@@ -145,7 +201,7 @@ index 059ef1e..9357ae4 100644
  	#createTransformProviderContext: (() => (context: Context, model: Model) => Context | Promise<Context>) | undefined;
  	#advisors: ActiveAdvisor[] = [];
  	#advisorConfigs: AdvisorConfig[] | undefined;
-@@ -648,6 +663,7 @@ export class SessionAdvisors {
+@@ -667,6 +682,7 @@ export class SessionAdvisors {
  		this.#advisorConfigs = options.configs;
  		this.#advisorConfigWarnings = options.configWarnings ?? [];
  		this.#advisorStreamFn = options.streamFn;
@@ -153,7 +209,7 @@ index 059ef1e..9357ae4 100644
  		this.#createTransformProviderContext = options.createTransformProviderContext;
  		if (this.#advisorEnabled) this.#buildAdvisorRuntime();
  	}
-@@ -2440,7 +2456,7 @@ export class SessionAdvisors {
+@@ -2470,7 +2486,7 @@ export class SessionAdvisors {
  
  		const configuredCompaction = cfgCompaction.get(this.#host.settings);
  		const methods = resolveCompactionMethodOrder(configuredCompaction.methodOrder);
@@ -162,64 +218,11 @@ index 059ef1e..9357ae4 100644
  			return false;
  		}
  		const compactionMethod = methods.includes("remote") ? "remote" : "soft";
-diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extensions/types.ts
---- a/src/extensibility/extensions/types.ts
-+++ b/src/extensibility/extensions/types.ts
-@@ -42,7 +42,7 @@
- 	ToolApproval,
- 	ToolLoadMode,
- } from "@oh-my-pi/pi-agent-core";
--import type { CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
-+import type { CompactionPreparation, CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
- import type { ContextUsage } from "@oh-my-pi/pi-tui/status-line/types";
- import type { LoopConditionConfig } from "@oh-my-pi/pi-tui/status-line/loop";
- import type { LivePhase } from "@oh-my-pi/pi-tui/apps/live-visualizer";
-@@ -548,6 +548,14 @@
- 	 * skipped, so the switch does not land on a placeholder summary.
- 	 */
- 	readerModel?: Model;
-+	/**
-+	 * A host-derived compaction preparation (an ACP projection) to use instead
-+	 * of the base's own `prepareCompaction` over the raw journal. When set, the
-+	 * base consumes exactly this object and never recomputes one from journal
-+	 * messages, including across method fallbacks. Omitted = the default
-+	 * behavior.
-+	 */
-+	preparation?: CompactionPreparation;
- }
- 
- /**
-diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensibility/extensions/types.d.ts
---- a/dist/types/extensibility/extensions/types.d.ts
-+++ b/dist/types/extensibility/extensions/types.d.ts
-@@ -13,7 +13,7 @@
- import type * as TypeBox from "@oh-my-pi/omptype/typebox";
- import type * as zod from "@oh-my-pi/omptype/zod";
- import type { AgentMessage, AgentToolResult, AgentToolUpdateCallback, ThinkingLevel, ToolApproval, ToolLoadMode } from "@oh-my-pi/pi-agent-core";
--import type { CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
-+import type { CompactionPreparation, CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
- import type { ContextUsage } from "@oh-my-pi/pi-tui/status-line/types";
- import type { LoopConditionConfig } from "@oh-my-pi/pi-tui/status-line/loop";
- import type { LivePhase } from "@oh-my-pi/pi-tui/apps/live-visualizer";
-@@ -342,6 +342,14 @@
-      * skipped, so the switch does not land on a placeholder summary.
-      */
-     readerModel?: Model;
-+    /**
-+     * A host-derived compaction preparation (an ACP projection) to use instead
-+     * of the base's own `prepareCompaction` over the raw journal. When set, the
-+     * base consumes exactly this object and never recomputes one from journal
-+     * messages, including across method fallbacks. Omitted = the default
-+     * behavior.
-+     */
-+    preparation?: CompactionPreparation;
- }
- /**
-  * Context passed to extension event handlers.
 diff --git a/src/session/session-maintenance.ts b/src/session/session-maintenance.ts
+index 66ab33603fda70dde4937483c2f7ea560582b26b..ef011a30198a2b92a1aec15682bdb911d9dccd1e 100644
 --- a/src/session/session-maintenance.ts
 +++ b/src/session/session-maintenance.ts
-@@ -1236,6 +1236,11 @@
+@@ -1311,6 +1311,11 @@ export class SessionMaintenance {
  		onCommitted?: () => void,
  	): Promise<CompactionResult> {
  		const ownsCompactionController = retryController === undefined;
@@ -228,10 +231,10 @@ diff --git a/src/session/session-maintenance.ts b/src/session/session-maintenanc
 +		// the raw journal for this pass: every method and fallback below consumes
 +		// this object, and the journal stays a source of ids only.
 +		const injectedPreparation = options?.preparation;
+ 		const compactMode = options?.mode ? findCompactMode(options.mode) : undefined;
+ 		const background = compactMode?.background === true;
  		if (
- 			this.#handoffCleanup ||
- 			(this.#compactionAbortController && this.#compactionAbortController !== retryController)
-@@ -1336,6 +1341,11 @@
+@@ -1431,6 +1436,11 @@ export class SessionMaintenance {
  				!customInstructions &&
  				!options?.internalGuidance
  			) {
@@ -240,10 +243,10 @@ diff --git a/src/session/session-maintenance.ts b/src/session/session-maintenanc
 +						"Injected compact preparation is not supported by experimental context management.",
 +					);
 +				}
- 				const result = await this.#compactExperimentalContext(
- 					activeModel,
- 					compactionAbortController,
-@@ -1374,7 +1384,11 @@
+ 				const result = await this.#compactExperimentalContext(activeModel, compactionSignal, markCommitted);
+ 				options?.onComplete?.(result);
+ 				return finish(result);
+@@ -1466,7 +1476,11 @@ export class SessionMaintenance {
  			selectedMethodIndex = methods.findIndex((method, index) => index >= methodOffset && runsManually(method));
  			const selectedMethod = methods[selectedMethodIndex];
  			if (!selectedMethod) {
@@ -256,10 +259,10 @@ diff --git a/src/session/session-maintenance.ts b/src/session/session-maintenanc
  			}
  			// `/compact snapcompact` pins the order to snapcompact alone, so its
  			// blockers name the `/compact` mode of the next manual method (remote or
-@@ -1420,7 +1434,9 @@
+@@ -1514,7 +1528,9 @@ export class SessionMaintenance {
  				);
  			}
- 			const pathEntries = this.#host.sessionManager.getBranch();
+ 			const pathEntries = snapshot?.entries ?? manager.getBranch();
 -			const preparation = prepareCompaction(pathEntries, effectiveSettings, activeModel, this.#tokenizer);
 +			const preparation =
 +				injectedPreparation ??

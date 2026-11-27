@@ -27,7 +27,7 @@ const problems: string[] = [];
 // page-specific control that carries its own copy.
 const exempt = new Set([...Object.keys(HIDDEN_KEYS), ...Object.keys(SPECIAL_KEY_PAGES)]);
 // Rows whose copy is a dense enumeration of several modes; long on purpose.
-const dense = new Set(["tools.xdev", "providers.openai-codex.codeMode"]);
+const dense = new Set(["tools.commands"]);
 
 // ---- 1. parity -----------------------------------------------------------------
 for (const [key, zh] of Object.entries(SETTINGS_ZH)) {

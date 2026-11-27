@@ -193,14 +193,15 @@ function subscribeEntryCore(sessionId: string, entry: PoolEntry, eventBus: unkno
     }
     // Session active-duration timing (same as the TUI status-line
     // time_spent) + cross-channel pool busy broadcast (state.ts)
-    if (ev.type === "agent_start" || ev.type === "agent_end") handleRunLifecycleEvent(entry, ev);
-    // Every agent_end closes this run's change capture. A non-terminal end (queued continuation /
-    // background wait) resumes with another run, whose own anchor would otherwise swallow this
-    // run's files: the card then shows up under the wrong answer and this one has none.
-    if (ev.type === "agent_end") void settleRunChanges(entry, sessionId);
+    if (ev.type === "agent_start" || ev.type === "agent_end" || ev.type === "agent_pause") {
+      handleRunLifecycleEvent(entry, ev);
+    }
+    // Every agent_end / agent_pause closes this segment's change capture so a
+    // resumed run's anchor does not swallow the earlier segment's edits.
+    if (ev.type === "agent_end" || ev.type === "agent_pause") void settleRunChanges(entry, sessionId);
     // After a turn truly ends, push context usage (messages are final by
     // then); also calibrate the queued rows (steer consumed)
-    if (ev.type === "agent_end" && ev.isTerminal !== false) {
+    if (ev.type === "agent_end") {
       markTurnWrapped(entry);
       // Abort-restore visibility: cancelled preparation put its messages
       // back into the agent queues while their texts were still suppressed

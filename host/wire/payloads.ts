@@ -655,17 +655,17 @@ export interface SessionStatsPayload {
 // TODO(narrowing pass): breakdown is the base getContextBreakdown() expansion + the host's
 // derived buckets; the SDK fields keep following the core package
 export type ContextBreakdown = Record<string, unknown> & {
-  /** MCP schema tokens carried in the request's tools array (tools.xdev off). */
+  /** MCP schema tokens carried in the request's tools array (tools.commands off). */
   mcpToolsTokens: number;
-  /** Device-mounted MCP cost that moved into prompt text: inlined docs (block 0), subtracted from systemPromptTokens. */
+  /** Command-mounted MCP cost that moved into prompt text: inlined docs (block 0), subtracted from systemPromptTokens. */
   mcpPromptTokens: number;
-  /** Device-mounted MCP cost that moved into prompt text: the device catalog (blocks 1+), subtracted from the system-context bucket. */
+  /** Command-mounted MCP cost that moved into prompt text: the tool-command catalog (blocks 1+), subtracted from the system-context bucket. */
   mcpContextTokens: number;
-  /** Tokens of the <repo-rules> region (AGENTS.md / CLAUDE.md), split out of systemContextTokens. */
+  /** Tokens of <repo-rules> (AGENTS.md / CLAUDE.md): SDK instructionFilesTokens when claimed, else host fallback split. */
   repoRulesTokens: number;
   /** Tokens of the memory guidance block, split out of systemContextTokens. */
   memoryTokens: number;
-  /** systemContextTokens minus the regions above: the genuine remainder. */
+  /** systemContextTokens minus the host-split regions (excluding SDK instructionFilesTokens when already separated). */
   otherTokens: number;
   /**
    * ACP dual-zone split (present only while ACP compaction is active on this session, and

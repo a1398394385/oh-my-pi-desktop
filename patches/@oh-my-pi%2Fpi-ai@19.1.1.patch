@@ -1,8 +1,8 @@
 diff --git a/src/auth/select.ts b/src/auth/select.ts
-index 38dec22..b822c94 100644
+index cc913d1c5cd2a8bc350d5f49e1b2aa0bf088a61e..75e2b8e4f8d58ef142974b22041cecf8c54df0fa 100644
 --- a/src/auth/select.ts
 +++ b/src/auth/select.ts
-@@ -115,26 +115,17 @@ export class CredentialSelector {
+@@ -123,26 +123,17 @@ export class CredentialSelector {
  		return next;
  	}
  

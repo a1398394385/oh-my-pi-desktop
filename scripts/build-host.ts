@@ -124,13 +124,15 @@ async function embedNativeAddon(): Promise<void> {
 	let embeddedBytes = 0;
 	for (const [index, { variant, filename, bytes }] of available.entries()) {
 		// The loader decompresses each frame with Bun.zstdDecompressSync and checks the byte
-		// length against `size`, so the frame must carry the raw addon bytes unmodified.
+		// length against `size`, and extracts to `embedded-<hash>/` using the xxHash64 hex
+		// of the uncompressed addon bytes, so the frame must carry the raw bytes unmodified.
+		const hash = Bun.hash.xxHash64(bytes).toString(16).padStart(16, "0");
 		const frame = await Bun.zstdCompress(bytes, { level: EMBEDDED_ADDON_ZSTD_LEVEL });
 		embeddedBytes += frame.length;
 		await Bun.write(path.join(nativeDir, `${filename}.zst`), frame);
 		imports.push(`import zstdPath${index} from ${JSON.stringify(`./${filename}.zst`)} with { type: "file" };`);
 		fileEntries.push(
-			`\t\t{ variant: ${JSON.stringify(variant)}, filename: ${JSON.stringify(filename)}, size: ${bytes.length}, zstdPath: zstdPath${index} },`,
+			`\t\t{ variant: ${JSON.stringify(variant)}, filename: ${JSON.stringify(filename)}, size: ${bytes.length}, hash: ${JSON.stringify(hash)}, zstdPath: zstdPath${index} },`,
 		);
 	}
 	await Bun.write(

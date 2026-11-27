@@ -158,11 +158,20 @@ function appendItem(item: ChatItem, key: string, railEntries: RailEntry[]): Reac
   return <div className="act err" key={key}>{`✗ ${item.text}`}</div>;
 }
 
-/** Automation created by this item, if any: the device result's details (xd:// dispatch
- *  wraps the tool's own details under .inner). A reloaded session folds the turn's tool
- *  rows into a loop group, so the folded items count too. */
+/** Automation created by this item, if any: direct tool call, 19.1+ bash toolCommands, or legacy xd:// dispatch. */
 function createdAutomationOf(item: ChatItem): { id: string; title: string } | undefined {
-  const ofTool = (it: ChatItem) => (it.role === "tool" ? it.details?.xdev?.inner?.automation : undefined);
+  const ofTool = (it: ChatItem): { id: string; title: string } | undefined => {
+    if (it.role !== "tool") return undefined;
+    const d = it.details as any;
+    if (d?.automation?.id) return d.automation;
+    if (d?.xdev?.inner?.automation?.id) return d.xdev.inner.automation;
+    if (Array.isArray(d?.toolCommands)) {
+      for (const cmd of d.toolCommands) {
+        if (cmd?.inner?.automation?.id) return cmd.inner.automation;
+      }
+    }
+    return undefined;
+  };
   const direct = ofTool(item);
   if (direct?.id) return direct;
   if (item.role === "loop") {

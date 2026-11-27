@@ -50,7 +50,7 @@ export const loginHandlers: Record<string, RpcHandler> = {
           });
         },
         onProgress: (message: string) => reply({ type: "login_progress", provider, message: String(message) }),
-        onPrompt: (prompt: { message?: string; secret?: boolean }) =>
+        onPrompt: (prompt: { message?: string; placeholder?: string; secret?: boolean; riskAcknowledgement?: boolean }) =>
           new Promise<string>((resolve, reject) => {
             const id = ++promptSeq;
             loginPendingPrompts.set(id, resolve);
@@ -62,7 +62,15 @@ export const loginHandlers: Record<string, RpcHandler> = {
               },
               { once: true },
             );
-            reply({ type: "login_prompt", provider, id, message: String(prompt.message ?? ""), secret: !!prompt.secret });
+            reply({
+              type: "login_prompt",
+              provider,
+              id,
+              message: String(prompt.message ?? ""),
+              ...(prompt.placeholder !== undefined ? { placeholder: String(prompt.placeholder) } : {}),
+              secret: !!prompt.secret,
+              ...(prompt.riskAcknowledgement ? { riskAcknowledgement: true } : {}),
+            });
           }),
       });
       // Login succeeded: re-pull the model catalog (new credentials unlock providers) and push the latest list

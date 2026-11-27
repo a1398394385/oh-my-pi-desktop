@@ -28,12 +28,11 @@ import { hostI18n } from "./i18n/host.ts";
 import {
   autosaveApprovedPlan,
   copyLocalArtifacts,
-  PROPOSE_DEVICE_NAME,
+  proposeDispatchDetails,
   readSdkPrompt,
   resolveApprovedPlan,
   resolveLocalUrlToPath,
   resolveToCwd,
-  writeDeviceDispatch,
 } from "./bootstrap.ts";
 import { pushCommandOutput, requestApproval, stampEvent, entryBus, sendSessionState, type PoolEntry } from "./state.ts";
 import { settingsGet } from "./settings-compat.ts";
@@ -379,7 +378,7 @@ async function approvePlan(
   // reachable even if the inline copy is compacted away.
   const presentation = planState(entry).presentation ?? {
     enabled: session.getEnabledToolNames(),
-    mounted: session.getMountedXdevToolNames(),
+    mounted: session.getMountedToolCommandNames(),
   };
   await session
     .restoreNonMCPToolPresentation(
@@ -529,7 +528,7 @@ export function installProposalHandler(ws: Ws, sessionId: string, entry: PoolEnt
   // Snapshot the pre-plan tool presentation so approval can restore it.
   planState(entry).presentation = {
     enabled: session.getEnabledToolNames(),
-    mounted: session.getMountedXdevToolNames(),
+    mounted: session.getMountedToolCommandNames(),
   };
   session.setPlanProposalHandler?.(async (title: string) => {
     const state = session.getPlanModeState();
@@ -556,8 +555,7 @@ export function installProposalHandler(ws: Ws, sessionId: string, entry: PoolEnt
  * execution turn (the TUI hit this as #7684).
  */
 export function dispatchFromToolEnd(ws: Ws, sessionId: string, entry: PoolEntry, toolName: string, result: unknown) {
-  const dispatch = writeDeviceDispatch(toolName, result);
-  const details = dispatch?.tool === PROPOSE_DEVICE_NAME && dispatch.mode === "execute" ? dispatch.inner : undefined;
+  const details = proposeDispatchDetails(toolName, result);
   if (
     !details ||
     typeof details !== "object" ||

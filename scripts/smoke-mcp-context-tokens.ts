@@ -1,8 +1,8 @@
 // MCP context-token smoke: the context card's "MCP tools" row must price every
-// shape an MCP cost can take. Device-mounted tools (tools.xdev on, the default)
+// shape an MCP cost can take. Command-mounted tools (tools.commands on, the default)
 // leave the request's tools array, so their cost moves into prompt text — the
-// `xd://mcp__x` device catalog (project-context block) and, under
-// tools.xdevDocs=inline (or builtins + a matching tools.xdevInlineDevices glob),
+// `## MCP Tool Commands` catalog (project-context block) and, under
+// tools.commandDocs=inline (or builtins + a matching tools.commandInline glob),
 // the inlined `## mcp__x` docs block (system-prompt block). get_context_detail
 // must report those three buckets separately, because the frontend subtracts each
 // one from the row it was counted in.
@@ -64,15 +64,15 @@ process.stdin.on("end", () => process.exit(0));
 );
 
 // mode → expected buckets (empty means 0 tokens). "builtins+glob" re-inlines the
-// MCP devices through tools.xdevInlineDevices, so it must match plain "inline".
+// MCP commands through tools.commandInline, so it must match plain "inline".
 const MODES: Array<{ name: string; config: string; tools: boolean; prompt: boolean; context: boolean }> = [
-  { name: "off", config: "tools:\n  xdev: false\n", tools: true, prompt: false, context: false },
-  { name: "catalog", config: "tools:\n  xdev: true\n  xdevDocs: catalog\n", tools: false, prompt: false, context: true },
-  { name: "builtins", config: "tools:\n  xdev: true\n  xdevDocs: builtins\n", tools: false, prompt: false, context: true },
-  { name: "inline", config: "tools:\n  xdev: true\n  xdevDocs: inline\n", tools: false, prompt: true, context: true },
+  { name: "off", config: "tools:\n  commands: false\n", tools: true, prompt: false, context: false },
+  { name: "catalog", config: "tools:\n  commands: true\n  commandDocs: catalog\n", tools: false, prompt: false, context: true },
+  { name: "builtins", config: "tools:\n  commands: true\n  commandDocs: builtins\n", tools: false, prompt: false, context: true },
+  { name: "inline", config: "tools:\n  commands: true\n  commandDocs: inline\n", tools: false, prompt: true, context: true },
   {
     name: "builtins+glob",
-    config: "tools:\n  xdev: true\n  xdevDocs: builtins\n  xdevInlineDevices:\n    - mcp__probe_fake_*\n",
+    config: "tools:\n  commands: true\n  commandDocs: builtins\n  commandInline:\n    - mcp__probe_fake_*\n",
     tools: false,
     prompt: true,
     context: true,
@@ -179,13 +179,34 @@ async function measure(mode: string, timeoutMs = 60_000): Promise<Record<string,
   ws.close();
   child.kill("SIGKILL");
   const b = detail.breakdown ?? {};
+  const mcpTools = Math.max(0, num(b.mcpToolsTokens));
+  const mcpPrompt = Math.max(0, num(b.mcpPromptTokens));
+  const mcpContext = Math.max(0, num(b.mcpContextTokens));
+  const repoRules = Math.max(0, num(b.repoRulesTokens));
+  const memory = Math.max(0, num(b.memoryTokens));
+  const other = Math.max(0, num(b.otherTokens));
+  const sdkInstructions = typeof b.instructionFilesTokens === "number" && b.instructionFilesTokens >= 0 ? b.instructionFilesTokens : 0;
   return {
     mcpTools: num(b.mcpToolsTokens),
     mcpPrompt: num(b.mcpPromptTokens),
     mcpContext: num(b.mcpContextTokens),
     other: num(b.otherTokens),
     rowSum:
-      num(b.systemToolsTokens) + num(b.systemPromptTokens) + num(b.skillsTokens) + num(b.systemContextTokens) + num(b.messagesTokens),
+      num(b.systemToolsTokens) +
+      num(b.systemPromptTokens) +
+      num(b.skillsTokens) +
+      sdkInstructions +
+      num(b.systemContextTokens) +
+      num(b.messagesTokens),
+    cardRowSum:
+      Math.max(0, num(b.systemPromptTokens) - mcpPrompt) +
+      num(b.skillsTokens) +
+      repoRules +
+      memory +
+      other +
+      Math.max(0, num(b.systemToolsTokens) - mcpTools) +
+      (mcpTools + mcpPrompt + mcpContext) +
+      num(b.messagesTokens),
     used: num(b.usedTokens),
   };
 }
@@ -200,9 +221,10 @@ for (const mode of MODES) {
     fail(`${mode.name}: 预期 ${JSON.stringify(want)},实际 ${JSON.stringify(got)} (${JSON.stringify(r)})`);
   }
   if (Number(r.other) < 0) fail(`${mode.name}: otherTokens 缺失 (${JSON.stringify(r)})`);
-  // The rows still have to add up to the anchored total: the prompt-side buckets
-  // are subtracted from the rows that carried them, never double-counted.
+  // Both raw SDK categories and derived CtxCard display rows must equal usedTokens
+  // without dropping instructionFilesTokens or double-counting MCP/context splits.
   if (Number(r.rowSum) !== Number(r.used)) fail(`${mode.name}: 行合计 ${r.rowSum} ≠ usedTokens ${r.used}`);
+  if (Number(r.cardRowSum) !== Number(r.used)) fail(`${mode.name}: 卡片展示行合计 ${r.cardRowSum} ≠ usedTokens ${r.used}`);
   console.log(
     `✓ ${mode.name}: mcpTools=${r.mcpTools} mcpPrompt=${r.mcpPrompt} mcpContext=${r.mcpContext} (other=${r.other})`,
   );

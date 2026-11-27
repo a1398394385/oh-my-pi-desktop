@@ -304,9 +304,10 @@ describe("run-changes tracking + revert", () => {
     await fsp.writeFile(abs, "x\n");
     translateEvent({ type: "tool_execution_end", toolName: "write", toolCallId: "t1", args: { path: abs, content: "x\n" }, result: {} }, entry);
 
-    // Queued continuation: the base re-tags the end non-terminal, so no terminal end follows this
-    // segment. Its card must still anchor to this segment's output, not the next run's.
-    const frame = translateEvent({ type: "agent_end", isTerminal: false, messages: [] }, entry);
+    // Queued continuation: the base pauses the run here (agent_pause, 19.1+) and the next loop
+    // resumes it, so no terminal end follows this segment. Its card must still anchor to this
+    // segment's output, not the next run's.
+    const frame = translateEvent({ type: "agent_pause", messages: [] }, entry);
     expect(frame).toMatchObject({ kind: "turn_end", settled: false, final: true, assistantEntryId: "a1" });
     expect(frame).not.toHaveProperty("runEnd");
     settleRunChanges(entry, "sid");

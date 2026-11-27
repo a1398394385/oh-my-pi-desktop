@@ -143,7 +143,12 @@ export const PAGE_PLACEMENT: Record<string, Section[]> = {
   "pg-services": [
     {
       titleZh: "搜索相关设置", titleEn: "Search settings",
-      keys: ["providers.webSearchTimeoutSeconds", "searxng.endpoint", "exa.enabled", "exa.searchDelayMs"],
+      keys: [
+        "providers.webSearchTimeoutSeconds", "searxng.endpoint", "searxng.token",
+        "searxng.basicUsername", "searxng.basicPassword", "searxng.categories",
+        "searxng.engines", "searxng.language", "searxng.safesearch",
+        "exa.enabled", "exa.searchDelayMs",
+      ],
     },
     // 18.18 split each provider's autoRedeem consent per rate-limit window; the
     // five window keys stay ui-less in the base, so they join the Services card.
@@ -159,7 +164,7 @@ export const PAGE_PLACEMENT: Record<string, Section[]> = {
     // credentials for the image URL publishing chain (backends/enabled/command
     // live in the model page's Vision group)
     { titleZh: "图像发布后端", titleEn: "Image publishing backends", keys: ["images.urls.options", "images.urls.credentials"] },
-    // Kokoro speech-generation details (the tts tool / ask-tool vocalizer):
+    // Phonon speech-generation details (the tts tool / ask-tool vocalizer):
     // every speech-related key lives on this page per the voice-sections move
     { titleZh: "语音生成细节", titleEn: "Speech generation details", keys: ["speech.enhanced", "speech.voice", "tts.localVoice"] },
   ],
@@ -175,7 +180,7 @@ export const PAGE_PLACEMENT: Record<string, Section[]> = {
   ],
   "pg-context": [
     { from: "context/General" },
-    { from: "context/Compaction", keys: ["compaction.modelThresholdsEnabled"] },
+    { from: "context/Compaction", keys: ["compaction.modelThresholdsEnabled", "compaction.modelThresholds"] },
     { from: "context/Rules (TTSR)" },
     { from: "context/Experimental" },
     // ui-less keys adopted from the advanced page: the cost gates and the branch-summary
@@ -186,7 +191,7 @@ export const PAGE_PLACEMENT: Record<string, Section[]> = {
     },
   ],
   "pg-files": [
-    { from: "files/Editing" },
+    { from: "files/Editing", keys: ["edit.modelVariants"] },
     { from: "files/Reading" },
     { from: "files/Read Summaries" },
     { from: "files/LSP" },
@@ -222,6 +227,9 @@ export const PAGE_PLACEMENT: Record<string, Section[]> = {
     // claims); the probability cutoff has no ui, so it joins the same card here.
     { from: "tools/Find", keys: ["find.hitThreshold"], titleZh: "语义查找", titleEn: "Semantic find" },
     { from: "tools/GitHub" },
+    { from: "tools/Disassembler", titleZh: "反汇编器", titleEn: "Disassembler" },
+    { from: "tools/Ghidra", titleZh: "Ghidra" },
+    { from: "tools/Binary Ninja", titleZh: "Binary Ninja" },
     { from: "tools/IDA Pro" },
     { from: "tools/Output Limits" },
     { from: "tools/Execution", keys: ["async.maxJobs"] },
@@ -237,7 +245,7 @@ export const PAGE_PLACEMENT: Record<string, Section[]> = {
   // page's Developer group; user-facing compaction switches stay on pg-context
   "pg-developer": [
     { titleZh: "自动 QA", titleEn: "Auto QA", keys: ["dev.autoqa", "dev.autoqaPush.endpoint", "dev.autoqaPush.token", "dev.autoqaConsent"] },
-    { titleZh: "垃圾回收（GC）", titleEn: "Garbage collection", keys: ["gc.blobs", "gc.archive", "gc.wal", "gc.coldArchiveAfterDays", "gc.retainNewestGlobal", "gc.retainNewestPerCwd", "gc.stale", "gc.staleRetainNewest", "gc.staleRetainDays", "gc.compress", "gc.compressAfterDays", "gc.strip", "gc.stripAfterDays"] },
+    { titleZh: "垃圾回收（GC）", titleEn: "Garbage collection", keys: ["gc.blobs", "gc.archive", "gc.wal", "gc.coldArchiveAfterDays", "gc.retainNewestGlobal", "gc.retainNewestPerCwd", "gc.stale", "gc.staleRetainNewest", "gc.staleRetainDays", "gc.compress", "gc.compressAfterDays", "gc.autoCompress", "gc.strip", "gc.stripAfterDays"] },
     // Spotlight (18.17+): Stencil shapes tool output and ranks find results. Only
     // the master switch carries ui metadata; the knobs beside it are ui-less.
     { titleZh: "Spotlight 实验", titleEn: "Spotlight experiment", keys: ["spotlight.experiment.enabled", "spotlight.experiment.holdout", "spotlight.experiment.scoreFree", "spotlight.experiment.tools", "spotlight.url", "spotlight.model", "spotlight.thinking", "spotlight.timeoutMs"] },
@@ -337,8 +345,8 @@ export const SPECIAL_KEY_PAGES: Record<string, string> = {
 // none of which the desktop host loads — editing them here has no effect on the
 // desktop app. (browser.tern/browser.cmux: Tern-pane / cmux-WKWebView browser
 // surfaces never exist under the desktop host, which drives its own browser
-// mirror.) startup.quiet stays visible: it also gates the SDK-side xd:// mount
-// notices, which desktop sessions do emit.
+// mirror.) startup.quiet stays visible: it also gates the SDK-side tool-command
+// mount notices, which desktop sessions do emit.
 export const HIDDEN_KEYS: Record<string, true> = {
   // Internal bookkeeping: written by the base's setup flow, meaningless to edit by hand.
   setupVersion: true,
@@ -352,6 +360,9 @@ export const HIDDEN_KEYS: Record<string, true> = {
   "composer.tokenRate": true,
   "statusLine.preset": true,
   "statusLine.separator": true,
+  "statusLine.leftSegments": true,
+  "statusLine.rightSegments": true,
+  "statusLine.segmentOptions": true,
   "statusLine.contextLine": true,
   "statusLine.sessionAccent": true,
   "statusLine.transparent": true,
@@ -394,7 +405,12 @@ export const HIDDEN_KEYS: Record<string, true> = {
   "tui.hyperlinks": true,
   "tui.mouse": true,
   "tui.tight": true,
-  "tui.completeScrollback": true,
+  // pi-tui terminal inline-graphic limits and TUI-transcript-only iframe/image embeds
+  // (sdk.ts gates tui.renderEmbeds on tuiTranscript); the desktop host renders media itself.
+  "tui.maxInlineImageColumns": true,
+  "tui.maxInlineImageRows": true,
+  "tui.maxInlineImages": true,
+  "tui.renderEmbeds": true,
   "tui.imeSafeCursor": true,
   // Job widgets (18.12.x) paint into the TUI wait card, jobs pill and jobs sheet.
   // The desktop renders none of them, and authoring is subscriber-gated
@@ -472,13 +488,13 @@ const DEFAULT_PAGE_KEYS: Record<string, string[]> = {
     "treeFilterMode", "autocompleteMaxVisible", "spelling.typoDetection",
     "spelling.autocomplete", "spelling.autocorrect", "emojiAutocomplete", "paste.largeMenuThreshold",
     "magicKeywords.enabled", "magicKeywords.ultrathink", "magicKeywords.orchestrate", "magicKeywords.workflow",
-    "completion.notify", "error.notify", "ask.notify", "recap.enabled",
+    "magicKeywords.chillax", "completion.notify", "error.notify", "ask.notify", "pty.notify", "recap.enabled",
     "recap.idleSeconds", "tools.approval", "tools.approvalMode", "features.unexpectedStopDetection",
   ],
   "pg-context": [
     "workspace.additionalDirectories", "contextPromotion.enabled", "extendedContext", "compaction.enabled",
     "compaction.experimentalContextManagement", "compaction.midTurnEnabled", "compaction.methodOrder", "compaction.thresholdPercent",
-    "compaction.thresholdTokens", "compaction.handoffSaveToDisk", "compaction.remoteStreamingV2Enabled", "compaction.asyncEnabled",
+    "compaction.thresholdTokens", "compaction.modelThresholds", "compaction.handoffSaveToDisk", "compaction.remoteStreamingV2Enabled", "compaction.asyncEnabled",
     "compaction.idleEnabled", "compaction.idleThresholdTokens", "compaction.idleTimeoutSeconds", "compaction.supersedeReads",
     "compaction.dropUseless", "snapcompact.systemPrompt", "snapcompact.toolResults", "tools.format",
     "snapcompact.shape", "branchSummary.enabled", "ttsr.enabled", "ttsr.contextMode",
@@ -488,23 +504,26 @@ const DEFAULT_PAGE_KEYS: Record<string, string[]> = {
   "pg-tools": [
     "tools.artifactSpillThreshold", "tools.artifactTailBytes", "tools.artifactHeadBytes", "tools.outputMaxColumns",
     "tools.artifactTailLines", "todo.enabled", "todo.reminders", "todo.remindersMax",
-    "todo.eager", "glob.enabled", "grep.enabled", "grep.contextBefore",
+    "todo.eager", "todo.midRunNudges", "todo.backend", "glob.enabled", "grep.enabled", "grep.contextBefore",
     "grep.contextAfter", "astGrep.enabled", "astEdit.enabled", "debug.enabled",
-    "launch.enabled", "speechgen.enabled", "generate_image.enabled", "images.questionTimeoutMs",
+    "launch.enabled", "speechgen.enabled", "generate_image.enabled", "images.questionTimeoutMs", "commit.enabled",
     "checkpoint.enabled", "fetch.enabled", "vault.enabled", "github.enabled",
     "github.cache.enabled", "github.cache.softTtlSec", "github.cache.hardTtlSec", "web_search.enabled",
     "security.enabled", "ask.enabled", "tools.intentTracing",
     "tools.abortOnFabricatedResult", "tools.speculativeExecution.enabled", "tools.speculativeExecution.maxInFlight", "tools.maxTimeout",
-    "async.enabled", "irc.timeoutMs", "tasks.todoClearDelay",
-    "ida.python", "ida.installDir", "ida.maxOpen", "ida.idleCloseSec",
+    "async.enabled", "tasks.todoClearDelay",
+    "disassembler.backend", "disassembler.maxOpen", "disassembler.idleCloseSec",
+    "ghidra.installDir", "ghidra.python", "binja.installDir", "binja.python",
+    "ida.python", "ida.installDir",
   ],
   "pg-computer": [
-    "computer.maxWidth", "computer.maxHeight",
+    "computer.maxWidth", "computer.maxHeight", "computer.takeover",
     "browser.headless", "browser.freezeOnTurnEnd", "browser.idleCloseSec", "browser.screenshotDir",
   ],
   "pg-mcp": [
-    "tools.xdev", "tools.xdevDocs", "tools.xdevInlineDevices", "mcp.enableProjectConfig",
-    "mcp.renderMarkdownResults", "mcp.notifications", "mcp.notificationDebounceMs",
+    "tools.commands", "tools.commandDocs", "tools.commandInline", "tools.commandNotices",
+    "mcp.shared", "mcp.idleStopMinutes", "mcp.evalNamespaces", "mcp.builtinTransforms",
+    "mcp.enableProjectConfig", "mcp.renderMarkdownResults", "mcp.notifications", "mcp.notificationDebounceMs",
   ],
   "pg-plugins": [
     "extensionHandlers.toolCallTimeoutMs", "extensions", "disabledExtensions",
@@ -523,26 +542,26 @@ const DEFAULT_PAGE_KEYS: Record<string, string[]> = {
     "thinkingBudgets.xhigh", "thinkingBudgets.max", "proseOnlyThinking", "omitThinking",
     "externalThinking", "model.loopGuard.enabled", "model.loopGuard.checkAssistantContent", "model.loopGuard.toolCallReminder",
     "model.toolCallLoopGuard.enabled", "model.toolCallLoopGuard.threshold", "model.toolCallLoopGuard.exemptTools", "inlineToolDescriptors",
-    "includeModelInPrompt", "includeWorkspaceTree", "skillful", "personality",
+    "encourageEdits", "includeModelInPrompt", "includeWorkspaceTree", "skillful", "personality",
     "temperature", "topP", "topK", "minP",
     "presencePenalty", "repetitionPenalty", "textVerbosity", "tier.openai",
     "tier.anthropic", "tier.google", "tier.subagent", "tier.advisor",
     "retry.maxRetries", "retry.maxDelayMs", "retry.waitForUsageReset", "retry.modelFallback",
     "retry.usageAwareFallback", "retry.usageReservePct", "retry.usageReservePolicy", "retry.fallbackChains",
-    "retry.fallbackRevertPolicy", "providers.anthropic.serverSideFallback", "providers.autoThinkingModel", "providers.autoThinkingMaxEffort",
+    "retry.fallbackRevertPolicy", "providers.anthropic.serverSideFallback", "providers.autoThinkingMaxEffort",
   ],
   "pg-memory": [
     "memory.backend", "sharpshooter.model", "autolearn.enabled", "autolearn.autoContinue",
     "mnemopi.dbPath", "mnemopi.bank", "mnemopi.scoping", "mnemopi.embeddingVariant",
-    "mnemopi.autoRecall", "mnemopi.autoRetain", "mnemopi.polyphonicRecall", "mnemopi.enhancedRecall",
-    "mnemopi.proactiveLinking", "mnemopi.noEmbeddings", "mnemopi.embeddingModel", "mnemopi.embeddingApiUrl",
+    "mnemopi.autoRecall", "mnemopi.autoRetain", "mnemopi.recallRelevance", "mnemopi.polyphonicRecall", "mnemopi.enhancedRecall",
+    "mnemopi.proactiveLinking", "mnemopi.noEmbeddings", "mnemopi.embeddingModel", "mnemopi.embeddingQueryPrefix", "mnemopi.embeddingInputType", "mnemopi.embeddingApiUrl",
     "mnemopi.embeddingApiKey", "mnemopi.llmMode", "mnemopi.llmBaseUrl", "mnemopi.llmApiKey",
     "mnemopi.llmModel", "hindsight.apiUrl", "hindsight.apiToken", "hindsight.bankId",
     "hindsight.scoping", "hindsight.autoRecall", "hindsight.autoRetain", "hindsight.retainMode",
-    "hindsight.mentalModelsEnabled", "hindsight.mentalModelAutoSeed", "providers.memoryModel",
+    "hindsight.mentalModelsEnabled", "hindsight.mentalModelAutoSeed",
   ],
   "pg-files": [
-    "edit.mode", "edit.fuzzyMatch", "edit.fuzzyThreshold", "edit.streamingAbort",
+    "edit.mode", "edit.magic.model", "edit.modelVariants", "edit.fuzzyMatch", "edit.fuzzyThreshold", "edit.streamingAbort",
     "edit.recoverInlineEdits", "edit.blockAutoGenerated", "edit.enforceSeenLines", "edit.blackbox.enabled",
     "edit.autoRepair.enabled", "readLineNumbers", "read.defaultLimit", "read.renderMarkdown",
     "read.summarize.enabled", "read.summarize.prose", "read.summarize.minBodyLines", "read.summarize.minCommentLines",
@@ -551,7 +570,7 @@ const DEFAULT_PAGE_KEYS: Record<string, string[]> = {
     "lsp.diagnosticsOnWrite", "lsp.diagnosticsOnEdit", "lsp.diagnosticsDeduplicate",
   ],
   "pg-shell": [
-    "bash.enabled", "bash.allowCompoundCommands", "bash.autoBackground.enabled", "bash.patterns",
+    "bash.enabled", "bash.allowCompoundCommands", "bash.autoBackground.enabled", "bash.patterns", "bash.allowedEnvVars",
     "bashInterceptor.enabled", "bashInterceptor.patterns", "bash.direnv", "bash.direnvLoadTimeoutMs",
     "shellMinimizer.enabled", "shellMinimizer.sourceOutlineLevel", "shellMinimizer.settingsPath",
     "shellMinimizer.only", "shellMinimizer.except", "shellMinimizer.maxCaptureBytes", "shellMinimizer.legacyFilters",
@@ -562,7 +581,7 @@ const DEFAULT_PAGE_KEYS: Record<string, string[]> = {
   "pg-agents": [
     "plan.enabled", "plan.defaultOnStartup", "plan.autosave", "plan.autosaveDir",
     "goal.enabled", "goal.statusInFooter", "goal.continuationModes",
-    "task.eager", "task.batch", "task.enableEffort", "task.maxConcurrency",
+    "task.eager", "task.batch", "task.crossInstance", "task.enableEffort", "task.maxConcurrency",
     "task.enableLsp", "task.maxRecursionDepth", "task.maxRuntimeMs", "task.agentIdleTtlMs",
     "task.softRequestBudget", "task.softRequestBudgetNotice", "task.maxEffort", "task.prewalk",
     "task.isolation.enabled", "isolation.backend", "worktree.clone", "worktree.cleanSource",
@@ -571,7 +590,7 @@ const DEFAULT_PAGE_KEYS: Record<string, string[]> = {
   "pg-developer": [
     "dev.autoqa", "dev.autoqaPush.endpoint", "dev.autoqaPush.token", "dev.autoqaConsent",
     "gc.blobs", "gc.archive", "gc.wal", "gc.coldArchiveAfterDays", "gc.retainNewestGlobal",
-    "gc.retainNewestPerCwd", "gc.stale", "gc.staleRetainNewest", "gc.staleRetainDays",
+    "gc.retainNewestPerCwd", "gc.stale", "gc.staleRetainNewest", "gc.staleRetainDays", "gc.autoCompress",
     "compaction.reserveTokens", "compaction.keepRecentTokens", "compaction.autoContinue",
     "compaction.remoteEndpoint", "compaction.v2RetainedMessageBudget",
   ],
@@ -583,15 +602,19 @@ const DEFAULT_PAGE_KEYS: Record<string, string[]> = {
     "extensionHandlers.toolCallTimeoutMs",
   ],
   "pg-services": [
-    "providers.maxInFlightRequests", "providers.openai-codex.codeMode", "providers.openai-codex.codeModeDirectTools", "providers.ollama-cloud.maxConcurrency",
-    "providers.antigravityEndpoint", "live.voice",
-    "providers.fetch", "codexResets.autoRedeem",
+    "providers.maxInFlightRequests", "providers.ollama-cloud.maxConcurrency",
+    "providers.antigravityEndpoint", "auth.unpausedProviders", "live.voice", "live.endpoint", "live.apiKey",
+    "providers.fetch", "providers.webKeyless",
+    "searxng.token", "searxng.basicUsername", "searxng.basicPassword",
+    "searxng.categories", "searxng.engines", "searxng.language", "searxng.safesearch",
     "codexResets.minBlockedMinutes", "codexResets.keepCredits", "codexResets.salvageHorizonHours",
     "providers.fireworksTier",
     "providers.tinyModelDevice", "providers.tinyModelDtype",
-    "providers.kimiApiFormat", "providers.openaiWebsockets", "providers.cacheRetention", "providers.openrouterVariant",
+    "providers.kimiApiFormat", "providers.openaiWebsockets", "providers.cacheRetention",
+    "providers.cacheWarmingStrategy", "providers.cacheWarmingCompactPercent", "providers.cacheWarmingCompactTokens",
+    "providers.openrouterVariant",
     "provider.appendOnlyContext", "providers.streamFirstEventTimeoutSeconds", "providers.streamIdleTimeoutSeconds", "secrets.enabled",
-    // Speech keys render on this page (voice sections + Kokoro details group);
+    // Speech keys render on this page (voice sections + Phonon details group);
     // the map only drives settings-search page jumps
     "tts.localVoice", "speech.enabled", "speech.mode", "speech.enhanced", "speech.voice",
     "stt.enabled", "stt.language", "stt.submitTrigger",

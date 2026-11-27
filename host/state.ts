@@ -325,13 +325,13 @@ export function pushPoolSnapshot(ws: unknown): void {
  */
 export function handleRunLifecycleEvent(
   entry: PoolEntry,
-  ev: { type: "agent_start" } | { type: "agent_end"; isTerminal?: boolean },
+  ev: { type: "agent_start" } | { type: "agent_end" } | { type: "agent_pause" },
 ): void {
   entry.lastActiveAt = Date.now();
   if (ev.type === "agent_start") {
     if (entry.activeStartedAt === null) entry.activeStartedAt = Date.now();
   } else {
-    if (ev.isTerminal !== false && entry.activeStartedAt !== null) {
+    if (ev.type === "agent_end" && entry.activeStartedAt !== null) {
       entry.activeMs += Math.max(0, Date.now() - entry.activeStartedAt);
       entry.activeStartedAt = null;
     }

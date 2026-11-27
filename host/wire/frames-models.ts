@@ -69,7 +69,9 @@ export interface LoginPromptFrame {
   provider: string;
   id: number; // promptSeq, echoed back as the key of login_prompt_reply
   message: string;
+  placeholder?: string;
   secret: boolean;
+  riskAcknowledgement?: boolean;
 }
 
 /** Login done frame (host/host.ts success / 1742-1748 failure; the reply wrapper always carries reqId) */

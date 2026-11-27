@@ -23,7 +23,7 @@ const MEMORIES_TAG_REGEX = /<(memories|mental_models)>[\s\S]*?<\/\1>/g;
 // next ## heading" rule cannot bound it — cut at the append pipeline's known
 // follow-up headings (sdk.ts appendParts order) instead.
 const SHARPSHOOTER_HEADING = "Project decision memory (sharpshooter).";
-const SHARPSHOOTER_BOUNDARIES = ["\n## Auto-Learn (experimental)", "\n## MCP Tool Routes", "\n## MCP Server Instructions"];
+const SHARPSHOOTER_BOUNDARIES = ["\n## Auto-Learn (experimental)", "\n## MCP Tool Commands", "\n## MCP Tool Routes", "\n## MCP Server Instructions"];
 
 // MCP tools (mcp__ prefix) schema tokens are estimated separately;
 // breakdown's systemToolsTokens includes all tools, so the frontend
@@ -50,9 +50,9 @@ function estimateMcpToolsTokens(entry: PoolEntry): number {
   return tokens;
 }
 
-// Device-mounted MCP tools leave the tools array, so their cost moves into prompt
-// text instead: `xd://mcp__x — summary` catalog lines, or a full `## mcp__x` docs
-// block (heading + description + schema) when tools.xdevDocs inlines them. Both are
+// Command-mounted MCP tools leave the tools array, so their cost moves into prompt
+// text instead: `- "name" -> \`mcp__x\` — summary` lines in ## MCP Tool Commands, or full
+// `## mcp__x` docs blocks when tools.commandDocs inlines them. Both are
 // priced here and bucketed by the prompt block that carries them — block 0 shows up
 // as systemPromptTokens, blocks 1+ as systemContextTokens — so the frontend can
 // subtract each bucket from the row it belongs to. Cache key: the systemPrompt array
@@ -66,12 +66,13 @@ interface McpPromptSplit {
   contextTokens: number;
 }
 
-// A mounted tool's doc starts at its own `## <name> — <label>` heading and runs to
-// the next device heading, the next template section, or the next top-level heading;
-// `## Schema` is part of the same doc, every other `## ` heading is not.
-const MCP_DOC_HEADING = /^## mcp__\S+ — /;
-const MCP_DEVICE_LINE = /xd:\/\/mcp__/;
-const SECTION_HEADING = /^(?:# |§ )/;
+// A mounted tool's doc starts at its own `## <name>` (or legacy `## <name> — <label>`)
+// heading, and the MCP command-routing block starts at `## MCP Tool Commands`; both run
+// to the next top-level / `## ` heading (preserving `## Schema` inside legacy docs).
+const MCP_DOC_HEADING = /^## mcp__\S+(?: — |$)/;
+const MCP_COMMANDS_SECTION = /^## MCP Tool Commands$/;
+const MCP_DEVICE_LINE = /xd:\/\/mcp__|`mcp__\S+`/;
+const SECTION_HEADING = /^(?:# |§ |⁂ )/;
 
 function splitMcpPromptTokens(session: PoolEntry["session"]): McpPromptSplit {
   const blocks = session.systemPrompt;
@@ -85,7 +86,7 @@ function splitMcpPromptTokens(session: PoolEntry["session"]): McpPromptSplit {
     const bucket = index === 0 ? promptFragments : contextFragments;
     let doc: string[] | null = null;
     for (const line of (block ?? "").split("\n")) {
-      if (MCP_DOC_HEADING.test(line)) {
+      if (MCP_DOC_HEADING.test(line) || MCP_COMMANDS_SECTION.test(line)) {
         if (doc) bucket.push(doc.join("\n"));
         doc = [line];
         continue;
@@ -200,6 +201,14 @@ export const limitsHandlers: Record<string, RpcHandler> = {
     const { repoRulesTokens, memoryTokens } = splitSystemContextRegions(entry.session);
     const mcpToolsTokens = estimateMcpToolsTokens(entry);
     const { promptTokens: mcpPromptTokens, contextTokens: mcpContextTokens } = splitMcpPromptTokens(entry.session);
+    // 19.1.1 claimPromptSources strips unedited <repo-rules> blocks out of
+    // systemContextTokens into b.instructionFilesTokens; only fall back to the
+    // prompt-text scan when the SDK returned 0 (e.g. modified block).
+    const sdkInstructionTokens =
+      b && typeof b.instructionFilesTokens === "number" && b.instructionFilesTokens > 0
+        ? b.instructionFilesTokens
+        : 0;
+    const effectiveRepoRulesTokens = sdkInstructionTokens > 0 ? sdkInstructionTokens : repoRulesTokens;
     // ACP dual-zone split (spec §4): the compressed zone plus the active zone are what the
     // request actually carries, so the card splits its "messages" row along them. Latest
     // round status only — null until the runtime has projected a request, and null again
@@ -213,15 +222,21 @@ export const limitsHandlers: Record<string, RpcHandler> = {
           ? {
               ...b,
               mcpToolsTokens,
-              // Device-mounted MCP (tools.xdev on): the cost left the tools array for
+              // Command-mounted MCP (tools.commands on): the cost left the tools array for
               // prompt text, so each split is subtracted from its own row downstream.
               mcpPromptTokens,
               mcpContextTokens,
-              // Split out of systemContextTokens (which counts all of block 1+):
-              // each gets its own row; "Other" shows what is left.
-              repoRulesTokens,
+              // When the SDK already split instructionFilesTokens out of systemContextTokens,
+              // subtract only memory + MCP context so repo rules are not double-deducted.
+              repoRulesTokens: effectiveRepoRulesTokens,
               memoryTokens,
-              otherTokens: Math.max(0, b.systemContextTokens - repoRulesTokens - memoryTokens - mcpContextTokens),
+              otherTokens: Math.max(
+                0,
+                b.systemContextTokens -
+                  (sdkInstructionTokens > 0 ? 0 : repoRulesTokens) -
+                  memoryTokens -
+                  mcpContextTokens,
+              ),
               // Dual-zone split for the card's messages rows (absent = single row)
               ...(acpRound ? { acp: { zoneTokens: acpRound.zoneTokens, activeTokens: acpRound.activeTokens } } : {}),
             }

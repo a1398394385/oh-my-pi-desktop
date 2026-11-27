@@ -559,25 +559,23 @@ export function translateEvent(ev: any, entry: PoolEntry): UiEvent | null {
       if (ev.toolCallId) forwardedReplies.set(ev.toolCallId, { count: replies.length, owner: entry });
       return { kind: "tool_update", name: ev.toolName, toolCallId: ev.toolCallId, replies, running: true };
     }
-    case "agent_end":
+    case "agent_pause": {
       flushAssistantDraft(entry);
-      // isTerminal === false: a continuation (queued prompt / background delivery) resumes the
-      // same run. This segment's output is still finished, so settle it — the draft and the
-      // entryIds must land now, otherwise the next run's turn_end backfills them onto the wrong
-      // rows and this run's file-change card has nothing to anchor to.
-      if (ev.isTerminal === false) {
-        const settledUser = backfillUserEntryIds(entry);
-        // The segment's own stop mark travels with the frame: a settled continuation that ended
-        // stopReason "stop" is a delivered output and must stay out of the next run's loop group.
-        const tail = entry.transcript.findLast((t) => t.role === "assistant");
-        return {
-          kind: "turn_end",
-          settled: false,
-          final: tail?.turnFinal === true,
-          userEntryId: settledUser,
-          assistantEntryId: backfillAssistantEntryIds(entry, settledUser),
-        };
-      }
+      // A paused loop resumes later in the same run (queued prompt / background wake).
+      // Settle this segment's output and entryIds now so the next loop does not
+      // backfill them onto the wrong rows.
+      const settledUser = backfillUserEntryIds(entry);
+      const tail = entry.transcript.findLast((t) => t.role === "assistant");
+      return {
+        kind: "turn_end",
+        settled: false,
+        final: tail?.turnFinal === true,
+        userEntryId: settledUser,
+        assistantEntryId: backfillAssistantEntryIds(entry, settledUser),
+      };
+    }
+    case "agent_end": {
+      flushAssistantDraft(entry);
       // 3c: an interrupted turn can strand a pre-read snapshot (≤2MB) — sweep this session's at terminal end
       for (const [k, v] of pendingWrites) if (v.owner === entry) pendingWrites.delete(k);
       for (const [k, v] of writeStreams) if (v.owner === entry) writeStreams.delete(k);
@@ -590,6 +588,7 @@ export function translateEvent(ev: any, entry: PoolEntry): UiEvent | null {
         userEntryId,
         assistantEntryId: backfillAssistantEntryIds(entry, userEntryId),
       };
+    }
     default:
       return null;
   }
@@ -645,8 +644,9 @@ export function translateSubagentEvent(ev: any): UiEvent | null {
       const text = errorTextOf(ev.message);
       return text ? { kind: "error", text } : null;
     }
+    case "agent_pause":
+      return null;
     case "agent_end":
-      if (ev.isTerminal === false) return null;
       return { kind: "turn_end" };
     default:
       return null;
