@@ -802,6 +802,7 @@ export const settingsPageZh = {
   stats: {
     acp: {
       allModels: "全部模型",
+      averageTitle: "平均每次压缩",
       colActiveAfter: "剩余活跃区",
       colCompressed: "压缩块",
       colExtraCacheRead: "额外缓存读",

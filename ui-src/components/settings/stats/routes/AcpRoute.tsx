@@ -5,7 +5,7 @@ import { formatCompact, formatCost, formatInteger, formatTimestamp } from "../da
 import { useQuery } from "../data/query";
 import { rangeMeta } from "../data/range";
 import type { AcpCompactionRow, TimeRange } from "../types";
-import { Card, type Column, EmptyState, PageHeader, QueryView, Table, TableSkeleton } from "../ui";
+import { Card, type Column, EmptyState, PageHeader, QueryView, Stat, StatGrid, Table, TableSkeleton } from "../ui";
 
 export interface AcpRouteProps {
   active: boolean;
@@ -14,6 +14,7 @@ export interface AcpRouteProps {
 
 /** Unknown instead of a fake zero: journals written before the runtime recorded the figure. */
 const unknown = (value: number | null) => (value === null ? "–" : formatInteger(value));
+const formatAverage = (value: number | null, format: (value: number) => string) => (value === null ? "–" : format(value));
 
 export function AcpRoute({ active, range }: AcpRouteProps) {
   const { t } = useTranslation();
@@ -24,6 +25,33 @@ export function AcpRoute({ active, range }: AcpRouteProps) {
 
   const models = useMemo(() => [...new Set((data ?? []).map((row) => row.model))].sort(), [data]);
   const rows = useMemo(() => (model === null ? (data ?? []) : (data ?? []).filter((row) => row.model === model)), [data, model]);
+  const averages = useMemo(() => {
+    const mean = (pick: (row: AcpCompactionRow) => number | null) => {
+      let total = 0;
+      let count = 0;
+      for (const row of rows) {
+        const value = pick(row);
+        if (value === null) continue;
+        total += value;
+        count += 1;
+      }
+      return count === 0 ? null : total / count;
+    };
+    return [
+      { key: "compressed", label: t("settingsPage.stats.acp.colCompressed"), value: formatAverage(mean((row) => row.compressedTokens), formatCompact) },
+      { key: "activeAfter", label: t("settingsPage.stats.acp.colActiveAfter"), value: formatAverage(mean((row) => row.activeTokensAfter), formatCompact) },
+      { key: "summary", label: t("settingsPage.stats.acp.colSummary"), value: unknown(mean((row) => row.summaryTokens)) },
+      { key: "status", label: t("settingsPage.stats.acp.colStatus"), value: unknown(mean((row) => row.statusTokens)) },
+      { key: "hints", label: t("settingsPage.stats.acp.colHints"), value: unknown(mean((row) => row.hints)) },
+      { key: "extraInput", label: t("settingsPage.stats.acp.colExtraInput"), value: formatAverage(mean((row) => row.extraInput), formatCompact) },
+      { key: "extraOutput", label: t("settingsPage.stats.acp.colExtraOutput"), value: formatAverage(mean((row) => row.extraOutput), formatCompact) },
+      { key: "extraCacheRead", label: t("settingsPage.stats.acp.colExtraCacheRead"), value: formatAverage(mean((row) => row.extraCacheRead), formatCompact) },
+      { key: "extraCacheWrite", label: t("settingsPage.stats.acp.colExtraCacheWrite"), value: formatAverage(mean((row) => row.extraCacheWrite), formatCompact) },
+      { key: "extraCost", label: t("settingsPage.stats.acp.colExtraCost"), value: formatAverage(mean((row) => row.extraCost), formatCost) },
+      { key: "savedTokens", label: t("settingsPage.stats.acp.colSavedTokens"), value: formatAverage(mean((row) => row.savedTokens), formatCompact) },
+      { key: "savedCost", label: t("settingsPage.stats.acp.colSavedCost"), value: formatAverage(mean((row) => row.savedCost), formatCost) },
+    ];
+  }, [rows, t]);
 
   const columns = useMemo<Column<AcpCompactionRow>[]>(
     () => [
@@ -194,14 +222,23 @@ export function AcpRoute({ active, range }: AcpRouteProps) {
         }
       >
         {() => (
-          <Card
-            title={t("settingsPage.stats.acp.tableTitle")}
-            description={t("settingsPage.stats.acp.tableDescription")}
-            flush
-            stale={acp.stale}
-          >
-            <Table rows={rows} rowKey={(row) => row.id} columns={columns} initialSort={{ key: "createdAt", dir: "desc" }} />
-          </Card>
+          <>
+            <Card className="acp-averages" title={t("settingsPage.stats.acp.averageTitle")} stale={acp.stale}>
+              <StatGrid>
+                {averages.map((metric) => (
+                  <Stat key={metric.key} label={metric.label} value={metric.value} />
+                ))}
+              </StatGrid>
+            </Card>
+            <Card
+              title={t("settingsPage.stats.acp.tableTitle")}
+              description={t("settingsPage.stats.acp.tableDescription")}
+              flush
+              stale={acp.stale}
+            >
+              <Table rows={rows} rowKey={(row) => row.id} columns={columns} initialSort={{ key: "createdAt", dir: "desc" }} />
+            </Card>
+          </>
         )}
       </QueryView>
     </div>

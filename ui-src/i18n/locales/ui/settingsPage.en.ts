@@ -812,6 +812,7 @@ export const settingsPageEn = {
   stats: {
     acp: {
       allModels: "All models",
+      averageTitle: "Average per compaction",
       colActiveAfter: "Active after",
       colCompressed: "Compacted",
       colExtraCacheRead: "Extra cache read",
