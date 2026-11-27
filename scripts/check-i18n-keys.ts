@@ -135,7 +135,7 @@ function loadBaseline(): BaselineSite[] {
   return data.sites ?? [];
 }
 
-const groupKey = (s: DynSite) => `${s.file}\0${s.prefix}`;
+const groupKey = (s: DynSite) => `${s.file.replaceAll("\\", "/")}\0${s.prefix}`;
 
 /** Flatten a nested bundle object into dotted key paths. */
 function flatten(obj: unknown, prefix = ""): Set<string> {
