@@ -18,3 +18,9 @@ host-dist/
 
 # 本地进度控制文件（不进仓库）
 tickets.md
+
+# 本地探针与设计候选目录（不进仓库）
+.local-probe/
+.tmp-probe/
+agent-hub-icon-candidates/
+deck-density-icon-candidates/
