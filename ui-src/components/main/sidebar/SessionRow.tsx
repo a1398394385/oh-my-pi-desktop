@@ -11,6 +11,7 @@ import { confirmDialog } from "../../settings/common";
 import { fmtAgo, sessionLabel } from "./util";
 import { turnEndedWithError } from "../../../store/run-seal";
 import { motionEnabled } from "../../../shell";
+import { armMarquee } from "../../shared/models/marquee";
 
 // Session → composer reference drag. The packaged webview has dragDropEnabled on, so the
 // HTML5 drag events never reach the UI (shell.ts note); the row draws the drag itself, the
@@ -405,10 +406,18 @@ export default function SessionRow({ s, sub, showRepo, pinnedList, rowKey, renam
           </button>
         )}
       </span>
-      {/* Double-click the title to rename in place (the click before the double-click still opens the session; idempotent, no conflict) */}
-      <span className="tt" onDoubleClick={() => onRenameStart(rowKey, s.path)}>
+      {/* Double-click the title to rename in place (the click before the double-click still opens the session; idempotent, no conflict).
+          key follows the text, and the hover measurement is skipped while the outgoing line is
+          still sliding: .tt.scrollWidth then reflects the two sliding layers (the outgoing line's
+          overflow, the incoming line's 140px slide-in offset), which armed a sweep on the short
+          unload notice — WebKit re-fires mouseover under a resting pointer after that swap */}
+      <span className="tt" key={swap.text} onDoubleClick={() => onRenameStart(rowKey, s.path)}
+        onMouseOver={(e) => { if (swap.prev === null) armMarquee(e, ".tt"); }}>
         {swap.prev !== null && <span className="tt-prev">{swap.prev}</span>}
-        <span className={"tt-next" + (swap.prev !== null ? " sliding" : "")}>{swap.text}</span>
+        <span className={"tt-next" + (swap.prev !== null ? " sliding" : "")}>
+          {/* Sweep target of its own: the slide above owns .tt-next's animation property */}
+          <span className="mq-run">{swap.text}</span>
+        </span>
       </span>
       {isProjectManageMode ? (
         <button

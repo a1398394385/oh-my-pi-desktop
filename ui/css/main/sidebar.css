@@ -206,7 +206,13 @@ body:has(#sidebar.collapsed) #left-resizer {
 @keyframes tt-slide-out {
   to { transform: translateX(-60%); opacity: 0; }
 }
-/* The slide obeys the Appearance motion switch through the global kill rule in
+/* Billboard scroll on hover for a title wider than the row, same recipe as the queue row
+   (composer.css .qc-tx): armMarquee (SessionRow .tt) writes the clipped remainder into --mq;
+   the mqRun keyframes live in shared/model-picker.css. It rides .mq-run inside .tt-next, so it
+   never contends with the slide above (one animation property per element). */
+.task .tt-next > .mq-run { display: inline-block; }
+.task:hover .tt.mq > .tt-next > .mq-run { animation: mqRun var(--mq-t, 3s) ease-in-out infinite alternate; }
+/* The slide (and the billboard scroll) obey the Appearance motion switch through the global kill rule in
    global/animations.css (data-motion=on forces it, off/system+OS-reduce flattens it); no
    branch needed here. SessionRow skips the outgoing layer entirely when motion is reduced. */
 .task .tm { flex: none; font-size: 12px; color: var(--faint); font-weight: 400; }
