@@ -36,9 +36,8 @@ function applyForkReceipt(msg: { ok: boolean; error?: string; newPath?: string; 
   }
   if (msg.selectedText) useAppStore.getState().setComposerValue(msg.selectedText, undefined, { guard: true });
   // The fork button holds its success icon for SUCCESS_FLASH_MS; switching right away would
-  // unmount the button mid-flash, so the view swap waits out that window. The list refresh is
-  // not delayed — the new row appears immediately.
-  useAppStore.getState().send({ type: "list_sessions" });
+  // unmount the button mid-flash, so the view swap waits out that window. The host already
+  // pushes a refreshed session_list via refreshAllSessionLists right after this receipt.
   window.setTimeout(() => {
     useAppStore.getState().send({ type: "load_session", path: msg.newPath }); // reuse the on-disk session loading path
   }, SUCCESS_FLASH_MS);
@@ -337,8 +336,8 @@ export const sessionHandlers = {
     // manual-pick mark first, then force re-seed the profile config default.
     const fromWelcome = st3.pendingCreate;
     if (st3.pendingCreate) {
+      // create_session pushes session_list via refreshAllSessionLists right after session_created.
       useAppStore.setState({ pendingCreate: false });
-      st3.send({ type: "list_sessions" }); // the new session has been persisted; refetch the list
     }
     if (fromWelcome) {
       useAppStore.setState({ newSessionDirty: false }); // silent write (force init below notifies on its own)
@@ -447,18 +446,16 @@ export const sessionHandlers = {
     }
   },
   session_renamed(msg) {
-    if (msg.ok) {
-      useAppStore.getState().send({ type: "list_sessions" }); // the host is the sole source of truth for list data; refetching is the safest
-    } else {
+    // Host already broadcasts session_list via refreshAllSessionLists on ok.
+    if (!msg.ok) {
       // The frame shape has no error field (ok is always true; the failure path is a defensive fallback only); the assertion just supplies the type, runtime reads unchanged
       const renamedErr = msg as { error?: string };
       useAppStore.getState().toast(renamedErr.error ?? t("notify.renameFailed"));
     }
   },
   session_archived(msg) {
-    if (msg.ok) {
-      useAppStore.getState().send({ type: "list_sessions" });
-    } else {
+    // Host already broadcasts session_list via refreshAllSessionLists on ok.
+    if (!msg.ok) {
       const archivedErr = msg as { error?: string }; // same as above: defensive fallback only
       useAppStore.getState().toast(archivedErr.error ?? t("notify.archiveFailed"));
     }

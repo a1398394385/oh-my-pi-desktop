@@ -42,20 +42,27 @@ import { clearContextViewSnapshots } from "./context-view.ts";
 import type { RpcHandler } from "./types";
 import { safeStderr } from "../stderr.ts";
 
-export async function buildSessionListPayload() {
+// Single-flight state for buildSessionListPayload and trailing-dirty refresh coalescing.
+let inFlightListBuild: Promise<SessionListFrame> | null = null;
+let trailingRefreshPending = false;
+let trailingRefreshPromise: Promise<void> | null = null;
+const trailingRefreshOrigins = new Set<{ send(data: string): unknown }>();
+
+async function buildSessionListPayloadInternal(): Promise<SessionListFrame> {
   const all = await SessionManager.listAll(); // All project directories, pinned first
   // mtime tracks non-activity writes (session_exit frames); use the last message time instead
   await applyActivityTimes(all);
   // Canonical grouping: the same directory reached through different spellings
   // (case, separators, symlink/junction vs real path — the 2026-10 mklink
   // incident) is ONE project row. Key = realpath+case-normalized path; the
-  // spelling shown to the UI is picked per group below. normalizePathForComparison
-  // hits the filesystem per distinct spelling, so cache within this call.
+  // spelling shown to the UI is picked per group below.
   const normCache = new Map<string, string>();
-  const norm = (p: string) => {
-    let k = normCache.get(p);
-    if (k === undefined) normCache.set(p, (k = normalizePathForComparison(p)));
-    return k;
+  const norm = (p: string): string => {
+    const hit = normCache.get(p);
+    if (hit !== undefined) return hit;
+    const normalized = normalizePathForComparison(p);
+    normCache.set(p, normalized);
+    return normalized;
   };
   // Row shape consumed by the frame mapping below (disk SessionInfo plus the
   // synthetic pool-fallback entries).
@@ -143,13 +150,21 @@ export async function buildSessionListPayload() {
   // keep the expanded/removed/pinned lists matching), then the newest session
   // spellings still on disk. Self-canonical spellings (realpath(cwd) === cwd: true
   // casing, not a link) win over mangled variants; otherwise the first candidate.
+  const existsCache = new Map<string, boolean>();
+  const existsCached = (p: string): boolean => {
+    const hit = existsCache.get(p);
+    if (hit !== undefined) return hit;
+    const ok = fs.existsSync(p);
+    existsCache.set(p, ok);
+    return ok;
+  };
   const pickDisplayCwd = (key: string, sorted: ListedSession[]): string => {
     const candidates: string[] = [];
     for (const p of H.desktopProjects.allProjects) {
-      if (norm(p) === key && !removedKeys.has(norm(p)) && fs.existsSync(p)) candidates.push(p);
+      if (norm(p) === key && !removedKeys.has(norm(p)) && existsCached(p)) candidates.push(p);
     }
     for (const s of sorted) {
-      if (s.cwd && fs.existsSync(s.cwd) && !candidates.includes(s.cwd)) candidates.push(s.cwd);
+      if (s.cwd && !candidates.includes(s.cwd) && existsCached(s.cwd)) candidates.push(s.cwd);
     }
     for (const c of candidates) {
       try {
@@ -225,14 +240,62 @@ function repoMode(): boolean {
  * appear/disappear on the other without a reconnect, which is why the mutating
  * RPCs call this instead of handleListSessions. One disk scan, N sends.
  */
-export async function refreshAllSessionLists(originWs?: { send(data: string): unknown }): Promise<void> {
-  const payload = JSON.stringify(await buildSessionListPayload());
-  if (originWs) originWs.send(payload);
+/**
+ * Single-flight wrapper around buildSessionListPayloadInternal: concurrent
+ * list_sessions requests share the in-flight scan instead of stacking linearly.
+ */
+export async function buildSessionListPayload(): Promise<SessionListFrame> {
+  if (inFlightListBuild) return inFlightListBuild;
+  const task = buildSessionListPayloadInternal().finally(() => {
+    if (inFlightListBuild === task) inFlightListBuild = null;
+  });
+  inFlightListBuild = task;
+  return task;
+}
+
+function broadcastSessionList(frame: SessionListFrame, origins: ReadonlySet<{ send(data: string): unknown }>): void {
+  const payload = JSON.stringify(frame);
+  for (const ws of origins) ws.send(payload);
   eachUiWs((w) => {
-    if (w === originWs) return;
+    if (origins.has(w)) return;
     w.send(payload);
     pushPoolSnapshot(w);
   });
+}
+
+export async function refreshAllSessionLists(originWs?: { send(data: string): unknown }): Promise<void> {
+  // If a scan is already running, mark dirty so one trailing scan runs after it
+  // finishes; mutations that landed mid-scan are never lost, and bursts of
+  // concurrent mutations coalesce into at most one follow-up scan.
+  if (inFlightListBuild) {
+    trailingRefreshPending = true;
+    if (originWs) trailingRefreshOrigins.add(originWs);
+    if (!trailingRefreshPromise) {
+      const waitFor = inFlightListBuild;
+      trailingRefreshPromise = (async () => {
+        try {
+          await waitFor;
+        } catch {
+          // Primary scan failed; still run the trailing refresh below.
+        }
+        while (trailingRefreshPending) {
+          trailingRefreshPending = false;
+          const origins = new Set(trailingRefreshOrigins);
+          trailingRefreshOrigins.clear();
+          const frame = await buildSessionListPayload();
+          broadcastSessionList(frame, origins);
+        }
+      })().finally(() => {
+        trailingRefreshPromise = null;
+      });
+    }
+    await trailingRefreshPromise;
+    return;
+  }
+  const origins = new Set<{ send(data: string): unknown }>();
+  if (originWs) origins.add(originWs);
+  const frame = await buildSessionListPayload();
+  broadcastSessionList(frame, origins);
 }
 
 export async function handleListSessions(ws: any) {
