@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../../store";
-import { REMOTE, getRemoteKey } from "../../store/ws";
+import { REMOTE, getRemoteKey, invoke } from "../../store/ws";
 import { useCopyFeedback } from "./sidebar/util";
 import Icon from "../../Icon";
 
@@ -90,6 +90,11 @@ export default function ConnBanner() {
       <button className="save-btn" onClick={() => void useAppStore.getState().connect()}>
         {t("misc.retryNow")}
       </button>
+      {!REMOTE && invoke && (
+        <button className="save-btn" onClick={() => void useAppStore.getState().restartHost()}>
+          {t("misc.restartHost")}
+        </button>
+      )}
       <button className="save-btn" onClick={copyDiagnostics}>
         <Icon name={diagCopied ? "check" : "copy"} size={13} />
         {diagCopied ? t("common.copied") : t("misc.copyDiag")}

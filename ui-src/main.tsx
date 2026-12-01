@@ -305,6 +305,21 @@ if (new URLSearchParams(location.search).has("preview")) {
       .then(() => invokeNative<string | null>("notification_frontend_ready"))
       .then((path) => { if (path) openNotification(path); })
       .catch((error: unknown) => console.warn("notification-open listener:", error));
+    // Renderer liveness heartbeat (P0-B): the shell reloads the webview if no
+    // heartbeat arrives for 15s while the window is visible and unminimized.
+    let heartbeatWarned = false;
+    const sendHeartbeat = (): void => {
+      void invokeNative("ui_heartbeat")
+        .then(() => { heartbeatWarned = false; })
+        .catch((error: unknown) => {
+          if (!heartbeatWarned) {
+            heartbeatWarned = true;
+            console.warn("ui_heartbeat failed:", error);
+          }
+        });
+    };
+    sendHeartbeat();
+    window.setInterval(sendHeartbeat, 2000);
   }
   // Silent update probe so a new build shows up in the sidebar footer without
   // opening settings; it never blocks boot and fails quietly.

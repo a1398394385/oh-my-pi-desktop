@@ -21,6 +21,7 @@ export const miscEn = {
   connDiagTime: "Time: {{time}}",
   connBanner: "Host connection issue: {{text}} (waited {{sec}}s, retrying automatically)",
   retryNow: "Retry now",
+  restartHost: "Restart host",
   copyDiag: "Copy diagnostics",
   // ErrorBoundary.tsx
   renderError: "UI render error (black screen prevented)",
@@ -106,7 +107,8 @@ export const miscEn = {
   bootHostSidecarMissing: "Host sidecar not found",
   bootHostSpawnFailed: "Failed to start the host process",
   bootHostExitEarly: "Host process exited early, no READY signal received",
-  bootHostRestartStopped: "Host keeps exiting on memory limits; automatic restart stopped",
+  bootHostExited: "Host process exited unexpectedly",
+  bootHostRestartStopped: "Host keeps exiting unexpectedly; automatic restart stopped",
   bootHostNotReady: "Host not ready within 60s; check the terminal logs",
   bootNotifyFailed: "Failed to send the notification",
   // BootSplash.tsx

@@ -25,6 +25,7 @@ export interface WsSlice {
   send(obj: HostRequest): void;
   setConnected(ok: boolean, text: string): void;
   connect(): Promise<void>;
+  restartHost(): Promise<void>;
 }
 
 export const createWsSlice: StateCreator<AppStore, [], [], WsSlice> = (set, get) => ({
@@ -56,6 +57,13 @@ export const createWsSlice: StateCreator<AppStore, [], [], WsSlice> = (set, get)
     }));
   },
   async connect(): Promise<void> {
+    const gen = ++connectGen;
+    clearReconnectTimer();
+    const prev = get().ws;
+    if (prev) {
+      set({ ws: null });
+      try { prev.close(); } catch {}
+    }
     get().setConnected(false, t("notify.connecting"));
     let url: string;
     const devPort = devWsPort();
@@ -83,10 +91,12 @@ export const createWsSlice: StateCreator<AppStore, [], [], WsSlice> = (set, get)
       try {
         url = await invoke("ws_url");
       } catch (error) {
+        if (gen !== connectGen) return;
         get().setConnected(false, t("notify.hostStartFailed", { error: translateHostError(String(error)) }));
-        scheduleReconnect(get().connect);
+        scheduleReconnect(get().connect, gen);
         return;
       }
+      if (gen !== connectGen) return;
     }
     let everOpened = false;
     const ws = new WebSocket(url);
@@ -130,7 +140,7 @@ export const createWsSlice: StateCreator<AppStore, [], [], WsSlice> = (set, get)
     // Kicked by another client (remote-control takeover): NEVER auto-reconnect — the new holder would
     // kick us again, looping forever (Spec §7). Reconnect happens only via the manual reclaim action.
     ws.onclose = (ev) => {
-      if (get().ws !== ws) return; // stale socket: a newer connect() owns the state now
+      if (get().ws !== ws || gen !== connectGen) return; // stale socket: a newer connect() owns the state now
       get().setConnected(false, t("notify.disconnected"));
       if (ev.code === 4001 || get().kickedByOther) {
         set({ kickedByOther: true });
@@ -145,20 +155,51 @@ export const createWsSlice: StateCreator<AppStore, [], [], WsSlice> = (set, get)
       if (REMOTE && ev.code === 1006 && !everOpened) {
         void fetch(`${location.origin}/?handshake-retry=${Date.now()}`, { cache: "no-store" })
           .then((res) => {
+            if (gen !== connectGen) return;
             if (res.ok) localStorage.removeItem(REMOTE_KEY_STORAGE);
-            else scheduleReconnect(get().connect);
+            else scheduleReconnect(get().connect, gen);
           })
-          .catch(() => scheduleReconnect(get().connect));
+          .catch(() => {
+            if (gen === connectGen) scheduleReconnect(get().connect, gen);
+          });
         return;
       }
-      scheduleReconnect(get().connect);
+      scheduleReconnect(get().connect, gen);
     };
     ws.onerror = () => { if (get().ws === ws) get().setConnected(false, t("notify.disconnected")); };
+  },
+  async restartHost(): Promise<void> {
+    if (REMOTE || !invoke) return;
+    const gen = ++connectGen;
+    clearReconnectTimer();
+    const prev = get().ws;
+    set({ ws: null });
+    try { prev?.close(); } catch {}
+    reconnectAttempt = 0;
+    get().setConnected(false, t("notify.connecting"));
+    try {
+      await invoke("restart_host");
+    } catch (error) {
+      if (gen !== connectGen) return;
+      get().setConnected(false, t("notify.hostStartFailed", { error: translateHostError(String(error)) }));
+      return;
+    }
+    if (gen !== connectGen) return;
+    await get().connect();
   },
 });
 
 const reconnectDelays = [100, 250, 500, 1000, 2000, 3000];
 let reconnectAttempt = 0;
+let connectGen = 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearReconnectTimer(): void {
+  if (reconnectTimer !== null) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
 
 // ---------- Host boot error code translation ----------
 // The shell (src-tauri/src/lib.rs) reports host boot failures as stable
@@ -170,6 +211,7 @@ const HOST_BOOT_ERRORS: Record<string, string> = {
   "host-sidecar-missing": "misc.bootHostSidecarMissing",
   "host-spawn-failed": "misc.bootHostSpawnFailed",
   "host-exit-early": "misc.bootHostExitEarly",
+  "host-exited": "misc.bootHostExited",
   "host-restart-stopped": "misc.bootHostRestartStopped",
   "host-not-ready": "misc.bootHostNotReady",
   "notify-failed": "misc.bootNotifyFailed",
@@ -183,10 +225,14 @@ export function translateHostError(raw: string): string {
   return raw;
 }
 
-function scheduleReconnect(connect: () => Promise<void>): void {
+function scheduleReconnect(connect: () => Promise<void>, expectedGen: number): void {
+  clearReconnectTimer();
   const delay = reconnectDelays[Math.min(reconnectAttempt, reconnectDelays.length - 1)];
   reconnectAttempt += 1;
-  setTimeout(() => void connect(), delay);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (connectGen === expectedGen) void connect();
+  }, delay);
 }
 
 // Global object injected by the Tauri shell (absent in browser direct-connect debugging). invoke

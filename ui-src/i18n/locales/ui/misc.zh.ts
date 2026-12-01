@@ -21,6 +21,7 @@ export const miscZh = {
   connDiagTime: "时间: {{time}}",
   connBanner: "宿主连接异常：{{text}}（已等待 {{sec}}s，自动重试中）",
   retryNow: "立即重试",
+  restartHost: "重启宿主",
   copyDiag: "复制诊断",
   // ErrorBoundary.tsx
   renderError: "界面渲染出错（已拦截黑屏）",
@@ -106,7 +107,8 @@ export const miscZh = {
   bootHostSidecarMissing: "未找到宿主 sidecar",
   bootHostSpawnFailed: "启动宿主失败",
   bootHostExitEarly: "宿主进程提前退出，未收到 READY 信号",
-  bootHostRestartStopped: "宿主反复因内存超限退出，已停止自动重启",
+  bootHostExited: "宿主进程意外退出",
+  bootHostRestartStopped: "宿主反复异常退出，已停止自动重启",
   bootHostNotReady: "宿主进程 60s 内未就绪，查看终端日志定位",
   bootNotifyFailed: "发送通知失败",
   // BootSplash.tsx
