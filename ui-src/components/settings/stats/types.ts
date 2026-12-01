@@ -103,6 +103,10 @@ export interface AcpCompactionRow {
   requestsAfter: number;
   savedTokens: number;
   savedCost: number;
+  pageFaults: number;
+  promptDropTokens: number | null;
+  netSavedCost: number | null;
+  prefixRetention: number | null;
 }
 
 export interface OverviewStats {

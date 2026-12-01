@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getAcpCompactionStats } from "../api";
-import { formatCompact, formatCost, formatInteger, formatTimestamp } from "../data/formatters";
+import { formatCompact, formatCost, formatInteger, formatPercent, formatTimestamp } from "../data/formatters";
 import { useQuery } from "../data/query";
 import { rangeMeta } from "../data/range";
 import type { AcpCompactionRow, TimeRange } from "../types";
@@ -15,6 +15,10 @@ export interface AcpRouteProps {
 /** Unknown instead of a fake zero: journals written before the runtime recorded the figure. */
 const unknown = (value: number | null) => (value === null ? "–" : formatInteger(value));
 const formatAverage = (value: number | null, format: (value: number) => string) => (value === null ? "–" : format(value));
+const formatSignedCost = (value: number | null) => {
+  if (value === null) return "–";
+  return value < 0 ? `-${formatCost(Math.abs(value))}` : formatCost(value);
+};
 
 export function AcpRoute({ active, range }: AcpRouteProps) {
   const { t } = useTranslation();
@@ -50,6 +54,9 @@ export function AcpRoute({ active, range }: AcpRouteProps) {
       { key: "extraCost", label: t("settingsPage.stats.acp.colExtraCost"), value: formatAverage(mean((row) => row.extraCost), formatCost) },
       { key: "savedTokens", label: t("settingsPage.stats.acp.colSavedTokens"), value: formatAverage(mean((row) => row.savedTokens), formatCompact) },
       { key: "savedCost", label: t("settingsPage.stats.acp.colSavedCost"), value: formatAverage(mean((row) => row.savedCost), formatCost) },
+      { key: "netSavedCost", label: t("settingsPage.stats.acp.colNetSavedCost"), value: formatSignedCost(mean((row) => row.netSavedCost)) },
+      { key: "pageFaults", label: t("settingsPage.stats.acp.colPageFaults"), value: formatAverage(mean((row) => row.pageFaults), (v) => v.toFixed(1)) },
+      { key: "prefixRetention", label: t("settingsPage.stats.acp.colPrefixRetention"), value: formatAverage(mean((row) => row.prefixRetention), (v) => formatPercent(v)) },
     ];
   }, [rows, t]);
 
@@ -178,6 +185,45 @@ export function AcpRoute({ active, range }: AcpRouteProps) {
         align: "right",
         sort: (row) => row.savedCost,
         render: (row) => <span className="stats-num">{formatCost(row.savedCost)}</span>,
+      },
+      {
+        key: "netSavedCost",
+        header: t("settingsPage.stats.acp.colNetSavedCost"),
+        align: "right",
+        sort: (row) => row.netSavedCost ?? Number.NEGATIVE_INFINITY,
+        render: (row) => (
+          <span
+            className="stats-num"
+            title={
+              row.promptDropTokens !== null
+                ? t("settingsPage.stats.acp.netSavedTitle", {
+                    drop: formatCompact(row.promptDropTokens),
+                    requests: row.requestsAfter,
+                  })
+                : undefined
+            }
+          >
+            {formatSignedCost(row.netSavedCost)}
+          </span>
+        ),
+      },
+      {
+        key: "pageFaults",
+        header: t("settingsPage.stats.acp.colPageFaults"),
+        align: "right",
+        sort: (row) => row.pageFaults,
+        render: (row) => <span className="stats-num">{formatInteger(row.pageFaults)}</span>,
+      },
+      {
+        key: "prefixRetention",
+        header: t("settingsPage.stats.acp.colPrefixRetention"),
+        align: "right",
+        sort: (row) => row.prefixRetention ?? -1,
+        render: (row) => (
+          <span className="stats-num">
+            {row.prefixRetention === null ? "–" : formatPercent(row.prefixRetention)}
+          </span>
+        ),
       },
     ],
     [t],
