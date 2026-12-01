@@ -56,6 +56,7 @@ objc2-user-notifications = { version = "0.3", default-features = false, features
 # other platforms keep compiling without pulling the Windows SDK crates in.
 [target.'cfg(windows)'.dependencies]
 wasapi = "0.25"
+webview2-com = "0.39"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_Debug", "Win32_System_Registry", "UI_Notifications", "Data_Xml_Dom"] }
 
 # Test-only: mock runtime drives the real IPC pipeline in the invoke-route test

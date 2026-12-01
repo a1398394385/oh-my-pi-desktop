@@ -2,11 +2,13 @@
 //! relaying the host WS address to the frontend.
 //! All business logic lives in the Bun host process (host/host.ts, in-repo omp SDK).
 
-use std::io::{BufRead, BufReader};
+use std::fs::OpenOptions;
+use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 // Native menu bar is macOS-only: on Windows it renders as a white in-window
 // menu strip, duplicating the custom-drawn title bar (ui-src/components/TitleBar.tsx)
@@ -61,19 +63,186 @@ struct HostState {
     error: Option<String>,
 }
 
-/// Host restart pacing gate: auto-restarts triggered by the memory-watchdog
-/// exit code 86 must be rate-limited, so a "crashes right after launch" episode
-/// cannot turn into an infinite restart loop.
+/// Host restart pacing gate: auto-restarts triggered by unexpected host exits
+/// must be rate-limited, so a crash-on-launch episode cannot turn into an
+/// infinite restart loop.
 #[derive(Default)]
 struct RestartGate {
-    last_restart: Option<std::time::Instant>,
-    /// Count of fast restarts (<10s since the previous one); auto-restart stops after >3
+    last_restart: Option<Instant>,
+    /// Count of fast restarts (<10s since the previous one); auto-restart stops after >3.
     consecutive: u32,
 }
 
-type WsUrlCell = Arc<Mutex<HostState>>;
-type ChildCell = Arc<Mutex<Option<Child>>>;
-type RestartCell = Arc<Mutex<RestartGate>>;
+/// Persistent log sink for [shell] and [host] stderr/lifecycle lines.
+/// Windows GUI-subsystem builds have no console, so eprintln! alone drops all
+/// crash diagnostics unless mirrored to shell.log.
+struct ShellLog {
+    path: Option<PathBuf>,
+    lock: Mutex<()>,
+    write_failed: AtomicBool,
+}
+
+const SHELL_LOG_MAX_BYTES: u64 = 5 * 1024 * 1024;
+
+impl ShellLog {
+    fn new(path: Option<PathBuf>) -> Self {
+        Self {
+            path,
+            lock: Mutex::new(()),
+            write_failed: AtomicBool::new(false),
+        }
+    }
+
+    fn write_file(path: &PathBuf, tag: &str, line: &str) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        // Truncate once the log exceeds 5 MiB so long-lived installs stay bounded.
+        if let Ok(meta) = std::fs::metadata(path) {
+            if meta.len() >= SHELL_LOG_MAX_BYTES {
+                std::fs::write(path, b"")?;
+            }
+        }
+        let mut file = OpenOptions::new().create(true).append(true).open(path)?;
+        let ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        writeln!(file, "{ms} [{tag}] {line}")
+    }
+
+    fn write(&self, tag: &str, line: &str) {
+        eprintln!("[{tag}] {line}");
+        let Some(path) = self.path.as_ref() else {
+            return;
+        };
+        let _guard = self.lock.lock().unwrap();
+        match Self::write_file(path, tag, line) {
+            Ok(()) => {
+                self.write_failed.store(false, Ordering::Relaxed);
+            }
+            Err(e) => {
+                if !self.write_failed.swap(true, Ordering::Relaxed) {
+                    eprintln!("[shell] failed to write {}: {e}", path.display());
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct HostRuntime {
+    cell: Arc<Mutex<HostState>>,
+    /// Active host child paired with its spawn generation so a superseded
+    /// stdout reader never reaps or resets a newly spawned host.
+    child: Arc<Mutex<Option<(u64, Child)>>>,
+    restart_gate: Arc<Mutex<RestartGate>>,
+    shutting_down: Arc<AtomicBool>,
+    generation: Arc<AtomicU64>,
+    log: Arc<ShellLog>,
+}
+
+impl HostRuntime {
+    /// Marks the runtime as shutting down, bumps generation so any in-flight
+    /// stdout reader exits without auto-restarting, and kills/reaps the child.
+    pub(crate) fn shutdown(&self, reason: &str) {
+        self.log.write("shell", reason);
+        self.shutting_down.store(true, Ordering::SeqCst);
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        if let Some((_, mut child)) = self.child.lock().unwrap().take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+/// Renderer liveness tracker (P0-B): updated every 2s by the frontend
+/// ui_heartbeat command and checked by the shell watchdog while the window is
+/// visible and unminimized.
+struct HeartbeatState {
+    started: Instant,
+    last_seen_ms: AtomicU64,
+    seen_once: AtomicBool,
+}
+
+impl HeartbeatState {
+    fn new() -> Self {
+        Self {
+            started: Instant::now(),
+            last_seen_ms: AtomicU64::new(0),
+            seen_once: AtomicBool::new(false),
+        }
+    }
+
+    fn now_ms(&self) -> u64 {
+        self.started.elapsed().as_millis() as u64
+    }
+
+    fn record(&self) {
+        self.last_seen_ms.store(self.now_ms(), Ordering::Relaxed);
+        self.seen_once.store(true, Ordering::Relaxed);
+    }
+
+    fn reset_clock(&self) {
+        self.last_seen_ms.store(self.now_ms(), Ordering::Relaxed);
+    }
+}
+
+fn home_dir() -> Option<PathBuf> {
+    if cfg!(windows) {
+        std::env::var_os("USERPROFILE").map(PathBuf::from)
+    } else {
+        std::env::var_os("HOME").map(PathBuf::from)
+    }
+}
+
+/// True for debug builds and installed Dev bundles (identifier ending in `.dev`).
+fn is_dev_app(app: &tauri::AppHandle) -> bool {
+    cfg!(debug_assertions) || app.config().identifier.ends_with(".dev")
+}
+
+/// Mirrors host/bootstrap.ts getSavedProfile(), plus dev-bundle isolation.
+fn resolve_profile(app: &tauri::AppHandle) -> String {
+    if let Ok(env_profile) = std::env::var("OMP_PROFILE") {
+        let trimmed = env_profile.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    if is_dev_app(app) {
+        return "omp-desktop-dev".to_string();
+    }
+    if let Some(home) = home_dir() {
+        let cfg = home.join(".omp").join("desktop-profile.json");
+        if let Ok(raw) = std::fs::read_to_string(cfg) {
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                if let Some(active) = val.get("activeProfile").and_then(|v| v.as_str()) {
+                    let trimmed = active.trim();
+                    if !trimmed.is_empty() {
+                        return trimmed.to_string();
+                    }
+                }
+            }
+        }
+    }
+    "default".to_string()
+}
+
+fn shell_log_path(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let home = home_dir()?;
+    let profile = resolve_profile(app);
+    if profile == "default" {
+        Some(home.join(".omp").join("logs").join("shell.log"))
+    } else {
+        Some(
+            home.join(".omp")
+                .join("profiles")
+                .join(profile)
+                .join("logs")
+                .join("shell.log"),
+        )
+    }
+}
 
 /// GUI launches usually lack ~/.bun on PATH; probe common install locations first,
 /// fall back to PATH otherwise.
@@ -113,7 +282,7 @@ fn resolve_bun() -> PathBuf {
 /// omp-host.exe would let the sidecar branch match first and pin dev to stale
 /// code, so the sidecar is only resolved in release builds.
 fn host_command(app: &tauri::AppHandle) -> Result<Command, String> {
-    if !cfg!(debug_assertions) {
+    let mut cmd = if !cfg!(debug_assertions) {
         let resource_dir = app
             .path()
             .resource_dir()
@@ -125,79 +294,85 @@ fn host_command(app: &tauri::AppHandle) -> Result<Command, String> {
             // host:build currently emits omp-host.exe uniformly; macOS can execute that Mach-O file directly.
             &["omp-host", "omp-host.exe"]
         };
+        let mut found = None;
         for name in names {
             let host = resource_dir.join(name);
             if host.is_file() {
-                return Ok(Command::new(host));
+                found = Some(Command::new(host));
+                break;
             }
         }
-        // Dynamic detail is the resource dir path itself (code prefix carries the meaning).
-        return Err(format!("host-sidecar-missing: {}", resource_dir.display()));
-    }
+        match found {
+            Some(c) => c,
+            // Dynamic detail is the resource dir path itself (code prefix carries the meaning).
+            None => return Err(format!("host-sidecar-missing: {}", resource_dir.display())),
+        }
+    } else {
+        let mut c = Command::new(resolve_bun());
+        c.arg(concat!(env!("CARGO_MANIFEST_DIR"), "/../host/host.ts"));
+        c
+    };
 
-    let mut cmd = Command::new(resolve_bun());
-    cmd.arg(concat!(env!("CARGO_MANIFEST_DIR"), "/../host/host.ts"));
+    // Isolate dev builds (both debug and installed .dev bundles) from the production
+    // profile so concurrent instances never share sessions, omp-desktop.json, or port 16800.
+    if is_dev_app(app)
+        && std::env::var("OMP_PROFILE")
+            .map(|v| v.trim().is_empty())
+            .unwrap_or(true)
+    {
+        cmd.env("OMP_PROFILE", "omp-desktop-dev");
+    }
     Ok(cmd)
 }
 
 /// Spawns the Bun host and watches its stdout for a first line `READY ws://...`.
-/// Keeps draining stdout after the first line (to avoid a full pipe); the child
-/// handle goes into ChildCell and is explicitly killed on shell exit
-/// (RunEvent::Exit) so the host never becomes an orphan process.
-/// On stdout EOF (host exit) the child is reaped via wait; exit code 86 (host
-/// memory watchdog, host/main.ts kills itself on RSS overrun) restarts the host
-/// through RestartGate with rate limiting — the frontend retry loop picks up the
-/// new WS port and reconnects automatically, disk sessions are unaffected.
-fn spawn_host(
-    app: &tauri::AppHandle,
-    cell: WsUrlCell,
-    child_cell: ChildCell,
-    restart_cell: RestartCell,
-) {
+/// Keeps draining stdout and stderr (mirrored to shell.log) across all platforms.
+/// On stdout EOF (host exit) after READY, any exit code (memory watchdog 86 or
+/// unexpected crash) clears the stale WS URL and restarts the host through
+/// RestartGate, unless the shell is shutting down or superseded by a manual
+/// restart_host call.
+fn spawn_host(app: &tauri::AppHandle, runtime: HostRuntime) {
+    let my_gen = runtime.generation.fetch_add(1, Ordering::SeqCst) + 1;
     let mut cmd = match host_command(app) {
         Ok(cmd) => cmd,
         Err(message) => {
-            eprintln!("[shell] {message}");
-            cell.lock().unwrap().error = Some(message);
+            runtime.log.write("shell", &message);
+            runtime.cell.lock().unwrap().error = Some(message);
             return;
         }
     };
-    cmd.stdout(Stdio::piped());
-    // On Windows the shell is a GUI-subsystem app (no console); inheriting stderr
-    // would open a new black console window for bun. Pipe stderr + CREATE_NO_WINDOW
-    // instead, with a thread draining and forwarding the logs
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    // On Windows the shell is a GUI-subsystem app (no console); CREATE_NO_WINDOW
+    // prevents bun from flashing a black console window.
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.stderr(Stdio::piped()).creation_flags(CREATE_NO_WINDOW);
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        cmd.stderr(Stdio::inherit());
+        cmd.creation_flags(CREATE_NO_WINDOW);
     }
     let mut child: Child = match cmd.spawn() {
         Ok(child) => child,
         Err(e) => {
             let message = format!("host-spawn-failed: {e}");
-            eprintln!("[shell] {message}");
-            cell.lock().unwrap().error = Some(message);
+            runtime.log.write("shell", &message);
+            runtime.cell.lock().unwrap().error = Some(message);
             return;
         }
     };
-    let stdout = child.stdout.take().expect("stdout 已 piped");
-    #[cfg(target_os = "windows")]
+    let pid = child.id();
+    runtime
+        .log
+        .write("shell", &format!("spawned host pid={pid} gen={my_gen}"));
+    let stdout = child.stdout.take().expect("stdout piped");
     if let Some(stderr) = child.stderr.take() {
+        let stderr_log = runtime.log.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                eprintln!("[host] {line}");
+                stderr_log.write("host", &line);
             }
         });
     }
-    *child_cell.lock().unwrap() = Some(child);
-    let reader_cell = cell.clone();
-    let reader_child_cell = child_cell.clone();
-    let reader_restart_cell = restart_cell.clone();
+    *runtime.child.lock().unwrap() = Some((my_gen, child));
     let reader_app = app.clone();
     std::thread::spawn(move || {
         let mut ready = false;
@@ -205,71 +380,108 @@ fn spawn_host(
             match line {
                 Ok(l) => {
                     if let Some(url) = l.strip_prefix("READY ") {
-                        reader_cell.lock().unwrap().url = Some(url.trim().to_string());
+                        if runtime.generation.load(Ordering::SeqCst) == my_gen {
+                            let trimmed = url.trim().to_string();
+                            let mut state = runtime.cell.lock().unwrap();
+                            state.url = Some(trimmed.clone());
+                            state.error = None;
+                            runtime
+                                .log
+                                .write("shell", &format!("host ready pid={pid} url={trimmed}"));
+                        }
                         ready = true;
                     }
                 }
                 Err(_) => break,
             }
         }
-        // stdout EOF = host has exited: reap via wait (nothing waited before, leaving a zombie until the shell itself exited)
-        let exit_code = reader_child_cell
-            .lock()
-            .unwrap()
-            .take()
-            .and_then(|mut c| c.wait().ok())
-            .and_then(|status| status.code());
+        // Reap only if this generation still owns the child slot (manual restart_host
+        // may have already replaced and reaped it).
+        let exit_code = {
+            let mut slot = runtime.child.lock().unwrap();
+            if slot.as_ref().is_some_and(|(g, _)| *g == my_gen) {
+                slot.take()
+                    .and_then(|(_, mut c)| c.wait().ok())
+                    .and_then(|status| status.code())
+            } else {
+                None
+            }
+        };
+        if runtime.shutting_down.load(Ordering::SeqCst) {
+            runtime
+                .log
+                .write("shell", &format!("host exited during shutdown pid={pid} code={exit_code:?}"));
+            return;
+        }
+        if runtime.generation.load(Ordering::SeqCst) != my_gen {
+            runtime
+                .log
+                .write("shell", &format!("superseded host exited pid={pid} gen={my_gen} code={exit_code:?}"));
+            return;
+        }
+        runtime.log.write(
+            "shell",
+            &format!("host exited pid={pid} ready={ready} code={exit_code:?}"),
+        );
         if !ready {
-            let mut state = reader_cell.lock().unwrap();
+            let mut state = runtime.cell.lock().unwrap();
+            state.url = None;
             if state.error.is_none() {
                 state.error = Some("host-exit-early".into());
             }
             return;
         }
-        // 86 = host memory-watchdog self-kill (host/main.ts RSS over 2GB): rate-limited
-        // restart; the frontend retry loop reconnects to the new port automatically,
-        // user disk sessions unaffected
-        if exit_code == Some(86) {
-            let mut gate = reader_restart_cell.lock().unwrap();
-            let now = std::time::Instant::now();
-            // A stable run of >=5min means a new failure episode: reset the streak counter
-            if gate
-                .last_restart
-                .is_some_and(|t| now.duration_since(t) >= Duration::from_secs(300))
-            {
-                gate.consecutive = 0;
-            }
-            if gate
-                .last_restart
-                .is_some_and(|t| now.duration_since(t) < Duration::from_secs(10))
-            {
-                gate.consecutive += 1;
-            }
-            if gate.consecutive > 3 {
-                drop(gate);
-                let mut state = reader_cell.lock().unwrap();
-                state.url = None;
-                state.error = Some("host-restart-stopped".into());
-                return;
-            }
-            gate.last_restart = Some(now);
-            drop(gate);
-            {
-                // Old port is dead: clear url so the frontend ws_url polling waits for the new host's READY
-                let mut state = reader_cell.lock().unwrap();
-                state.url = None;
-            }
-            eprintln!("[shell] 宿主因内存超限退出，自动重启");
-            spawn_host(&reader_app, reader_cell, reader_child_cell, reader_restart_cell);
+        // Any exit after READY (memory watchdog 86 or unexpected crash) enters
+        // rate-limited auto-restart so the frontend never loops on a dead port.
+        let mut gate = runtime.restart_gate.lock().unwrap();
+        let now = Instant::now();
+        // A stable run of >=5min means a new failure episode: reset the streak counter.
+        if gate
+            .last_restart
+            .is_some_and(|t| now.duration_since(t) >= Duration::from_secs(300))
+        {
+            gate.consecutive = 0;
         }
+        if gate
+            .last_restart
+            .is_some_and(|t| now.duration_since(t) < Duration::from_secs(10))
+        {
+            gate.consecutive += 1;
+        }
+        if gate.consecutive > 3 {
+            drop(gate);
+            runtime.log.write(
+                "shell",
+                &format!("host restart stopped after repeated exits (last code={exit_code:?})"),
+            );
+            let mut state = runtime.cell.lock().unwrap();
+            state.url = None;
+            state.error = Some("host-restart-stopped".into());
+            return;
+        }
+        gate.last_restart = Some(now);
+        drop(gate);
+        {
+            // Clear the dead port and keep error empty so ws_url blocks until the
+            // replacement host emits READY.
+            let mut state = runtime.cell.lock().unwrap();
+            state.url = None;
+            state.error = None;
+        }
+        runtime.log.write(
+            "shell",
+            &format!("auto-restarting host after exit code={exit_code:?}"),
+        );
+        spawn_host(&reader_app, runtime);
     });
 }
 
-/// Called by the frontend at startup: waits for the host to be ready and returns the WS URL.
+/// Called by the frontend at startup and on reconnect: waits for the host to be
+/// ready and returns the WS URL.
 #[tauri::command]
-fn ws_url(cell: tauri::State<WsUrlCell>) -> Result<String, String> {
+fn ws_url(runtime: tauri::State<HostRuntime>) -> Result<String, String> {
     for _ in 0..600 {
-        let state = cell.lock().unwrap();
+        let state = runtime.cell.lock().unwrap();
         if let Some(error) = state.error.clone() {
             return Err(error);
         }
@@ -280,6 +492,128 @@ fn ws_url(cell: tauri::State<WsUrlCell>) -> Result<String, String> {
         std::thread::sleep(Duration::from_millis(100));
     }
     Err("host-not-ready".into())
+}
+
+/// Manual recovery action (ConnBanner "Restart host"): kills any surviving host,
+/// resets the RestartGate budget, and spawns a fresh host.
+#[tauri::command]
+fn restart_host(app: tauri::AppHandle, runtime: tauri::State<HostRuntime>) -> Result<(), String> {
+    runtime.log.write("shell", "manual restart_host requested");
+    // Bump generation before killing so the old stdout reader exits quietly.
+    runtime.generation.fetch_add(1, Ordering::SeqCst);
+    if let Some((_, mut old)) = runtime.child.lock().unwrap().take() {
+        let _ = old.kill();
+        let _ = old.wait();
+    }
+    {
+        let mut gate = runtime.restart_gate.lock().unwrap();
+        gate.consecutive = 0;
+        gate.last_restart = None;
+    }
+    {
+        let mut state = runtime.cell.lock().unwrap();
+        state.url = None;
+        state.error = None;
+    }
+    spawn_host(&app, runtime.inner().clone());
+    Ok(())
+}
+
+/// Frontend renderer heartbeat (P0-B): invoked every 2s so the shell watchdog
+/// can detect a frozen or crashed webview.
+#[tauri::command]
+fn ui_heartbeat(hb: tauri::State<Arc<HeartbeatState>>) {
+    hb.record();
+}
+
+/// Windows WebView2 ProcessFailed recovery (P0-B2): reloads the webview when the
+/// renderer process exits (e.g. OOM 0xe0000008) or becomes unresponsive.
+#[cfg(target_os = "windows")]
+fn install_webview_crash_recovery(win: &tauri::WebviewWindow, log: Arc<ShellLog>) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
+    };
+    use webview2_com::ProcessFailedEventHandler;
+
+    let log_clone = log.clone();
+    let _ = win.with_webview(move |platform_webview| unsafe {
+        let controller = platform_webview.controller();
+        let Ok(webview) = controller.CoreWebView2() else {
+            log_clone.write("shell", "ProcessFailed hook skipped: CoreWebView2 unavailable");
+            return;
+        };
+        let mut token = std::mem::zeroed();
+        let log_cb = log_clone.clone();
+        let handler = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
+            let kind = args.as_ref().and_then(|a| {
+                let mut k = std::mem::zeroed();
+                a.ProcessFailedKind(&mut k).ok().map(|()| k)
+            });
+            log_cb.write(
+                "shell",
+                &format!("WebView2 ProcessFailed kind={kind:?}, reloading webview"),
+            );
+            if matches!(
+                kind,
+                Some(
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                        | COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE
+                        | COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+                )
+            ) {
+                if let Some(wv) = sender {
+                    let _ = wv.Reload();
+                }
+            }
+            Ok(())
+        }));
+        if let Err(err) = webview.add_ProcessFailed(&handler, &mut token) {
+            log_clone.write("shell", &format!("add_ProcessFailed failed: {err}"));
+        }
+    });
+}
+
+/// Cross-platform visible-window heartbeat watchdog (P0-B1): reloads the main
+/// webview if no ui_heartbeat arrives for 15s while the window is visible and
+/// unminimized. Hidden-to-tray or minimized windows reset the clock so OS timer
+/// throttling never causes spurious reloads.
+fn start_heartbeat_watchdog(
+    app: tauri::AppHandle,
+    hb: Arc<HeartbeatState>,
+    shutting_down: Arc<AtomicBool>,
+    log: Arc<ShellLog>,
+) {
+    const HEARTBEAT_TIMEOUT_MS: u64 = 15_000;
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(3));
+        if shutting_down.load(Ordering::SeqCst) {
+            break;
+        }
+        if !hb.seen_once.load(Ordering::Relaxed) {
+            continue;
+        }
+        let Some(win) = app.get_webview_window("main") else {
+            continue;
+        };
+        let visible = win.is_visible().unwrap_or(false);
+        let minimized = win.is_minimized().unwrap_or(false);
+        if !visible || minimized {
+            hb.reset_clock();
+            continue;
+        }
+        let elapsed = hb.now_ms().saturating_sub(hb.last_seen_ms.load(Ordering::Relaxed));
+        if elapsed >= HEARTBEAT_TIMEOUT_MS {
+            log.write(
+                "shell",
+                &format!("UI heartbeat timeout ({elapsed}ms while visible), reloading webview"),
+            );
+            hb.seen_once.store(false, Ordering::Relaxed);
+            hb.reset_clock();
+            let _ = win.reload();
+        }
+    });
 }
 
 /// Moves the native macOS traffic lights vertically (logical points).
@@ -598,12 +932,8 @@ pub fn run() {
     // CDP channel documented in docs/DEVELOPMENT.md.
     #[cfg(all(target_os = "windows", not(debug_assertions)))]
     std::env::remove_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
-    let cell: WsUrlCell = Arc::new(Mutex::new(HostState {
-        url: None,
-        error: None,
-    }));
-    let child_cell: ChildCell = Arc::new(Mutex::new(None));
-    let restart_cell: RestartCell = Arc::new(Mutex::new(RestartGate::default()));
+    let heartbeat = Arc::new(HeartbeatState::new());
+    let shutting_down = Arc::new(AtomicBool::new(false));
     // Audio capture state lives behind a platform-gated builder step; on other
     // platforms the builder is unchanged and the module does not exist.
     #[cfg(any(target_os = "windows", target_os = "macos"))]
@@ -654,9 +984,21 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .manage(cell.clone())
-        .manage(child_cell.clone())
+        .manage(heartbeat.clone())
         .setup(move |app| {
+            let log = Arc::new(ShellLog::new(shell_log_path(app.handle())));
+            let runtime = HostRuntime {
+                cell: Arc::new(Mutex::new(HostState {
+                    url: None,
+                    error: None,
+                })),
+                child: Arc::new(Mutex::new(None)),
+                restart_gate: Arc::new(Mutex::new(RestartGate::default())),
+                shutting_down: shutting_down.clone(),
+                generation: Arc::new(AtomicU64::new(0)),
+                log: log.clone(),
+            };
+            app.manage(runtime.clone());
             #[cfg(any(target_os = "macos", windows))]
             notify::install(app.handle());
             // A toast click that cold-started this process carries the session as argv;
@@ -667,10 +1009,18 @@ pub fn run() {
             // the saved geometry (config visible:false hides the pre-restore flash of
             // the default 1280x820 frame). No manual reset anymore — geometry persists.
             if let Some(win) = app.get_webview_window("main") {
+                #[cfg(target_os = "windows")]
+                install_webview_crash_recovery(&win, log.clone());
                 let _ = win.unminimize();
                 let _ = win.show();
                 let _ = win.set_focus();
             }
+            start_heartbeat_watchdog(
+                app.handle().clone(),
+                heartbeat.clone(),
+                shutting_down.clone(),
+                log.clone(),
+            );
             // Native menu bar: the edit submenu's predefined items are required
             // for WKWebView text-edit shortcuts. Default zh-CN here; the frontend
             // invokes set_menu_language on startup to align with the user's
@@ -678,7 +1028,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             {
                 if let Err(e) = build_menu(app.handle(), "zh-CN") {
-                    eprintln!("[shell] 构建菜单栏失败: {e}");
+                    log.write("shell", &format!("failed to build menu bar: {e}"));
                 }
                 // Forward menu clicks to the frontend: payload is
                 // { action: <menu item id> }; PredefinedMenuItem never passes
@@ -692,9 +1042,9 @@ pub fn run() {
             // persisted language by the frontend's set_menu_language call.
             #[cfg(any(target_os = "windows", target_os = "macos"))]
             if let Err(e) = build_tray(app.handle(), "zh-CN") {
-                eprintln!("[shell] 构建托盘失败: {e}");
+                log.write("shell", &format!("failed to build tray: {e}"));
             }
-            spawn_host(app.handle(), cell.clone(), child_cell.clone(), restart_cell.clone());
+            spawn_host(app.handle(), runtime);
             Ok(())
         })
         // One invoke_handler ONLY: Builder::invoke_handler replaces any previous
@@ -702,12 +1052,12 @@ pub fn run() {
         // whole main command table (frontend: "Command ws_url not found").
         .invoke_handler(invoke_handler())
         .build(tauri::generate_context!())
-        .expect("tauri 构建失败")
+        .expect("failed to build tauri app")
         .run(|app, event| {
             match event {
                 tauri::RunEvent::Exit => {
-                    if let Some(mut child) = app.state::<ChildCell>().inner().lock().unwrap().take() {
-                        let _ = child.kill();
+                    if let Some(runtime) = app.try_state::<HostRuntime>() {
+                        runtime.shutdown("shell exit");
                     }
                 }
                 // macOS Dock icon click with all windows hidden (close was intercepted
@@ -727,6 +1077,8 @@ pub fn run() {
 fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         ws_url,
+        restart_host,
+        ui_heartbeat,
         set_traffic_light_y,
         notify::send_desktop_notification,
         notify::play_alert_sound,

@@ -18,16 +18,16 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::UpdaterExt;
 
-use crate::ChildCell;
+use crate::HostRuntime;
 
 /// Terminates the Bun host child, if still running. The shell only kills it from
 /// `RunEvent::Exit`, which is too late for a bundle swap: on Windows the host lives
 /// inside the install dir and its locked `omp-host.exe` makes the installer fail
-/// (the "update failed, reboot the machine" reports). Taking the handle here also
-/// keeps the Exit handler from reaping a stale child.
+/// (the "update failed, reboot the machine" reports). Marking shutdown and bumping
+/// generation here keeps any in-flight stdout reader from auto-restarting the host.
 fn kill_host(app: &AppHandle) {
-    if let Some(mut child) = app.state::<ChildCell>().inner().lock().unwrap().take() {
-        let _ = child.kill();
+    if let Some(runtime) = app.try_state::<HostRuntime>() {
+        runtime.shutdown("stopping host for app update");
     }
 }
 
