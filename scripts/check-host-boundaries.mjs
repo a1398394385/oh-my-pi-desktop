@@ -56,6 +56,7 @@ const ALLOWED_EDGES = new Set([
   // decision lives in the base Tokenizer, so both the factory and the runtime's
   // model rebind need the same derivation, not a second provider table.
   "acp-assembly.ts→acp-projection.ts",
+  "acp-assembly.ts→catalog-cost.ts",
   // ADR-0009: the extension delegates base compaction takeover to one module;
   // it reuses the runtime snapshot, branch-id alignment, base rendering and
   // persisted summary shapes instead of growing a second ACP state model.

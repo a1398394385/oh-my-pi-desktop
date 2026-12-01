@@ -14,7 +14,8 @@ import { takeoverBaseCompaction, type AcpBaseTakeoverDeps } from "./acp-base-tak
 import { BlobStore, resolveImageDataSync } from "@oh-my-pi/pi-coding-agent/session/blob-store";
 import type { SessionEntry } from "@oh-my-pi/pi-coding-agent";
 import { getBlobsDir } from "@oh-my-pi/pi-utils";
-import type { AcpParams } from "./acp-plan.ts";
+import type { AcpParams, AcpModelCost } from "./acp-plan.ts";
+import { catalogCostFor } from "./catalog-cost.ts";
 import { signatureTokensOf } from "./acp-projection.ts";
 import type { AcpSummarySink } from "./acp-persist.ts";
 import { AcpRuntimeState } from "./acp-runtime.ts";
@@ -45,11 +46,29 @@ For voluntary compression at L1 or L2, ground these safety checks in observed re
 
 Lack of a new discovery or a unique solution is not itself a reason to defer compression. Repeated failures may be folded when their negative results and rejected approaches survive.
 
-At an eligible boundary, call context_status for the current scope, or use its latest unconsumed result. If it reports that context is below the activation line, continue without compress_context; do not query again merely because another small step ended. Recheck after substantial history growth or a new pressure hint.
+At an eligible boundary, call context_status for the current scope, or use its latest unconsumed result. If it reports that context is below the activation line, continue without compress_context; do not query again merely because another small step ended. Recheck after substantial history growth or a new pressure hint. At L1 or L2, if the remaining work is only 1–2 final steps (far fewer than the reported breakeven turns), finish directly instead of paying a compression rebuild tax.
 
 Use the existing three-part summary: established findings, workspace state, and remaining actions. Cover every listed block not kept. Remaining actions must name a concrete next action or the diagnostic, decision, or pending result needed to proceed; update them after user steering. A unique solution is not required. For strong compression, also carry forward still-needed information from the old compression-zone summaries being replaced. Keep unresolved issues consistent with the remaining actions.
 
 Respect the target and summary-budget limits. Do not discard required state just to fit. A normal compression must fold at least one listed block; strong compression may instead rewrite an existing compression zone. If no safe, feasible submission exists, follow the tier's continuation rule rather than submitting a known-invalid call.`;
+
+function resolveModelCost(model: unknown): AcpModelCost | null {
+	const m = model as { provider?: unknown; id?: unknown; cost?: Partial<AcpModelCost> } | null | undefined;
+	const c = m?.cost;
+	if (c && ((c.input ?? 0) > 0 || (c.cacheRead ?? 0) > 0)) {
+		return {
+			input: c.input ?? 0,
+			output: c.output ?? 0,
+			cacheRead: c.cacheRead ?? 0,
+			cacheWrite: c.cacheWrite ?? 0,
+		};
+	}
+	if (typeof m?.provider === "string" && typeof m?.id === "string") {
+		const row = catalogCostFor(m.provider, m.id);
+		if (row) return { input: row.input, output: row.output, cacheRead: row.cacheRead, cacheWrite: row.cacheWrite };
+	}
+	return null;
+}
 
 /** Build a runtime bound to the session model's Tokenizer (spec §8). */
 export function createAcpRuntime(opts: {
@@ -91,6 +110,8 @@ export function createAcpRuntime(opts: {
 		getBranch: opts.getBranch,
 		// Zone line axis of the §5.2 table: window × 35% (§11); unknown window = no limit.
 		contextWindow: (opts.model as { contextWindow?: number } | null | undefined)?.contextWindow ?? 0,
+		modelCost: resolveModelCost(opts.model),
+		resolveModelCost,
 		nonMessageTokens: opts.nonMessageTokens,
 		params: opts.params,
 		resolveParams: opts.resolveParams,

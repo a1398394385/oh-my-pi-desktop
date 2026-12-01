@@ -80,9 +80,11 @@ import {
 	ACP_DEFAULT_PARAMS,
 	ACP_MANIFEST_RENDER_BUDGET,
 	ACP_ZONE_LIMIT_RATIO,
+	type AcpModelCost,
 	type AcpParams,
 	computeRoundPlan,
 	computeTier,
+	estimateBreakevenTurns,
 	milestoneFor,
 } from "./acp-plan.ts";
 
@@ -118,6 +120,10 @@ export interface AcpRuntimeDeps {
 	getBranch?: () => readonly SessionEntry[];
 	/** Session model context window (spec §11 zone line = window × 35%; §5.3 guard line = window − reserve); 0/unknown = neither line. */
 	contextWindow?: number;
+	/** Model pricing rates for breakeven turn estimation on context_status. */
+	modelCost?: AcpModelCost | null;
+	/** Re-derives model pricing rates on model rebind. */
+	resolveModelCost?: (model: unknown) => AcpModelCost | null;
 	/**
 	 * Non-message part of the request (system prompt + tools + skills + injected
 	 * context), from the base's own breakdown. It rides the local side of the
@@ -174,6 +180,8 @@ export interface AcpRoundStatus {
 	projectedTokens: number;
 	/** Live active-block count (dashboard surfaces). */
 	activeBlocks: number;
+	/** Estimated turns needed to pay back one compression (shown on context_status only). */
+	breakevenTurns: number | null;
 	manifestIds: string[];
 	/** Candidates dropped by the manifest render budget: exempt this round, re-listed next round (§7). */
 	exempted: number;
@@ -909,6 +917,15 @@ export class AcpRuntimeState {
 		const countTokens = this.#deps.countTokens;
 		const active = this.activeBlocks();
 		const protectedIds = this.protectedZone(active);
+		// Turn-based block age (0 = current user turn at the tail, +1 per earlier user turn).
+		const blockAge = new Map<string, number>();
+		{
+			let age = 0;
+			for (let i = active.length - 1; i >= 0; i--) {
+				blockAge.set(active[i].id, age);
+				if (active[i].kind === "user" && !active[i].id.startsWith(ACP_VIEW_PSEUDO_PREFIX)) age++;
+			}
+		}
 		// Pseudo-id blocks (view messages with no journal entry behind them) can
 		// never enter a manifest: their ids are positional, so "compressing" one
 		// would phantom-fold a slot that reappears as a different id next round.
@@ -918,7 +935,7 @@ export class AcpRuntimeState {
 			)
 			// Descending by size; the id tiebreak keeps the render deterministic.
 			.sort((a, b) => b.tokens - a.tokens || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-		const lines = candidates.map((b) => `${this.#refs.label(b.id)} | ${b.tokens} | ${b.intent}`);
+		const lines = candidates.map((b) => `${this.#refs.label(b.id)} | ${b.tokens} | ${blockAge.get(b.id) ?? 0}t | ${b.intent}`);
 		const trailer = (n: number) => `… ${n} more (exempt this round, re-listed next round)`;
 		let keptCount = lines.length;
 		const fits = (n: number) =>
@@ -937,6 +954,11 @@ export class AcpRuntimeState {
 		const zoneTokens = this.#zoneTokens();
 		const activeTokens = active.reduce((n, b) => n + b.tokens, 0);
 		const plan = computeRoundPlan(totalTokens, this.params, { tokens: zoneTokens, limitTokens: this.#zoneLimitTokens });
+		const breakevenTurns = estimateBreakevenTurns({
+			activeTokens,
+			target: this.params.target,
+			cost: this.#deps.modelCost,
+		});
 		const rs: AcpRoundStatus = {
 			tier: plan.tier,
 			method: plan.method,
@@ -945,6 +967,7 @@ export class AcpRuntimeState {
 			activeTokens,
 			projectedTokens: totalTokens,
 			activeBlocks: active.length,
+			breakevenTurns,
 			manifestIds,
 			exempted: lines.length - keptCount,
 			manifestText,
@@ -1041,6 +1064,7 @@ export class AcpRuntimeState {
 		this.#lastTotal = 0;
 		this.#tokenMemo.clear();
 		this.#zoneRenderTokens.clear();
+		if (this.#deps.resolveModelCost) this.#deps.modelCost = this.#deps.resolveModelCost(model);
 		this.#applyWindow((model as { contextWindow?: number } | null | undefined)?.contextWindow ?? 0);
 	}
 

@@ -169,13 +169,13 @@ describe("ACP provider anchor", () => {
 		fx.state.projectView(fx.view);
 		expect(countMessages(fx.state.lastProjected)).toBe(local);
 
-		answer(fx.entries, 9_000);
+		answer(fx.entries, 12_000);
 		fx.state.projectView(fx.view);
 		// Repeated injections, same projection size: the anchored total is the
 		// report itself, not a block sum and not a scaled estimate.
 		expect(countMessages(fx.state.lastProjected)).toBe(local);
-		expect(fx.state.roundStatus?.projectedTokens).toBe(9_000);
-		expect(statusText(fx.state)).toMatch(/tokens projected=9000\b/);
+		expect(fx.state.roundStatus?.projectedTokens).toBe(12_000);
+		expect(statusText(fx.state)).toMatch(/tokens projected=12000\b/);
 	});
 
 	test("a base block in the zone counts once and is anchored afterwards", () => {

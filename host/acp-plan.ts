@@ -128,6 +128,39 @@ export function computeSummaryBudget(
 	return Math.min(Math.floor((compressedTokens + mergedOldSummaryTokens) / p.summaryDivisor), p.summaryBudgetMax);
 }
 
+/** Per-million-token (or uniform per-token) model rates used for breakeven estimation. */
+export interface AcpModelCost {
+	input: number;
+	output: number;
+	cacheRead: number;
+	cacheWrite: number;
+}
+
+/**
+ * Estimate how many subsequent turns are needed to pay back one compression's
+ * rebuild tax + summary output cost. Returns null when pricing is missing,
+ * has no cache discount, or activeTokens is already at or below target.
+ */
+export function estimateBreakevenTurns(opts: {
+	activeTokens: number;
+	target: number;
+	cost: AcpModelCost | null | undefined;
+}): number | null {
+	const { activeTokens, target, cost } = opts;
+	if (!cost || cost.cacheRead <= 0 || cost.input <= cost.cacheRead) return null;
+	const estDrop = activeTokens - target;
+	if (estDrop <= 0) return null;
+	const estSummary = Math.min(Math.floor(estDrop / 3), 4_000);
+	const netDrop = estDrop - estSummary;
+	if (netDrop <= 0) return null;
+	const rebuildDiff = cost.cacheWrite > 0 ? Math.max(0, cost.cacheWrite - cost.cacheRead) : Math.max(0, cost.input - cost.cacheRead);
+	const rebuildTokens = Math.min(activeTokens, target) + estSummary;
+	const capex = rebuildTokens * rebuildDiff + estSummary * Math.max(0, cost.output);
+	const savingPerTurn = netDrop * cost.cacheRead;
+	if (savingPerTurn <= 0) return null;
+	return Math.max(1, Math.ceil(capex / savingPerTurn));
+}
+
 /**
  * Read the `acp` section of omp-desktop.json into params. Unknown or invalid
  * entries fall back to the §11 defaults (same lenient contract as the other

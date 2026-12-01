@@ -172,7 +172,7 @@ function ephemeralText(fx: Fixture): string {
 	assert.ok(rs.manifestIds.length < fx.state.activeBlocks().length, "manifest truncated under the 8K render budget");
 	assert.ok(rs.exempted > 0, "tail blocks exempted");
 	assert.match(rs.manifestText, /… \d+ more \(exempt this round, re-listed next round\)$/, "exemption trailer present");
-	assert.match(rs.manifestText, /^b\d+ \| \d+ \| /, "manifest lines carry bN short refs (v10)");
+	assert.match(rs.manifestText, /^b\d+ \| \d+ \| \d+t \| /, "manifest lines carry bN short refs and age (v10)");
 	// Descending by block size; every dropped candidate is <= every kept one.
 	const tokensById = new Map(fx.state.activeBlocks().map((b) => [b.id, b.tokens]));
 	const keptTokens = rs.manifestIds.map((id) => tokensById.get(id)!);

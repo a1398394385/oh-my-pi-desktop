@@ -26,6 +26,8 @@ export interface AcpRoundStatusFields {
 	projectedTokens: number;
 	/** Live active-block count (the UI dashboard reads it instead of the token totals). */
 	activeBlocks: number;
+	/** Estimated turns needed to pay back one compression; rendered only on context_status. */
+	breakevenTurns?: number | null;
 	manifestText: string;
 }
 
@@ -36,7 +38,7 @@ const TIER_INSTRUCTIONS: Record<"L1" | "L2" | "L3", (p: AcpParams) => string> = 
 	L2: (p) =>
 		`Context total is large (L2). Prioritize compression at the next settled boundary; do not interrupt the current step or its required validation. Apply the CLOSED and SAFE checks using the latest context_status manifest. Compress a safe subset promptly, keeping only listed bN ids that require verbatim content; keep + protected tail must be at most ${p.target} tokens.
 
-If no safe, feasible submission exists, take only the next bounded action of the current task needed to resolve that blocker, or await the required result, then reassess. If neither is possible, report the concrete blocker. Do not start unrelated work, repeatedly poll unchanged status, or repeat an unchanged failed submission. Lack of a new discovery or a unique solution does not justify delay.`,
+If the task has only 1–2 final steps left (far fewer than the reported breakeven turns), finish directly instead of compressing. If no safe, feasible submission exists, take only the next bounded action of the current task needed to resolve that blocker, or await the required result, then reassess. If neither is possible, report the concrete blocker. Do not start unrelated work, repeatedly poll unchanged status, or repeat an unchanged failed submission. Lack of a new discovery or a unique solution does not justify delay.`,
 	L3: () =>
 		"Final notice (L3): context usage is critically high. Pause other work at the earliest safe opportunity and complete compression now. The next turn must complete a successful compression, or the host will force one. Call context_status now, then compress_context with a full summary of the listed blocks you are not keeping.",
 };
@@ -60,7 +62,8 @@ const statusPointer = (forced: boolean) =>
 /** The one-line status row shared by the ephemeral and the tool return (tier + method + totals). `marker` separates the two surfaces' provenance. */
 function statusRow(rs: AcpRoundStatusFields, marker: string, forced = false): string {
 	const method = forced ? "strong" : rs.method;
-	return `${marker} tier=${rs.tier} compress=${method} zone=${rs.zoneTokens} tokens active=${rs.activeTokens} tokens projected=${rs.projectedTokens} tokens activeBlocks=${rs.activeBlocks}`;
+	const be = marker === "[context-status]" && rs.breakevenTurns != null ? ` breakeven≈${rs.breakevenTurns}t` : "";
+	return `${marker} tier=${rs.tier} compress=${method} zone=${rs.zoneTokens} tokens active=${rs.activeTokens} tokens projected=${rs.projectedTokens} tokens activeBlocks=${rs.activeBlocks}${be}`;
 }
 
 /**
@@ -162,8 +165,8 @@ export function renderStatusText(rs: AcpRoundStatusFields, p: AcpParams, forced 
 		...(forced || rs.method === "strong" ? [STRONG_ZONE_INSTRUCTION] : []),
 		...(rs.pendingStrong ? [PENDING_STRONG_NOTE] : []),
 		forced
-			? "Current compression manifest (largest first; bN | tokens | intent). compress_context folds exactly the UNKEPT blocks of this list — keep ids must come from it, and one successful compress consumes it. Compress from this list now:"
-			: "Current compression manifest (largest first; bN | tokens | intent). compress_context folds exactly the UNKEPT blocks of this list — keep ids must come from it, and one successful compress consumes it; call context_status again for the next round:",
+			? "Current compression manifest (largest first; bN | tokens | age | intent). compress_context folds exactly the UNKEPT blocks of this list — keep ids must come from it, and one successful compress consumes it. Compress from this list now:"
+			: "Current compression manifest (largest first; bN | tokens | age | intent). compress_context folds exactly the UNKEPT blocks of this list — keep ids must come from it, and one successful compress consumes it; call context_status again for the next round:",
 		rs.manifestText,
 	].join("\n");
 }
@@ -175,7 +178,7 @@ interface StatusHost {
 
 const ACP_STATUS_DESCRIPTION = `Check the ACP context dashboard and fetch the current compression manifest (context management).
 
-Returns the prompt tier (L1/L2/L3), the compression method allowed this round (normal/strong), active-zone and projected token totals, the standing instruction, and the current round's manifest: every compressible block as a bN short id with its token size and intent, largest first (blocks cut by the manifest budget are exempt this round and re-listed next round).
+Returns the prompt tier (L1/L2/L3), the compression method allowed this round (normal/strong), active-zone and projected token totals, optional breakeven turns, the standing instruction, and the current round's manifest: every compressible block as a bN short id with its token size, age in turns (Nt), and intent, largest first (blocks cut by the manifest budget are exempt this round and re-listed next round).
 
 Every call returns the latest snapshot and refreshes the round: the manifest it returns is THE compression scope — compress_context keep ids must come from the most recent context_status return, and a successful compress consumes it. Call any time; a good habit is to check after finishing a stage of work and compress what has settled.`;
 
