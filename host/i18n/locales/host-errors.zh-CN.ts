@@ -272,6 +272,7 @@ export const hostErrorsZh = {
     badThinking: "思考配置无效（模式或级别取值错误，级别至少一项）",
   },
   openWith: {
+    defaultApp: "默认应用",
     unknownApp: "未知的打开方式: {{app}}",
     pathMissing: "路径不存在: {{path}}",
     launchFailed: "启动 {{app}} 失败: {{detail}}",

@@ -391,15 +391,25 @@ export async function getInstalledEditors(): Promise<EditorInfo[]> {
 
 const SYS_APP_PREFIX = "sys:";
 
+/** Virtual open-with entry for the OS default association (Windows has no Launch Services). */
+export const SYSTEM_DEFAULT_ID = "system-default";
+
 /**
  * Apps that can open this path, for the right-panel open-with menu.
  * macOS: Launch Services associations for the file, default handler first (ordering only — the UI
  * marks nothing, a check mark there would read as "currently selected"). Directories already come
  * back with Finder as a handler; plain files do not, and their reveal action lives in the menu.
- * Windows: the static allow-list.
+ * Windows: the shell default handler as a virtual default entry, then the static allow-list.
  */
 export async function getFileOpenTargets(target: string): Promise<EditorInfo[]> {
-  if (process.platform !== "darwin") return getInstalledEditors();
+  if (process.platform !== "darwin") {
+    // The title-bar "Open" pill keys off isDefault: without this entry Windows always fell
+    // back to opening the menu, so a double-association file never launched its default app.
+    return [
+      { id: SYSTEM_DEFAULT_ID, name: hostI18n.t("errors.openWith.defaultApp"), isDefault: true },
+      ...(await getInstalledEditors()),
+    ];
+  }
   const apps = await queryMacFileApps(target).catch((err) => {
     safeStderr(`[host] file association query failed: ${String(err)}\n`);
     return [] as MacFileApp[];
@@ -431,9 +441,15 @@ interface RunResult {
 const CHILD_ENV: Record<string, string | undefined> = { ...process.env };
 delete CHILD_ENV.ELECTRON_RUN_AS_NODE;
 
-async function run(cmd: string[], timeoutMs = 5000): Promise<RunResult> {
+async function run(cmd: string[], timeoutMs = 5000, windowsVerbatimArguments = false): Promise<RunResult> {
   try {
-    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "ignore", stderr: "pipe", env: CHILD_ENV });
+    const proc = Bun.spawn(cmd, {
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "pipe",
+      env: CHILD_ENV,
+      windowsVerbatimArguments,
+    });
     const timer = setTimeout(() => proc.kill(), timeoutMs);
     const [code, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
     clearTimeout(timer);
@@ -501,15 +517,25 @@ export async function openInEditor(editorId: string, target: string): Promise<vo
     throw new Error(hostI18n.t("errors.openWith.launchFailed", { app: name, detail: result.stderr }));
   }
 
-  // File managers: a single system reveal call, never a CLI ("finder" is the UI-facing id on every platform)
+  // File managers: a single system reveal call, never a CLI ("finder" is the UI-facing id on every platform).
+  // explorer's /select parser is not a normal argv parser: it needs /select,"<path>" on one raw
+  // command line. Bun's default Windows quoting wraps the whole token
+  // ("/select,C:\path with space\file"), which explorer drops and falls back to the default
+  // folder (the desktop). Verbatim + a normalized path (the file tree hands out "dir/name"
+  // mixes) is the shape Explorer accepts.
   if (editorId === "finder" || editorId === "explorer") {
     const win = process.platform === "win32";
-    const cmd = win
-      ? [WINDOWS_EXPLORER_PATH, ...(isDir ? [target] : [`/select,${target}`])]
-      : ["open", ...(isDir ? [target] : ["-R", target])];
+    if (win) {
+      const normalized = pathWin32.normalize(pathWin32.resolve(target));
+      const cmd = [WINDOWS_EXPLORER_PATH, isDir ? `"${normalized}"` : `/select,"${normalized}"`];
+      const result = await run(cmd, 5000, true);
+      if (result.ok || (await isDelegatedExplorerExit(result, cmd, target))) return;
+      throw new Error(hostI18n.t("errors.openWith.launchFailed", { app: "Explorer", detail: result.stderr }));
+    }
+    const cmd = ["open", ...(isDir ? [target] : ["-R", target])];
     const result = await run(cmd);
-    if (result.ok || (win && (await isDelegatedExplorerExit(result, cmd, target)))) return;
-    throw new Error(hostI18n.t("errors.openWith.launchFailed", { app: win ? "Explorer" : "Finder", detail: result.stderr }));
+    if (result.ok) return;
+    throw new Error(hostI18n.t("errors.openWith.launchFailed", { app: "Finder", detail: result.stderr }));
   }
 
   const def = getEditorDefsForCurrentPlatform().find((editor) => editor.id === editorId);

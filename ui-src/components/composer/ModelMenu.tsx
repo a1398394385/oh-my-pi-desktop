@@ -11,13 +11,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { useAppStore, pickModelId, pickThinkingLevel, getSupportedThinkingForModel, effZoom } from "../../store";
+import { useAppStore, pickModelId, pickThinkingLevel, getSupportedThinkingForModel } from "../../store";
 import { isImeKey } from "../../keys";
 import type { ModelCaps } from "../../store/models";
 import { REMOTE } from "../../store/layout";
 import type { TimerHandle } from "../../store";
 import Icon from "../../Icon";
-import { placeComposerMenu } from "./place";
+import { placeComposerFlyout, placeComposerMenu } from "./place";
 import type { ModelRoleEntry } from "../../types/frames";
 
 type ModelMenuProps = {
@@ -102,51 +102,9 @@ export default function ModelMenu({ btnRef, composerRef, onClose }: ModelMenuPro
     if (useAppStore.getState().modelCatalog.length === 0) useAppStore.getState().send({ type: "get_models_catalog" });
   }, []);
 
-  // Flyout coordinates: #composer-relative (offsetParent) — top-aligned with
-  // the level-1 menu and sitting 3px to its right (side by side; the two panels
-  // never stack, and the gap keeps the menu's popover shadow from reading as an
-  // overlap). When the right edge overflows it flips to the menu's left, and on
-  // screens too narrow to hold both panels it replaces the menu in place
-  // (same box) rather than half-covering it. Capped at the window bottom (the
-  // app's own lower edge) with internal scrolling.
-  // Do not clamp top to 0: a menu sticking out above the composer (negative
-  // offsetTop) must keep the flyout top-aligned with it.
-  const positionFlyout = () => {
-    const fly = flyRef.current;
-    const menu = menuRef.current;
-    if (!menu) return;
-    menu.style.visibility = ""; // reset from a previous replace-in-place
-    if (!fly) return;
-    const z = effZoom();
-    const GAP = 3;
-    fly.style.maxHeight = "";
-    fly.style.overflowY = "";
-    fly.style.width = "";
-    fly.style.top = menu.offsetTop + "px";
-    fly.style.bottom = "auto";
-    fly.style.left = menu.offsetLeft + menu.offsetWidth + GAP + "px";
-    if (fly.getBoundingClientRect().right > window.innerWidth - 8) {
-      // Screen-space width: offsetWidth ignores zoom, so subtracting it from
-      // the screen-space menu rect would misplace the flip by the zoom factor
-      const flyW = fly.getBoundingClientRect().width;
-      const menuL = menu.getBoundingClientRect().left;
-      if (menuL - flyW - GAP >= 8) {
-        fly.style.left = menu.offsetLeft - (flyW + GAP) / z + "px";
-      } else {
-        // Nowhere to sit beside the menu: the flyout replaces it in place, so the
-        // level-1 rows must not show through underneath
-        fly.style.left = menu.offsetLeft + "px";
-        fly.style.width = menu.offsetWidth + "px";
-        menu.style.visibility = "hidden";
-      }
-    }
-    const availBelow = Math.round((window.innerHeight - 8 - fly.getBoundingClientRect().top) / z);
-    if (fly.offsetHeight > availBelow) {
-      fly.style.maxHeight = Math.max(80, availBelow) + "px";
-      fly.style.overflowY = "auto";
-    }
-  };
-  useLayoutEffect(positionFlyout, [flyOpen, prov, showRoles, models]);
+  // Flyout placement (right of the menu, flip left, replace in place, clip-safe
+  // edges) lives in place.ts so it can be exercised without a live layout.
+  useLayoutEffect(() => placeComposerFlyout(menuRef.current, flyRef.current), [flyOpen, prov, showRoles, models]);
 
   // Union hover close: leaving both the menu and the flyout (the 3px gap is
   // crossed well inside the grace timer) starts it; entering either cancels.

@@ -101,7 +101,10 @@ body:has(#shell):has(#sidebar.collapsed) #main .chat-head {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1;
+  /* line-height 1 made the box shorter than the glyph ink (~1.48em measured), so the
+     ellipsis clip (overflow: hidden) shaved the descenders ("omp-desktop" loses its p).
+     Keep the box taller than the ink; the 40px flex headers center it regardless. */
+  line-height: 1.5;
 }
 
 .head-sep {

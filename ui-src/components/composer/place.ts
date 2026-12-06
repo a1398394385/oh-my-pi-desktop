@@ -81,3 +81,56 @@ export function placePaletteCard(comp: HTMLElement | null, menu: HTMLElement | n
   }
   return fitHeight;
 }
+
+// Model-menu level-2 panel: right of the level-1 menu, flipped to its left when
+// the right edge runs out of room, replaced in place (same box) when neither
+// side fits. Coordinates are #composer-relative (the menu's offsetParent);
+// screen rects only feed the edge tests, which is why the flip divides the
+// measured screen-space width back through the zoom factor.
+// Room is measured against the nearest clipping ancestor, not the window: the
+// flyout is mounted under #composer inside #main{overflow:hidden}, so a panel
+// that fits the window but crosses that card's edge gets sliced mid-glyph
+// (model names lost their tails) instead of flipping.
+export function placeComposerFlyout(menu: HTMLElement | null, fly: HTMLElement | null): void {
+  if (!menu) return;
+  menu.style.visibility = ""; // reset from a previous replace-in-place
+  if (!fly) return;
+  const z = effZoom();
+  const GAP = 3;
+  let clip: DOMRect | null = null;
+  for (let el = menu.parentElement; el && el !== document.body; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+      clip = el.getBoundingClientRect();
+      break;
+    }
+  }
+  fly.style.maxHeight = "";
+  fly.style.overflowY = "";
+  fly.style.width = "";
+  fly.style.top = menu.offsetTop + "px";
+  fly.style.bottom = "auto";
+  fly.style.left = menu.offsetLeft + menu.offsetWidth + GAP + "px";
+  const maxRight = Math.min(window.innerWidth, clip ? clip.right : window.innerWidth) - 8;
+  if (fly.getBoundingClientRect().right > maxRight) {
+    // Screen-space width: offsetWidth ignores zoom, so subtracting it from
+    // the screen-space menu rect would misplace the flip by the zoom factor
+    const flyW = fly.getBoundingClientRect().width;
+    const menuL = menu.getBoundingClientRect().left;
+    if (menuL - flyW - GAP >= (clip ? clip.left : 0) + 8) {
+      fly.style.left = menu.offsetLeft - (flyW + GAP) / z + "px";
+    } else {
+      // Nowhere to sit beside the menu: the flyout replaces it in place, so the
+      // level-1 rows must not show through underneath
+      fly.style.left = menu.offsetLeft + "px";
+      fly.style.width = menu.offsetWidth + "px";
+      menu.style.visibility = "hidden";
+    }
+  }
+  const bottom = Math.min(window.innerHeight, clip ? clip.bottom : window.innerHeight);
+  const availBelow = Math.round((bottom - 8 - fly.getBoundingClientRect().top) / z);
+  if (fly.offsetHeight > availBelow) {
+    fly.style.maxHeight = Math.max(80, availBelow) + "px";
+    fly.style.overflowY = "auto";
+  }
+}

@@ -43,7 +43,7 @@ import { hostI18n, initHostI18n } from "../i18n/host.ts";
 import { handleListSessions } from "./session";
 import type { RpcHandler } from "./types";
 import { openExternal } from "../open-external.ts";
-import { getFileOpenTargets, openInEditor } from "../editors.ts";
+import { getFileOpenTargets, openInEditor, SYSTEM_DEFAULT_ID } from "../editors.ts";
 import { settingsGet, settingsSet, settingsSchemaRecord } from "../settings-compat.ts";
 import { safeStderr } from "../stderr.ts";
 
@@ -483,8 +483,15 @@ export const settingsHandlers: Record<string, RpcHandler> = {
     }
   },
   async open_with(_ws, msg) {
-    // Right-panel file menu: unknown editor / missing path / failed launch throw, the error frame toasts
-    await openInEditor(String(msg.editorId ?? ""), String(msg.path ?? ""));
+    // Right-panel file menu: unknown editor / missing path / failed launch throw, the error frame toasts.
+    // The virtual default entry is a shell launch, which belongs here (editors.ts is the app allow-list).
+    const editorId = String(msg.editorId ?? "");
+    const target = String(msg.path ?? "");
+    if (editorId === SYSTEM_DEFAULT_ID) {
+      openExternal(target);
+      return;
+    }
+    await openInEditor(editorId, target);
   },
   async list_open_apps(ws, msg) {
     // Per-path open-with list: macOS asks Launch Services each time, so the path travels with the request

@@ -268,6 +268,7 @@ export const hostErrorsEn = {
     badThinking: "Invalid thinking config (bad mode or effort levels; at least one level required)",
   },
   openWith: {
+    defaultApp: "Default app",
     unknownApp: "Unknown open target: {{app}}",
     pathMissing: "Path not found: {{path}}",
     launchFailed: "Failed to launch {{app}}: {{detail}}",

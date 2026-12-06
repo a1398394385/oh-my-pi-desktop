@@ -86,12 +86,84 @@ function retagLocalImages(node: HastNode): void {
   for (const child of node.children ?? []) retagLocalImages(child);
 }
 
-// Pass order is the array order: the retag has to run after sanitize (an img node still
-// exists) and before harden (which would block it). Reference-stable, like mdComponents.
+// rehype-harden only parses relative links with an explicit "/", "./" or "../" prefix;
+// a bare project-relative href ("03_previs_exports/out.mp4") becomes null and the
+// indicator policy appends " [blocked]". The image retag above has the same escape
+// hatch; links need their own. scheme-less hrefs, file: and Windows drives are local
+// (single-letter "C:" does not match the scheme regex); anchors and protocol-relative
+// URLs stay links, and every real scheme keeps its own handling (javascript:/data:
+// stay blocked by harden).
+function isLocalFileHref(href: string): boolean {
+  if (!href || href.startsWith("#") || href.startsWith("//")) return false;
+  const scheme = href.match(/^([a-z][a-z0-9+.-]+):/i)?.[1]?.toLowerCase();
+  return scheme ? scheme === "file" : true;
+}
+
+// rehype-sanitize strips file: hrefs (file is outside its protocol allowlist) before
+// the retag can see them, and it rebuilds nodes, so a reference captured earlier is
+// useless. Rewrite file: to the plain path before sanitize; a scheme-less path passes
+// the protocol check and the retag below can classify every local link by href alone.
+function normalizeLocalHrefs(node: HastNode): void {
+  if (node.type === "element" && node.tagName === "a") {
+    const href = node.properties?.href;
+    if (typeof href === "string") {
+      // A Windows drive ("F:/x") reads as the protocol "f:" to sanitize's URL parser
+      // and is stripped; "./" makes it protocol-less. POSIX absolute paths are safe
+      // as-is. UNC (//server/share) has no safe form here and keeps its old behavior.
+      const path = localPathFromHref(href);
+      if (/^[a-zA-Z]:[\\/]/.test(path)) {
+        node.properties = { ...(node.properties ?? {}), href: `./${path.replace(/\\/g, "/")}` };
+      } else if (path.startsWith("/") && !path.startsWith("//")) {
+        node.properties = { ...(node.properties ?? {}), href: path };
+      }
+    }
+  }
+  for (const child of node.children ?? []) normalizeLocalHrefs(child);
+}
+
+function retagLocalLinks(node: HastNode): void {
+  if (node.type === "element" && node.tagName === "a") {
+    const href = node.properties?.href;
+    // A scheme-less path passes sanitize untouched, so classify from the href itself.
+    if (typeof href === "string" && isLocalFileHref(href)) node.tagName = "locallink";
+  }
+  for (const child of node.children ?? []) retagLocalLinks(child);
+}
+
+// "./F:/x" is the sanitize-safe transport form of a Windows drive added above;
+// everything else is either a plain path or file:///F:/x, file:///home/x, file://server/share.
+function localPathFromHref(href: string): string {
+  if (/^\.\/[a-zA-Z]:[\\/]/.test(href)) return href.slice(2);
+  if (!/^file:/i.test(href)) return href;
+  try {
+    const url = new URL(href);
+    const path = decodeURIComponent(url.pathname);
+    return url.host ? `//${url.host}${path}` : path.replace(/^\/([a-zA-Z]:)/, "$1");
+  } catch {
+    return href.replace(/^file:\/*/i, "");
+  }
+}
+
+// A filesystem path cannot be navigated to by the webview, so hand it to the system
+// default app as a file:// URL. Relative paths resolve against the session cwd (same
+// rule the image chips use); Tauri's opener permission already allows file://*.
+function openLocalPath(path: string) {
+  const st = useAppStore.getState();
+  const cwd = st.activePath ? st.openSessions.get(st.activePath)?.cwd : undefined;
+  const absolute = path.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(path) || !cwd ? path : `${cwd}/${path}`;
+  const normalized = absolute.replace(/\\/g, "/");
+  const url = normalized.startsWith("//") ? `file:${normalized}` : `file:///${normalized.replace(/^\/+/, "")}`;
+  void openExternal(encodeURI(url));
+}
+
+// Pass order is the array order: the retags have to run after sanitize (the nodes still
+// exist) and before harden (which would block them). Reference-stable, like mdComponents.
 const MD_REHYPE_PLUGINS = [
   defaultRehypePlugins.raw,
+  () => (tree: HastNode) => normalizeLocalHrefs(tree),
   defaultRehypePlugins.sanitize,
   () => (tree: HastNode) => retagLocalImages(tree),
+  () => (tree: HastNode) => retagLocalLinks(tree),
   defaultRehypePlugins.harden,
 ];
 
@@ -296,6 +368,21 @@ export const mdComponents: Components = {
   // harden would block them: same file chip as the absolute-path branch.
   localimg: ({ node, src }: ElProps<"img">) =>
     typeof src === "string" ? <FileChip path={src} onNameClick={() => openImagePathPanel(src)} /> : null,
+  // Local file links (anything retagged by retagLocalLinks): keep the authored link text,
+  // but open the path in its default app instead of navigating the webview.
+  locallink: ({ node, href, ...rest }: ElProps<"a">) => {
+    const path = typeof href === "string" ? localPathFromHref(href) : undefined;
+    return createElement("a", {
+      ...rest,
+      className: "md-link",
+      title: path,
+      onClick: (e: ReactMouseEvent<HTMLAnchorElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (path) openLocalPath(path);
+      },
+    });
+  },
   // Task-list checkboxes: type/disabled hardcoded explicitly (not relying on upstream
   // attribute pass-through); the class hits .md-task-cb
   input: ({ node, ...rest }: ElProps<"input">) =>
