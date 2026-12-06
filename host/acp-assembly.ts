@@ -88,6 +88,7 @@ export function createAcpRuntime(opts: {
 	const blobs = new BlobStore(getBlobsDir());
 	const imageSizes = new Map<string, ImageSize | null>();
 	return new AcpRuntimeState({
+		model: opts.model,
 		countTokens: (s) => tokenizer.countTokens(s),
 		// Block prices follow the catalog's thinking-replay axis (step: kimi `none`
 		// bills no signature); the base counter owns that decision, so the block

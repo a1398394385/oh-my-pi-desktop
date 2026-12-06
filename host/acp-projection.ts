@@ -20,7 +20,8 @@
 // for a condition the wire tolerates. A gap is still logged once per request
 // so a manifest-validation hole remains observable.
 import type { AgentMessage, Tokenizer } from "@oh-my-pi/pi-agent-core";
-import type { AssistantMessage, ToolResultMessage, UserMessage } from "@oh-my-pi/pi-ai";
+import type { AssistantMessage, Message, Model, ToolResultMessage, UserMessage } from "@oh-my-pi/pi-ai";
+import { clampProviderContextImages } from "@oh-my-pi/pi-coding-agent/session/provider-image-budget";
 import { base64ImageSize, estimateImageTokens, type ImageDetail } from "@oh-my-pi/pi-agent-core/image-tokens";
 import { messageFingerprint } from "./acp-fingerprint.ts";
 
@@ -386,6 +387,61 @@ export function projectActiveMessages(
 	countTokens: CountTokens,
 ): AcpSourceMessage[] {
 	return filterActiveSource(source, keptBlockIds, countTokens);
+}
+
+/**
+ * `source` as the wire carries it: every active-zone message is replaced by
+ * the copy the base's own image clamp returns.
+ *
+ * Right before the provider call the base drops the oldest image blocks of a
+ * request past the model's image cap (clampProviderContextImages: the
+ * catalog's `image-count-budget`, floor 5 for a host without one). That runs
+ * after the context event this projection reads, so pricing the raw view
+ * charged every historical screenshot while only the newest few left the
+ * process (BUG-184: 147K phantom tokens on a 112-screenshot session). Calling
+ * the base function keeps the cap decision in one place.
+ *
+ * Only active-zone messages enter the clamp: images inside folded blocks
+ * never reach the provider and must not spend the cap, so the kept-id set is
+ * derived first (block ids never depend on the clamp — zero counters do).
+ * Alignment has to precede the clamp (its placeholder changes the
+ * fingerprint), and the caller keeps the unclamped source — the clamp is not
+ * monotonic, since folding the newest images into the zone lets older ones
+ * back under the cap.
+ *
+ * `model` is `deps.model`, widened to `unknown` for fixtures that bind
+ * partial models; anything without an image input list is returned untouched.
+ * `compressed` / `retired` are the block-id sets already out of the active zone.
+ */
+export function clampSourceImages(
+	source: readonly AcpSourceMessage[],
+	compressed: ReadonlySet<string>,
+	retired: ReadonlySet<string>,
+	model: unknown,
+): readonly AcpSourceMessage[] {
+	const input = typeof model === "object" && model !== null && "input" in model ? model.input : undefined;
+	if (!Array.isArray(input) || !input.includes("image")) return source;
+	const carriesImage = (message: AgentMessage): boolean => {
+		if (!("content" in message) || !Array.isArray(message.content)) return false;
+		const content: readonly unknown[] = message.content;
+		return content.some((c) => typeof c === "object" && c !== null && "type" in c && c.type === "image");
+	};
+	if (!source.some(({ message }) => carriesImage(message))) return source;
+	const keptBlockIds = new Set(
+		splitBlocks(source, () => 0, undefined, () => 0)
+			.filter((b) => !compressed.has(b.id) && !retired.has(b.id))
+			.map((b) => b.id),
+	);
+	const sent = projectActiveMessages(source, keptBlockIds, () => 0);
+	// deps.model is the SDK's Model at runtime; the guard above screens fixtures and text models.
+	const target = model as Model;
+	// The clamp rewrites user/developer/toolResult only; custom agent messages ride through untouched.
+	const wire = sent.map(({ message }) => message) as Message[];
+	const { messages } = clampProviderContextImages({ messages: wire }, target);
+	const rewritten = new Map<string, AgentMessage>();
+	for (const [i, { id, message }] of sent.entries()) if (messages[i] !== message) rewritten.set(id, messages[i]);
+	if (rewritten.size === 0) return source;
+	return source.map((s) => (rewritten.has(s.id) ? { id: s.id, message: rewritten.get(s.id)! } : s));
 }
 
 /**

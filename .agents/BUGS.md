@@ -173,6 +173,7 @@
 | BUG-180 | Windows 路径大小写被当成两个会话——磁盘对账闪回 welcome，重进可能开出第二写入者 | 2026-11-21 |
 | BUG-181 | 新建会话侧栏先显示「空会话」数秒——列表帧早于 prompt 落 host 且兜底行 `firstMessage` 恒空 | 2026-11-21 |
 | BUG-183 | 消息页数学公式原样显示——`MdSurface` 未接数学渲染且官方插件语法不对齐 TUI | 2026-11-26 |
+| BUG-184 | ACP 活跃区按夹紧前的视图给图片计价——底座发请求前只保留上限内的图片，112 张截图的会话活跃区虚高 147K（124.1%） | 2026-11-28 |
 ---
 
 ## 详情
@@ -2791,3 +2792,17 @@ error 帧无 sessionId → `stream.ts` error handler 兜底 `toast(msg.message)`
 **验证**：`scripts/md-math.test.tsx` 与既有 strong-autolink 回归合计 16 pass、54 断言；`scripts/smoke-stream-md.ts` 通过；`bun run ui:typecheck` 与 `bun run ui:build` 通过。隔离 profile 的真宿主浏览器实测最终回复包含 6 个 KaTeX 公式、2 个块级公式、0 个排版错误，截图确认表格、分数与裸 cases 环境均正常显示。
 
 **教训**：渲染能力对齐要共享「什么算数学」的语法层，而不是依赖名称相近的 Markdown 插件默认值；终端的 Unicode/ANSI 表现可不同，但定界符、转义和上下文边界必须一致。
+
+### BUG-184: ACP 活跃区按夹紧前的视图给图片计价——底座发请求前只保留上限内的图片，112 张截图的会话活跃区虚高 147K
+
+**日期**：2026-11-28
+
+**现象**：会话 `01a21d92-e5ee-77b9-bf02-70d2a24d80aa` 的上下文明细卡片总量 407.4K（38.9%），「消息[活跃区]」却显示 505.6K（124.1%），分区合计反超总量约 110K；同一时刻上下文查看器的类别明细合计正常。
+
+**根因**：三件事叠加。①卡片活跃区 = `roundStatus.activeTokens`，是 host ACP 投影的原始本地估算，不锚定 provider usage；查看器的类别数值是 `allocateUsage` 按 `usedTokens` 等比分摊的结果，加总恒等于总量，所以只有卡片暴露偏差。②该会话 `read` 了 112 张截图（81 张 1568×882 webp），`splitBlocks` 按像素给每张计 1647 tokens，合计 152.4K。③底座在调用 provider 前用 `clampProviderContextImages` 把请求的图片数夹到模型上限（catalog `image-count-budget`，kimi-code 未分配 → 下限 5），丢弃最旧的图片块；这一步发生在 context 事件之后，而 ACP 投影挂在 context 事件上，拿到的是夹紧前的视图——107 张根本没发出去的图被照常计价。逐轮回归 262 轮 provider 用量确认：「只计最近 N 张图」在 N=5 时 RMSE 373（N=4/6 为 542/472，全部计入 2166）。
+
+**修复**：`host/acp-projection.ts` 新增纯函数 `clampSourceImages`——先求活跃区保留集（块 id 不依赖夹紧，用零计数器），再对活跃区将发送的消息调用底座同一函数，把被改写的消息按 entry id 写回；`projectView` 与 `activeZoneMessages` 的 `splitBlocks` 和 `projectContext` 都以它的输出为输入，块计价与投影输出从此是同一份内容。`AcpRuntimeDeps.model` 由 `createAcpRuntime` 透传、`rebindModel` 更新。`lastSource` 保留未夹紧原文：夹紧不单调（最新图片被折叠后旧图回到上限内），必须每轮重算；夹紧放在 `annotateView` 之后，因为底座追加的占位文本会改变 fingerprint。
+
+**验证**：`scripts/acp-projection-pairing.test.ts` 新增 2 例（上限外的最旧图片不计价、不进投影，块 tokens 与「底座夹紧后计数」逐块相等；折叠最新图片后旧图重新计价）。红绿判据：把 `projectView` 的计价输入临时换回原视图，2 例转红（e2 块 8 vs 期望 17），恢复后 13/13 绿。ACP 相关单测 9 个文件 113 pass；11 个 `smoke-acp-*.ts` 全部 exit 0。真实会话重放（真实 `AcpRuntimeState` + kimi-code/k3.1-pro + 截图时刻的 journal 前缀）：`roundStatus.activeTokens` 505,568 → 358,664，投影只剩 5 张图；provider 消息部分 395,954，差 37.3K 是 chat template 每条消息约 71 tokens 的封装开销（host 块模型不计，纯文本会话同样存在，属已知残差）。`bun run check` exit 0。未做：真机 Tauri 验证（需重建并重启 host）。
+
+**教训**：①挂在某个事件上的本地计数，必须问「这个事件之后、上线路之前，底座还会改写什么」——同一份视图在管道两端的口径可以不同；②卡片把 provider 锚定的总量与本地估算的分区混排，分区口径的偏差会直接表现为百分比失真；查看器被 usage 等比分摊掩盖不等于没有偏差（同 BUG-119）；③这类对齐复用底座函数而不是抄阈值（上限来自 catalog 且按宿主变化），并用「与底座夹紧结果逐块相等」做回归断言。

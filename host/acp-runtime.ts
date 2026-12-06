@@ -58,6 +58,7 @@ import { calculatePromptTokens } from "@oh-my-pi/pi-agent-core/compaction";
 import type { SessionEntry } from "@oh-my-pi/pi-coding-agent";
 import {
 	assertToolPairing,
+	clampSourceImages,
 	projectContext,
 	projectActiveMessages,
 	renderCompactionBlock,
@@ -112,6 +113,11 @@ export interface AcpRuntimeDeps {
 	countSignatureTokens?: CountSignatureTokens;
 	/** Whole-list count over the final projected messages: the local side of the provider anchor arithmetic (§5.1). */
 	countMessages?: CountMessages;
+	/**
+	 * The session model the image clamp reads its image input and cap from (spec §8); rebindModel
+	 * replaces it. Absent or without an image input list = no clamp (fixtures, text models).
+	 */
+	model?: unknown;
 	/** Journal write channel for compaction blocks (SessionManager, spec §9). */
 	sink: AcpSummarySink;
 	/** Journal read for short refs and the provider prompt anchor. */
@@ -493,7 +499,7 @@ export class AcpRuntimeState {
 		if (sourceChanged || appendedSources.length > 0) {
 			this.lastSource.push(...appendedSources);
 			this.lastBlocks = splitBlocks(
-				this.lastSource,
+				clampSourceImages(this.lastSource, this.compressed, this.#refs.droppedStatusResults, this.#deps.model),
 				this.#deps.countTokens,
 				this.#tokenMemo,
 				this.#deps.countImage,
@@ -532,8 +538,10 @@ export class AcpRuntimeState {
 		this.#tryAdoptAnchor(branch);
 		const source = annotateView(view, branch, this.#alignFrom);
 		this.lastSource = source;
+		// lastSource stays unclamped: the clamp is re-run per request (see clampSourceImages).
+		const priced = clampSourceImages(source, this.compressed, this.#refs.droppedStatusResults, this.#deps.model);
 		this.lastBlocks = splitBlocks(
-			source,
+			priced,
 			this.#deps.countTokens,
 			this.#tokenMemo,
 			this.#deps.countImage,
@@ -546,7 +554,7 @@ export class AcpRuntimeState {
 		// its tool_use body (the pair filter keys on the result id, spec §6 v10).
 		const dropped = this.#refs.droppedStatusResults;
 		const kept = new Set(this.lastBlocks.filter((b) => !this.compressed.has(b.id) && !dropped.has(b.id)).map((b) => b.id));
-		const base = projectContext(source, kept, this.zone, this.#deps.countTokens, (id) => this.#refs.label(id), (err) =>
+		const base = projectContext(priced, kept, this.zone, this.#deps.countTokens, (id) => this.#refs.label(id), (err) =>
 			safeStderr(`[ACP] projection pairing gap (passing through; the provider layer re-pairs the wire):`, err),
 		);
 		const active = this.activeBlocks();
@@ -1048,13 +1056,14 @@ export class AcpRuntimeState {
 	}
 
 	/**
-	 * Rebind the token counter to a new model (spec §8; T3 leftover). The memo
+	 * Rebind the counters and the image clamp to a new model (spec §8; T3 leftover). The memo
 	 * must go too: cached counts belong to the old encoding, and everything
 	 * window-derived (zone × 35%, guard, percent tier lines) follows the new
 	 * window.
 	 */
 	rebindModel(model: unknown): void {
 		const tokenizer = new Tokenizer(model as never);
+		this.#deps.model = model;
 		this.#deps.countTokens = (s) => tokenizer.countTokens(s);
 		this.#deps.countSignatureTokens = signatureTokensOf(tokenizer);
 		this.#deps.countMessages = (msgs) => tokenizer.countMessages(msgs);

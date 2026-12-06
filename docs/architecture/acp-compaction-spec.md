@@ -15,6 +15,8 @@
 > **v17(2026-11-18,用户拍板)**:三级强制不再调用 provider `setForcedToolChoice`、不修改 `tool_choice` 或缩减工具目录；保留宿主 forced-round 状态与 `tool_call` gate,强制请求工具声明与普通 ACP 请求完全一致。§5.2/§10/验收 5、7 同步。P2 provider 探针仅为历史能力事实,不再作为强制策略。
 
 > **v18(2026-11-19,用户拍板)**:①总量口径改为 **provider 锚点 + 本地差量**:`P_anchor(最近一次 provider 实报 contextSnapshot.promptTokens / 同源 usedTokens,绝不含输出的 usage.totalTokens)+ L_current − L_anchor`。L 两侧都覆盖同一组完整请求内容 = 非消息上下文 + 最终 ACP 投影消息(压缩区渲染、活跃区、ephemeral、合成 status 对);投影不变时精确等于 `P_anchor`,新增消息加本地增量,压缩净减少减本地差量。锚点绑定模型与分支,换模型/切分支/无法配对即作废,首次无锚点用本地完整请求估算;删除 v11 的 0.7–1.6 比例校准。②待强力状态降为**纯派生状态**:不再自行触发、维持或重复 ephemeral,不增加 hint 计数,也不重置里程碑游标;L1/L2 静默带即使待强力仍零注入;其他原因已有注入时按最新状态附加强力提示,context_status 实时显示。强力提示明确「旧压缩区整体折叠为一个新摘要块,未写入新摘要的信息会丢失」。§5/§5.1/§5.2/§7/§8/验收 17/19 同步。
+>
+> **v19(2026-11-28,用户拍板)**:**块计价与投影输出对齐底座图片夹紧**——底座在调用 provider 前把请求的图片数夹到模型上限(丢最旧的图片块;`clampProviderContextImages`,catalog `image-count-budget`,未分配宿主下限 5),发生在 context 事件之后;host 此前按夹紧前的视图计价,截图密集会话的活跃区虚高(112 张截图虚增 147K,BUG-184)。现在对齐 entry id 后对活跃区将发送的消息调用底座同一函数,夹紧结果同时作为块计价输入与投影输出;`lastSource` 保留未夹紧原文。§4/§8/验收 22 同步。
 
 
 ## 1. 目标与非目标
@@ -85,6 +87,8 @@
 **时序与快照**:压缩范围 = 当轮清单(模型可见的集合,即最近一次 context_status 返回),不是执行时刻候选集;清单返回后新到块不在清单内,天然豁免。快照一致性由此保证,不依赖执行时刻状态。
 
 **与底座预处理管道的关系**(v16 修订):prune 分两层——**stale prune**(supersedeReads / dropUseless,独立设置默认 true,每轮跑)在 compaction.enabled 门控**之前**执行;**overflow prune**(pruneToolOutputs)在门控**之后**,只在 compaction.enabled=true 时运行。ACP 会话固定 `compaction.enabled=false`,因此 stale prune 照常运行,overflow prune 不再执行;ACP 以自身投影和后备压缩接管溢出处理。Advisor 使用既有 `advisorCompactionEnabled` 独立开关,不随主会话关闭。
+
+**图片夹紧**(v19):底座在 provider 调用前把请求的图片数夹到模型上限(`clampProviderContextImages`:丢最旧的图片块并留占位文本;上限取 catalog `image-count-budget`,未分配宿主下限 5),这一步发生在 context 事件之后。host 投影在 `annotateView` 对齐 entry id 之后,对活跃区将发送的消息调用底座同一函数(`clampSourceImages`):夹紧后的内容既用于块计价(§8)也用于投影输出;`lastSource` 保留未夹紧原文——夹紧不单调(最新图片被折叠后旧图回到上限内),每轮请求重新夹紧;已折叠块内的图片不占上限。
 
 ## 5. 档位、三级压缩与降级
 
@@ -211,6 +215,7 @@
 - 块大小在块 settled(流式结束)且 stale prune 运行后计算并 memo;流式中的块不进候选。
 - unknown encoding 兜底 byte 估算(三档判定同步降级,可接受)。
 - 图片/加密 reasoning 按底座现有估算规则计入所属消息块；持久化图片为 `blob:sha256:` 引用时，先经 `BlobStore` 还原字节再读取像素尺寸，并按引用缓存尺寸，禁止把引用字符串当 base64 而按未知尺寸上限计价。
+- 只计请求实际携带的图片(v19):块计价与投影输出都以底座图片夹紧后的内容为准(见 §4「图片夹紧」),上限外的图片块按底座留下的占位文本计价。
 
 ## 9. 持久化与状态重建
 
@@ -281,6 +286,7 @@
 | 19 | 边界一致:总上下文恰好 = L3 值 → L2 档文案 + 普通压缩(无通牒不强力);已有注入同时输出当前档位与本次允许的压缩方式 | 单元测试 |
 | 20 | 总量锚点:provider 实报后投影不变时 projected/status 总量精确等于 `promptTokens`(不含 output);新增消息加本地增量、压缩净减少减本地差量;换模型/切分支作废锚点回落本地估算;压缩区只计一次;不使用 `usage.totalTokens` | 单元测试 |
 | 21 | 待强力派生:自身不产生 ephemeral、不加 hint 计数、不重置里程碑游标;≤L1 与 L1..L2 静默带即使待强力零注入;milestone / 强制 ephemeral / context_status 按最新状态显示新强力文案 | 集成 smoke |
+| 22 | 超过模型图片上限的最旧图片块不计价、不进投影输出:块 tokens 与「底座夹紧后计数」逐块相等,投影只剩上限内的图片,view 不被改写;夹紧每轮重算——最新图片被折叠后较旧的图回到上限内重新计价 | 单元测试(`acp-projection-pairing.test.ts`) |
 
 ## 13. 实现期探针(先于主实施,按序)
 

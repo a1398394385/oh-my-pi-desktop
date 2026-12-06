@@ -5,18 +5,24 @@
 // a pairing throw here silently disabled the projection while the card kept showing
 // projected sizes.)
 // Run: OMP_PROFILE=omp-desktop-test bun test scripts/acp-projection-pairing.test.ts
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Tokenizer } from "@oh-my-pi/pi-agent-core";
-import type { AssistantMessage, ToolResultMessage, UserMessage } from "@oh-my-pi/pi-agent-core";
+import type { AgentMessage, AssistantMessage, ToolResultMessage, UserMessage } from "@oh-my-pi/pi-agent-core";
+import type { Message, Model } from "@oh-my-pi/pi-ai";
+import type { SessionEntry } from "@oh-my-pi/pi-coding-agent";
 import { BlobStore } from "@oh-my-pi/pi-coding-agent/session/blob-store";
+import { clampProviderContextImages } from "@oh-my-pi/pi-coding-agent/session/provider-image-budget";
 import { getBlobsDir } from "@oh-my-pi/pi-utils";
 import { createAcpRuntime } from "../host/acp-assembly.ts";
 import { projectContext, splitBlocks, type AcpSourceMessage } from "../host/acp-projection.ts";
 
 const tokenizer = new Tokenizer(null);
 const countTokens = (s: string) => tokenizer.countTokens(s);
+
+/** 1×1 PNG — the smallest payload `base64ImageSize` can size. */
+const PNG_1X1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
 let ts = 1;
 const user = (id: string, text: string): AcpSourceMessage => ({
@@ -165,7 +171,7 @@ describe("splitBlocks charges every content kind the base counter does", () => {
 
 describe("createAcpRuntime persisted image pricing", () => {
 	test("resolves a blob reference before estimating its pixel cost", () => {
-		const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+		const bytes = PNG_1X1;
 		const blobs = new BlobStore(getBlobsDir());
 		const hash = new Bun.SHA256().update(bytes).digest("hex");
 		const path = join(blobs.dir, hash);
@@ -184,5 +190,79 @@ describe("createAcpRuntime persisted image pricing", () => {
 		} finally {
 			if (!existed) rmSync(path, { force: true });
 		}
+	});
+});
+
+// The base clamps a request to the model's image cap right before the provider call
+// (clampProviderContextImages) — after the context event the projection reads. Pricing
+// the raw view charged every historical screenshot although only the newest few were
+// sent (BUG-184: 147K phantom tokens on a 112-screenshot session).
+describe("createAcpRuntime prices only the images the wire carries", () => {
+	const model = { provider: "test", id: "test-vision", api: "anthropic-messages", input: ["text", "image"], imageCountBudget: 2 } as unknown as Model;
+	const visionTokenizer = new Tokenizer(model);
+	const imagePrice = visionTokenizer.imageTokens({ width: 1, height: 1 });
+	const blobs = new BlobStore(getBlobsDir());
+	const hash = new Bun.SHA256().update(PNG_1X1).digest("hex");
+	const path = join(blobs.dir, hash);
+	const existed = existsSync(path);
+	let ref = "";
+	beforeAll(() => {
+		ref = blobs.putSync(PNG_1X1, { hash }).ref;
+	});
+	afterAll(() => {
+		if (!existed) rmSync(path, { force: true });
+	});
+	// One user turn, one assistant turn with three identical read calls, three screenshot results (e0..e4).
+	const fixture = () => {
+		const shot = (callId: string): ToolResultMessage =>
+			({
+				role: "toolResult",
+				toolCallId: callId,
+				toolName: "read",
+				content: [{ type: "text", text: "shot" }, { type: "image", data: ref, mimeType: "image/png" }],
+				isError: false,
+				timestamp: ts++,
+			}) as ToolResultMessage;
+		const args = { cmd: "echo same" };
+		const view = [
+			user("u1", "look").message,
+			assistant("a1", [call("c1", "bash", args), call("c2", "bash", args), call("c3", "bash", args)]).message,
+			shot("c1"),
+			shot("c2"),
+			shot("c3"),
+		];
+		const entries = view.map((message, i) => ({ type: "message", id: `e${i}`, message })) as unknown as SessionEntry[];
+		const state = createAcpRuntime({ model, sink: { appendCustomEntry: () => "" }, getEntries: () => entries });
+		return { view, state };
+	};
+	// What the base itself sends for the same messages, priced with the runtime's own counters.
+	const basePriced = (view: AgentMessage[]) => {
+		const clamped = clampProviderContextImages({ messages: view as Message[] }, model).messages;
+		return splitBlocks(clamped.map((message, i) => ({ id: `e${i}`, message })), (s) => visionTokenizer.countTokens(s), undefined, () => imagePrice).map((b) => [
+			b.id,
+			b.tokens,
+		]);
+	};
+	const imageBlocks = (messages: readonly AgentMessage[]): number =>
+		messages.reduce((n, m) => n + ("content" in m && Array.isArray(m.content) ? m.content.filter((c) => c.type === "image").length : 0), 0);
+	const tokensOf = (state: ReturnType<typeof createAcpRuntime>, id: string): number => state.lastBlocks.find((b) => b.id === id)!.tokens;
+
+	test("images past the model's cap are neither priced nor projected", () => {
+		const { view, state } = fixture();
+		const out = state.projectView(view);
+		expect(state.lastBlocks.map((b) => [b.id, b.tokens])).toEqual(basePriced(view));
+		expect(imageBlocks(out)).toBe(2);
+		expect(imageBlocks(view)).toBe(3); // the view itself is never mutated
+	});
+
+	test("the clamp is re-run per request: folding the newest images lets older ones back under the cap", () => {
+		const { view, state } = fixture();
+		state.projectView(view);
+		const fullPrice = tokensOf(state, "e4"); // the newest shot always rides
+		expect(tokensOf(state, "e2")).not.toBe(fullPrice);
+		state.compressed.add("e4"); // the newest result folded into the zone
+		state.projectView(view);
+		expect(tokensOf(state, "e2")).toBe(fullPrice);
+		expect(tokensOf(state, "e3")).toBe(fullPrice);
 	});
 });
