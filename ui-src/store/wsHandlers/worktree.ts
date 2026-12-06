@@ -1,9 +1,8 @@
-// Worktree domain frames: reqId-echoed replies for the sidebar worktree
-// dialogs (create/status/remove). Pure landing — resolution of the awaiting
-// caller happens in store/worktree.ts's pending map. Handler params are typed
-// against the local mirror interfaces (store/worktree.ts); once the wire
-// frames are hooked up, the index spread typechecks them against the real
-// HostFrame members (identical shapes).
+// Worktree domain frames: reqId-echoed replies for the sidebar worktree dialogs
+// (create/status/remove). Pure landing — resolution of the awaiting caller happens in
+// store/worktree.ts's pending map. Handler params are typed against the mirror interfaces in
+// store/worktree.ts, which are kept identical to the wire frames, so the HandlerMap gate in
+// index.ts typechecks them against the real HostFrame members.
 import { landWorktreeFrame } from "../worktree";
 import type { WorktreeCreatedReply, WorktreeRemovedReply, WorktreeStatusReply } from "../worktree";
 

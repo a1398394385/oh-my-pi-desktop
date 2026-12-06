@@ -1,8 +1,6 @@
-// Session slice: the openSessions container and the current-session pointer, the model catalog
-// container, the event-stream guard (hi/seq), event frame handling, queued/steer messages, the LRU
-// gate, system notifications. Moved over from store.ts (P3 wave 2).
-// Transitional: container references stay constant (mutate + bump fallback; references get swapped
-// in wave 3 when components switch to selectors).
+// Session slice: the openSessions container and the current-session pointer, the host pool
+// residency sets, the event-stream guard (hi/seq), event frame handling, queued/steer messages, the
+// LRU gate, system notifications.
 import type { StateCreator } from "zustand";
 import type { JobWidgetView } from "@oh-my-pi/pi-tui/tools/job-widget";
 import type { AppStore } from "./index";
@@ -22,7 +20,7 @@ import type { ApprovalMode, EventFrame, HostRequest, MessagesFrame, PoolSessions
 import type { AssistantItem, ChatItem, LoopItem, OpenSession, ThinkingItem, ToolArgs, ToolDetails, ToolItem, UserItem } from "../types/session";
 import type { SessionItem } from "../types/session";
 
-// Send helper via the ws slice (stable reference, equivalent to the old top-level send)
+// Send helper via the ws slice (stable reference for the call sites below)
 const send = (obj: HostRequest): void => {
   useAppStore.getState().send(obj);
 };
@@ -120,20 +118,20 @@ export function isJunkPlaceholder(text: string | null | undefined): boolean {
 }
 
 /** Expansion-state field of a tool row (the render layer picks one per kind: terminal/background/device
-    rows cmdExpanded, edit rows diffExpanded, read rows readExpanded, see chat/ToolRow.jsx and
-    chat/EditRow.jsx) — "expand while running" lands on the field chosen here */
+    rows cmdExpanded, edit rows diffExpanded, read rows readExpanded, see ToolRow and
+    EditRow) — "expand while running" lands on the field chosen here */
 export function toolExpandKey(name: string | null | undefined): "readExpanded" | "diffExpanded" | "cmdExpanded" {
   if (name === "read" || name === "grep" || name === "glob" || name === "ls") return "readExpanded";
   if (name === "edit" || name === "write" || name === "apply_patch") return "diffExpanded";
   return "cmdExpanded";
 }
 
-// Deduplicate tool-row file lists (moved over from tool-rows.js uniqueFiles; needed by the store's tool handling)
+// Deduplicate tool-row file lists (needed by the tool frame handling below)
 function uniqueFiles(files: string[] | null | undefined): string[] {
   return [...new Set(files ?? [])];
 }
 
-/** Immutable session update (P3): copy the session (items array too when needed) → the callback
+/** Immutable session update: copy the session (items array too when needed) → the callback
  *  mutates the copy → swap the openSessions Map reference (selectors subscribed to session/fields
  *  detect by reference). */
 export function updateSession(sessionId: string, fn: (s: OpenSession) => void, withItems = true): void {
@@ -399,9 +397,9 @@ function cancelIdleSettle(sessionId: string): void {
   }
 }
 
-// ---------- Run sealing / queued messages (moved over from core.js; render calls now bump) ----------
+// ---------- Run sealing / queued messages ----------
 // Run sealing lives in ./run-seal.ts (advisor rows split the run, so the logic no longer
-// fits this file's ratchet); re-exported for the existing callers.
+// fits this file); re-exported for the existing callers.
 export { sealRunItems };
 
 // Queue actions (drop/edit/send-now/requeue) moved to store/queue-actions.ts; re-exported here
@@ -571,7 +569,7 @@ function promoteStrandedSteerBubbles(s: OpenSession): void {
   }
 }
 
-// ---------- event frame handling (all kind branches of the old onMessage case "event"; immutable updates via updateSession) ----------
+// ---------- event frame handling (immutable updates via updateSession) ----------
 // Target row for a live tool frame: call id first, display name as the fallback (older frames may
 // lack the id); zero-copy reverse scans since the chat list can be long.
 function findToolRow(s: OpenSession, toolCallId?: string, name?: string): ToolItem | undefined {
@@ -922,7 +920,7 @@ export function applyEvent(msg: EventFrame): void {
       s.turnItemStart = null; // the run is fully over, stop accumulating
       s.turnStartAt = null;
     });
-    // ---- Side effects (after the data update; updateSession already carries the _v bump) ----
+    // ---- Side effects (after the data update; updateSession already swapped the Map reference) ----
     const st2 = useAppStore.getState();
     const s = findBySessionId(msg.sessionId);
     if (!s) return;
@@ -1055,9 +1053,9 @@ export function setPredictionOpen(sessionId: string, open: boolean): void {
   });
 }
 
-/** Field patch for an entry inside a session (used by batch-C components: item-level toggles like
- *  tool-row expansion / loop collapse). Recurses through loop groups to locate the first matching
- *  item, copying arrays along the way and mutating the copy, then swaps the openSessions reference. */
+/** Field patch for an entry inside a session (item-level toggles like tool-row expansion /
+ *  loop collapse). Recurses through loop groups to locate the first matching item, copying arrays
+ *  along the way and mutating the copy, then swaps the openSessions reference. */
 export function patchSessionItem(sessionId: string, match: (it: SessionItem) => boolean, patch: (it: SessionItem) => void): void {
   const walk = (list: SessionItem[]): SessionItem[] | null => {
     for (let i = 0; i < list.length; i++) {
@@ -1086,7 +1084,7 @@ export function patchSessionItem(sessionId: string, match: (it: SessionItem) => 
   });
 }
 
-// ---------- steer_consumed frame handling (queue consumption is the split point; moved over from the onMessage case; immutable update) ----------
+// ---------- steer_consumed frame handling (queue consumption is the split point; immutable update) ----------
 export function applySteerConsumed(msg: { sessionId: string; texts?: string[] }): void {
   const prev = findBySessionId(msg.sessionId);
   if (!prev) return;

@@ -1,7 +1,7 @@
 // Session-entry discriminated union + the openSessions container + shape types for the global store S.
-// Entry fields follow what components/chat/items.tsx actually reads at its appendItem/renderItems dispatch
-// (items.tsx:21-69 per-role dispatch, :87 pending steer, :95-131 merged-group pseudo entries);
-// on-wire shape is anchored to host/state.ts TranscriptItem (messages frame, see ./frames);
+// Entry fields follow what components/chat/items.tsx actually reads at its per-role dispatch
+// (pending steer bubbles, merged-group pseudo entries); on-wire shape is anchored to the wire
+// contract's TranscriptItem (host/wire/payloads.ts, landed by the messages frame);
 // meta/err are frontend-local entries (pushed by store.ts, never through the host).
 // Mutable expansion flags (expanded/branching/cmdExpanded/diffExpanded/readExpanded etc.)
 // are written in place onto entry objects by components (reference-stable, preserved across full redraws),
@@ -57,7 +57,7 @@ export interface AskQuestion {
 /** Tool args: parameter JSON passed through by host tool frames. Only fields this repo actually reads
     are constrained (typed per the host protocol); other keys pass through as unknown via the index signature */
 export interface ToolArgs {
-  path?: string; // device-group check at items.tsx:115-118 (isDeviceEvent → args?.path)
+  path?: string; // device-group check (isDeviceEvent → args?.path)
   files?: string[];
   command?: string;
   pattern?: string;
@@ -66,7 +66,6 @@ export interface ToolArgs {
   op?: string;
   name?: string;
   application?: string;
-  // hub application argument list
   args?: unknown[];
   text?: string;
   task?: string;
@@ -90,7 +89,7 @@ export interface ToolArgs {
 
 /** Tool reply details: host structured data. Only fields this repo actually reads are constrained; the rest pass through */
 export interface ToolDetails {
-  isDirectory?: boolean; // read-group check at items.tsx:103-106 (isReadEvent → details?.isDirectory)
+  isDirectory?: boolean; // read-group check (isReadEvent → details?.isDirectory)
   resolvedPath?: string; // read by parts.tsx openReadFileInSidebar
   displayContent?: {
     // read by parts.tsx openReadFileInSidebar (excerpt content shown inline on read rows)
@@ -109,20 +108,20 @@ export interface ToolDetails {
 
 // ---------- Session-entry discriminated union ----------
 
-/** User message (items.tsx:21-23 reads text; :87 reads pending === "steer" to collect bubbles awaiting consumption) */
+/** User message (items.tsx dispatch reads text; pending === "steer" collects bubbles awaiting consumption) */
 export interface UserItem {
   role: "user";
   text: string;
   pending?: string | null; // "steer" = sent mid-stream, awaiting consumption (landed by store.ts)
   steerDone?: boolean; // consumed-done marker (written by store.ts)
   entryId?: string; // persisted entry id (fork targeting for branch_session; host TranscriptItem.entryId)
-  images?: Array<{ type: "image"; data: string; mimeType: string }>; // image attachments
+  images?: Array<{ type: "image"; data: string; mimeType: string }>;
   attachments?: string[]; // absolute paths of the @file mentions the base auto-read for this prompt
   automation?: { id: string; title: string }; // scheduler delivery into this session (not typed input)
   ts?: number; // send time (ms): the persisted entry's timestamp, Date.now() for the optimistic bubble
 }
 
-/** Assistant message (items.tsx:25-28 reads text; junk placeholders are not rendered) */
+/** Assistant message (items.tsx dispatch reads text; junk placeholders are not rendered) */
 export interface AssistantItem {
   role: "assistant";
   text: string;
@@ -136,7 +135,7 @@ export interface AssistantItem {
   block?: number;
 }
 
-/** Thinking row (items.tsx:30-33 reads item.thinking || item.text) */
+/** Thinking row (items.tsx dispatch reads item.thinking || item.text) */
 export interface ThinkingItem {
   role: "thinking";
   text: string;
@@ -146,11 +145,11 @@ export interface ThinkingItem {
   streaming?: boolean; // thinking in progress (written in place by store.ts: thinking_delta locates its accumulation target via this)
 }
 
-/** Tool row (items.tsx:35-37 passes the whole entry to ToolRow; :95-131 merged-group pseudo entry { role:"tool", text, name?, group }) */
+/** Tool row (items.tsx dispatch passes the whole entry to ToolRow; merged-group pseudo entries carry { role:"tool", text, name?, group }) */
 export interface ToolItem {
   role: "tool";
   text: string;
-  name?: string; // merged-group pseudo entries tag "read"/"device"/"cmd" for toolKind dispatch (items.tsx:106/118/129)
+  name?: string; // merged-group pseudo entries tag "read"/"device"/"cmd" for ToolRow's toolKind dispatch
   toolCallId?: string;
   args?: ToolArgs;
   intent?: string; // model-written `i` intent (stripped from args by the agent loop); the wait row's only "parameter"
@@ -173,7 +172,7 @@ export interface ToolItem {
 
 }
 
-/** Loop group (items.tsx:39-42 passes the whole entry to LoopGroup; collects this turn's process entries) */
+/** Loop group (items.tsx dispatch passes the whole entry to LoopGroup; collects this turn's process entries) */
 export interface LoopItem {
   role: "loop";
   text: string;
@@ -193,10 +192,10 @@ export interface AdvisorItem {
   entryId?: string;
 }
 
-/** Local bash row (! prefix; items.tsx:44-46 reads text) */
+/** Local bash row (! prefix; items.tsx dispatch renders BashRow) */
 export interface BashItem {
   role: "bash";
-  text: string; // original command text
+  text: string;
   output?: string; // output text (after truncation)
   running?: boolean; // between bash_start and bash_done
   exitCode?: number | null;
@@ -207,13 +206,13 @@ export interface BashItem {
   error?: string | null; // execution failure message
 }
 
-/** Centered text row (items.tsx:52-55 reads text; frontend-local entry, never through the host) */
+/** Centered text row (items.tsx dispatch reads text; frontend-local entry, never through the host) */
 export interface MetaItem {
   role: "meta";
   text: string;
 }
 
-/** Phase separator row (items.tsx:57-65 reads text; compact/handoff/rename) */
+/** Phase separator row (items.tsx dispatch reads text; compact/handoff/rename) */
 export interface PhaseItem {
   role: "phase";
   text: string;
@@ -221,7 +220,7 @@ export interface PhaseItem {
   command?: string; // compact/handoff/rename: start and done rows are matched and absorbed by this
 }
 
-/** Error row (items.tsx:67-69 fallback branch reads text; frontend-local entry, never through the host.
+/** Error row (items.tsx dispatch fallback branch reads text; frontend-local entry, never through the host.
     role "error" matches the value landed by the store.ts error frame; SessionRow also detects the session error state by this) */
 export interface ErrItem {
   role: "error";
@@ -251,7 +250,7 @@ export type ChatItem =
   | AdvisorItem
   | TtsrItem;
 
-/** Compatibility alias: the entry type name used in the store.ts batch (to be unified as ChatItem after the narrowing rewiring) */
+/** Compatibility alias: the pre-union entry type name still used by the store and components (ChatItem is the canonical name) */
 export type SessionItem = ChatItem;
 
 /** Message rail ticks (each railEntries.push site in items.tsx; MsgRail locates DOM nodes by key) */
@@ -272,7 +271,6 @@ export interface PlanOutput {
   content: string; // raw plan text
 }
 
-/** Pending approval (landed by store.ts:991-998 approval_request; consumed by ApprovalCard) */
 /** Inline emphasis a form span keeps (mirror of pi-tui html-form/parse FormSpan). */
 export interface AskFormSpan {
   text: string;
@@ -328,6 +326,7 @@ export interface AskFormWire {
   hidden: [name: string, value: string][];
 }
 
+/** Pending approval landed by the approval_request frame handler (store/wsHandlers/stream.ts); consumed by ApprovalCard */
 export interface PendingApproval {
   requestId: string;
   title: string;
@@ -370,7 +369,7 @@ export interface PendingApproval {
   answer: string | null; // user's chosen answer; null = pending
 }
 
-/** Subagent tool-call row (accumulated by store.ts subagent_event) */
+/** Subagent tool-call row (accumulated by the subagent_event handler in store/wsHandlers/stream.ts) */
 export interface SubagentToolCall {
   name: string;
   args?: unknown;
@@ -387,7 +386,7 @@ export interface SubagentToolCall {
   at?: number; // frontend arrival timestamp (Recent activity clock)
 }
 
-/** Subagent aggregated usage (landed by store.ts subagent_progress) */
+/** Subagent aggregated usage (landed by the subagent_progress handler in store/wsHandlers/stream.ts) */
 export interface SubagentUsage {
   cost?: number;
   durationMs?: number;
@@ -410,7 +409,7 @@ export interface SubagentUsage {
   recentTools?: unknown[];
 }
 
-/** Subagent runtime state (landed by store.ts subagent_lifecycle + accumulated by progress/event) */
+/** Subagent runtime state (landed by subagent_lifecycle + accumulated by progress/event, store/wsHandlers/stream.ts) */
 export interface SubagentState {
   agent: string;
   description: string;
@@ -501,7 +500,7 @@ export interface FileViewState {
   mdPreview?: boolean; // markdown render mode picked in the more menu; undefined = default by extension
 }
 
-/** Memory file state (store.ts memory_file frame; status: idle/loading/done/error) */
+/** Memory file state (memory_file frame; status: idle/loading/done/error) */
 export interface MemoryDetailState {
   base: string | null;
   files: string[] | null;
@@ -512,7 +511,8 @@ export interface MemoryDetailState {
   error: string | null;
 }
 
-/** Shape of the global state S (declared as S in store.ts; field names match core.js) */
+/** Legacy flat shape of the store state (the live type is the AppStore slice composition in
+    store/index.ts; store.ts only re-exports this one) */
 export interface AppState {
   activePath: string | null;
   selectedSubagent: string | null;

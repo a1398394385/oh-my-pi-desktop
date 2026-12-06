@@ -4,7 +4,6 @@
 // stagger: the number of sub-rows is unbounded) + the lp-kids container transitions its
 // grid row height 0fr→1fr; on collapse the container retracts (closing), committing and
 // unmounting after 310ms.
-// useLayoutEffect (done before paint, no flicker).
 import { memo, useEffect, useRef } from "react";
 import type { LoopItem } from "../../types/session";
 import type { RailEntry } from "./chat-types";

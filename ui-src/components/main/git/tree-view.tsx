@@ -1,8 +1,7 @@
-// Generic directory-tree renderer for the Git page's file lists: renders the
-// shared tree shape (path-tree.ts) with a caller-supplied row renderer, so the
-// commit list and the working-changes list share one tree layout (indentation +
-// the 1px subtree guide) and one folder fold state. Folders start expanded; the
-// fold set lives here so neither caller has to plumb it.
+// Generic directory-tree renderer for the Git page's file lists, shared by the
+// commit list and the working-changes list so both get one tree layout (indentation
+// + the 1px subtree guide). Folders start expanded; the fold set lives here so
+// neither caller has to plumb it.
 import { useState, type ReactNode } from "react";
 import Icon from "../../../Icon";
 import type { PathTree } from "./path-tree";

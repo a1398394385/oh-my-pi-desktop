@@ -66,7 +66,6 @@ export function ContextOverview({ index }: { index: ContextViewIndex }) {
             />
           ) : null}
       </div>
-      {/* Group legend, window facts and (when present) compaction savings share one row. */}
       <div className="cv-group-legend" aria-label={t("contextViewer.overview.details")}>
         {segments.filter((segment) => segment.key !== "free").map((segment) => (
           <span key={segment.key}>

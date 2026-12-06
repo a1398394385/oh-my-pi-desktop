@@ -86,7 +86,6 @@
 
 .hub-box-scroll { max-height: 260px; overflow-y: auto; }
 
-/* Raw markdown text (source view) — same metrics as the former pre-wrap block */
 .hub-src { font-size: var(--ui-fs-sm); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--dim); }
 
 /* Task markdown: keep the section's small scale instead of .md-body's larger body size */

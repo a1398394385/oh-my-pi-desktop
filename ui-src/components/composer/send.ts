@@ -177,7 +177,6 @@ export function sendComposerPrompt(input: { raw: string; files: PromptAttachment
     // turn when the run already ended.
     st.send({ type: "prompt", sessionId: s.sessionId, text: prompt, files: input.files, ...(input.steer ? { steer: true } : {}) });
   } else {
-    // Single optimistic run-start write (startLocalRun) + prompt dispatch
     dispatchPrompt(s.sessionId, prompt, input.files, input.steer);
   }
   // Sidebar time = user-message time: stamp the list row now (steer/queued sends count

@@ -37,8 +37,9 @@
   padding: 0;
 }
 
-/* tab header (ZCode Side Pane style): one h-12 row + bottom divider;
-   overview button on the left / equal-width tabs in the middle / new-tab button on the right (.sp-head is the popover positioning context) */
+/* Tab header (ZCode Side Pane style): one 40px row + bottom divider; overview button on the left /
+   equal-width tabs in the middle / new-tab button on the right (.sp-head is the popover
+   positioning context). */
 .sp-head {
   position: relative;
   display: flex; gap: 4px; align-items: center; flex: none;
@@ -62,7 +63,6 @@
 
 .rtab:hover { background: var(--hover-fill); color: var(--text); }
 
-/* active: plate highlight + brighter text */
 .rtab.on { background: var(--panel-2); color: var(--text); }
 
 #right .rtab.on { background: var(--rtab-on); }
@@ -182,7 +182,6 @@
 /* Subagent list cards reuse the Agent Hub roster row style (.hub-row in main-hub.css);
    the detail reuses the Agent Hub inspector (HubDetail), no page-specific styles remain here */
 /* ---------- right-sidebar empty-state launcher (all tabs closed, aligned with the ZCode side-pane empty state) ---------- */
-/* centered column: decorative icon + title/subtitle lines + entry button list; container queries switch wide containers to a two-column grid */
 .rt-start {
   min-height: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center;

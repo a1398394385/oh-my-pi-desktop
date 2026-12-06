@@ -14,8 +14,6 @@ export default function BashRow({ item }: { item: BashItem }) {
   const output = item.output || "";
   const typed = useTypewriter(item.running ? output : "");
   const shown = item.running ? typed : output;
-  // Command-line status: the running spinner takes priority; error in red; cancelled in a
-  // gray tag; the rest colored by exitCode
   let status;
   if (item.running) status = <Spin />;
   else if (item.error != null) status = <span className="bad">{item.error}</span>;

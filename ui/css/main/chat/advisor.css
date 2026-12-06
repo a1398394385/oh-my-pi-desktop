@@ -46,8 +46,6 @@
 .adv-who { flex: none; font-size: var(--ui-fs-sm); color: var(--dim); }
 .adv-age { flex: none; font-family: var(--mono); font-size: var(--ui-fs-xs); color: var(--faint); }
 
-/* ---------- turn-tail card ---------- */
-
 .adv-card {
   margin: 16px 0;
   background: var(--inset); --hover-fill: var(--menu-hl);
@@ -87,8 +85,6 @@
 .adv-note:first-child { border-top: 0; }
 .adv-note-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .adv-tx { color: var(--dim); font-size: var(--ui-fs-base); white-space: pre-wrap; word-break: break-word; }
-
-/* ---------- inline blocking notes ---------- */
 
 .adv-inline { margin: 12px 0; }
 .adv-inline-item {

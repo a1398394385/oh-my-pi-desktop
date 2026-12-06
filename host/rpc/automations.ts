@@ -30,7 +30,6 @@ function requireAutomation(id: string): { state: AutomationsFile; automation: Au
   return { state, automation };
 }
 
-/** Push a fresh automations_list frame built from the persisted state. */
 function replyList(ws: { send: (data: string) => void }): void {
   const state = readAutomations();
   ws.send(JSON.stringify({ type: "automations_list", automations: state.automations, runs: state.runs }));

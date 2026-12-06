@@ -1,8 +1,7 @@
 // Quota and context domain RPC: session quotas (get_limits, multi-account
 // sticky alignment), models-page per-account quotas, context detail
 // (including MCP token estimation for both presentations: tools-array schema
-// and the prompt-side device catalog / inlined docs). Moved over from the
-// main.ts message dispatch (third slice).
+// and the prompt-side device catalog / inlined docs).
 import { Tokenizer } from "../bootstrap.ts";
 import { H, sessions, type PoolEntry } from "../state.ts";
 import { fetchSessionLimits, fetchProviderAccountsLimits } from "../limits/index.ts";
@@ -27,8 +26,7 @@ const SHARPSHOOTER_BOUNDARIES = ["\n## Auto-Learn (experimental)", "\n## MCP Too
 
 // MCP tools (mcp__ prefix) schema tokens are estimated separately;
 // breakdown's systemToolsTokens includes all tools, so the frontend
-// subtracts this to get pure built-in system tools. No recomputation while
-// the roster identity is unchanged.
+// subtracts this to get pure built-in system tools.
 // Note: the published pi-coding-agent npm package lacks
 // modes/utils/context-usage, so we count the wire schema JSON directly with
 // Tokenizer (approximate mode) instead of importing SDK internals.

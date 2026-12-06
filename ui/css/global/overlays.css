@@ -71,7 +71,6 @@
 .win-controls .win-btn:hover, .win-controls .win-btn:focus-visible { background: var(--hover-fill); color: var(--text); }
 
 .win-controls .win-btn.win-close:hover, .win-controls .win-btn.win-close:focus-visible { background: var(--window-close); color: var(--white); }
-/* .win-hot hover lights the close button exactly as hovering the button itself */
 .win-controls:has(.win-hot:hover) .win-btn.win-close { background: var(--window-close); color: var(--white); }
 .win-hot {
   position: fixed; top: 0; right: 0;
@@ -81,8 +80,7 @@
   -webkit-app-region: no-drag; /* fixed descendant of the header drag region: must opt out or clicks would drag */
 }
 
-/* ── global confirmation dialog (ring-pop-family global overlay; relocated to the global-shared domain from main-chat.css)── */
-/* ── global confirmation dialog (strictly follows the ring-pop family visuals and ringpop entrance animation spec) ── */
+/* ── global confirmation dialog (ring-pop-family overlay, relocated here from main-chat.css) ── */
 .confirm-mask {
   position: fixed; inset: 0; z-index: 1000;
   background: var(--tint-black-450);

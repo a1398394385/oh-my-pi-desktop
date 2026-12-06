@@ -1,10 +1,8 @@
-// Context detail card (a 1:1 port of the ctxRing section from ui/ringpop.js's
-// buildCtxCard/buildLimitsSection/mountRingPop/fillCtxCard/fillLimits/initRingpop
-// into a React component).
-// Interaction rules follow the "ring-pop popcard design spec" in AGENTS.md: a 150ms hover
-// timer, a 250ms grace period when leaving toward the card, hover on the card does not close
-// it, and data arrival uses "discard on move-away" (store updates while the card is closed
-// do not rebuild it; the next hover re-requests).
+// Context detail card: the hover popcard on the ctxRing anchor.
+// Interaction rules follow the ring-pop popcard design spec (docs/systems/ui-conventions.md
+// §3): a 150ms hover timer, a 250ms grace period when leaving toward the card, hover on the
+// card does not close it, and data arrival uses "discard on move-away" (store updates while
+// the card is closed do not rebuild it; the next hover re-requests).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAppStore } from "../../store/index";
@@ -26,8 +24,7 @@ interface CtxLimits {
   balance?: { amount?: number | null; currency?: string } | null; // host always sends the field; null = no balance section
 }
 
-// Quota section (ported from the former buildLimitsSection): the popcard keeps the
-// cx-sec/lx-* structure of the old ring-pop
+// Quota section: keeps the cx-sec/lx-* structure shared with the rest of the popcard
 function LimitsSection({ limits, noDiv }: { limits: CtxLimits; noDiv?: boolean }) {
   const windows = limits.windows ?? [];
   const balance = limits.balance;

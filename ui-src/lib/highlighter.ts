@@ -16,13 +16,12 @@ import darkPlus from "shiki/themes/dark-plus.mjs";
 import lightPlus from "shiki/themes/light-plus.mjs";
 import nord from "shiki/themes/nord.mjs";
 
-// Inline highlighting token: when color is absent (empty string/undefined) the
-// caller falls back to the inherited color
+// Inline highlighting token: an absent color ("" / undefined) means the caller
+// falls back to the inherited text color
 export interface HighlightToken {
   content: string;
   color?: string;
 }
-// Return structure of highlightCode: a per-line two-dimensional token array
 export interface HighlightResult {
   tokens: HighlightToken[][];
 }
@@ -65,8 +64,7 @@ const EXT_TO_LANG: Record<string, string> = {
   tex: "latex", latex: "latex",
 };
 
-// Take the language id from the file name/extension; extension-less files like
-// Dockerfile/Makefile match by file name
+// Extension-less files (Dockerfile/Makefile) match by file name
 export function langOfPath(path: string | null | undefined): string | null {
   const base = pathBase(path);
   const lower = base.toLowerCase();
@@ -194,7 +192,6 @@ function cacheTokens(key: string, tokenized: HighlightResult, chars: number): vo
 // deliver via callback (React components call this in an effect and setState in
 // the callback; cache hits also go through a microtask, avoiding synchronous
 // setState during render). Returning null = the caller renders plain text first.
-// Return structure: { tokens: [[{content,color}...]...] } (per line)
 export function highlightCode(
   code: string,
   lang: string | null,

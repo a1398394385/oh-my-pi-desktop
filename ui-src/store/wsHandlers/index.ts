@@ -1,4 +1,4 @@
-// Aggregated frame-handler table: five domains merged. Exhaustiveness is cross-asserted via key
+// Aggregated frame-handler table: every domain handler slice merged. Exhaustiveness is cross-asserted via key
 // unions (TS skips missing-key checks on object spreads, so a HandlerMap annotation alone can't
 // catch missed frames): every HostFrame member must appear in some domain key set; when Missing is
 // not never, AssertNever fails at compile time — equivalent to the old switch's default-never.

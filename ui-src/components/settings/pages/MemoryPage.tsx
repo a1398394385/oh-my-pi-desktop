@@ -1,8 +1,7 @@
-// Memory settings page: workspace memory master switch + memory file list; clicking a memory
-// row expands the detail area downward
-// (left file tree + right markdown rendering; semantics ported 1:1 from ui/settings/memory.js).
-// The markdown rendering is a simplified memory-page-specific implementation (escape everything
-// first, then lay out — injection-safe), independent of the main chat area's markdown engine.
+// Memory settings page: workspace memory master switch + memory file list with an expand-down
+// detail area (file tree + markdown). The markdown rendering is a simplified
+// memory-page-specific implementation (escape everything first, then lay out — injection-safe),
+// independent of the main chat area's markdown engine.
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +11,7 @@ import Icon from "../../../Icon";
 import SchemaRows from "../SchemaRows";
 import { PAGE_PLACEMENT } from "../placement";
 
-// Memory entry (list item of memories in the agent_assets reply; sent by host, fields per the reply)
+// Memory entry from the agent_assets reply (fields sent by host)
 interface MemoryItem {
   path: string;
   name?: string;
@@ -165,8 +164,8 @@ function rolloutLabel(n: string): string {
 function MemoryExpand({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const d = useAppStore((s) => s.memoryDetail);
-  const [rolloutOpen, setRolloutOpen] = useState(true); // rollout group expanded state (the component remounts on row switch, naturally resets to expanded)
-  // One-shot flag for child entrance animation (aligned with the old animateMdKids: this render carries kids-in, then resets)
+  const [rolloutOpen, setRolloutOpen] = useState(true); // the component remounts on row switch, so this naturally resets to expanded
+  // One-shot flag for the child entrance animation: set on expand, cleared on the next frame
   const [kidsIn, setKidsIn] = useState(false);
   useEffect(() => {
     if (!kidsIn) return;
@@ -174,7 +173,7 @@ function MemoryExpand({ onClose }: { onClose: () => void }) {
     return () => cancelAnimationFrame(t);
   }, [kidsIn]);
   const mainRef = useRef<HTMLDivElement>(null);
-  // Scroll the content area back to top after each file switch (aligned with the old scrollTop = 0)
+  // Scroll back to top when the selected file changes or its load state flips
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [d.active?.name, d.active?.rollout, d.status]);
@@ -190,7 +189,7 @@ function MemoryExpand({ onClose }: { onClose: () => void }) {
   const toggleRollout = () => {
     const open = !rolloutOpen;
     setRolloutOpen(open);
-    if (open) setKidsIn(true); // children enter when the group expands
+    if (open) setKidsIn(true);
   };
 
   const mdIt = (name: string, rollout: boolean) => {
@@ -207,7 +206,6 @@ function MemoryExpand({ onClose }: { onClose: () => void }) {
     );
   };
 
-  // Body: loading / failed / markdown rendering (empty-file placeholder aligned with the old version)
   let body: ReactNode;
   if (d.status === "loading") body = t("settingsPage.shared.reading");
   else if (d.status === "error") body = t("settingsPage.memory.readFail", { error: d.error ?? "" });
@@ -256,16 +254,16 @@ export default function MemoryPage() {
   // banks, and the base explicitly blocks non-local callers from stale files
   // (memory-protocol.ts fileBackedRootUnavailableError)
   const backendLocal = useAppStore((s) => s.hostSettings?.values?.["memory.backend"]) === "local";
-  const [openPath, setOpenPath] = useState<string | null>(null); // memory row currently expanded downward (entry path)
+  const [openPath, setOpenPath] = useState<string | null>(null);
 
-  // Click a project row: expand the detail area under that row; click again to collapse, click another row to switch
   const openRow = (m: MemoryItem) => {
     if (openPath === m.path) {
       setOpenPath(null);
       return;
     }
     setOpenPath(m.path);
-    // Reset detail state: clear the file list, enter loading (the rollout group's expanded state is local to MemoryExpand, reset on remount)
+    // Drop the previous detail before requesting the next file: MemoryExpand's own group state
+    // resets when it remounts
     useAppStore.setState((st) => ({
       memoryDetail: { base: null, files: null, rollouts: [], active: null, status: "loading", content: "", error: null },
     }));
@@ -273,7 +271,7 @@ export default function MemoryPage() {
   };
   const closeRow = () => setOpenPath(null);
 
-  // After the list rebuilds (agent_assets reply), collapse an expanded row that no longer exists (aligned with the old renderAssetPages' closeMemoryRow)
+  // After the list rebuilds (agent_assets reply), collapse an expanded row that no longer exists
   useEffect(() => {
     if (openPath && memories && !memories.some((m) => m.path === openPath)) setOpenPath(null);
   }, [memories, openPath]);

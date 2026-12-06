@@ -35,7 +35,6 @@ export function writeUiLocale(locale: HostLang): void {
 export type UiThemeMode = "dark" | "light" | "system" | string;
 export type UiMotionMode = "system" | "on" | "off";
 
-/** Legal motion values. */
 const MOTION_MODES: Record<string, true> = { system: true, on: true, off: true };
 
 /**
@@ -66,7 +65,6 @@ const PREFS_FIELDS: Record<string, (v: unknown) => unknown> = {
   terminalFontSize: v => (typeof v === "number" && Number.isInteger(v) && v >= 10 && v <= 20 ? v : undefined),
 };
 
-/** Filter an unknown prefs object down to known fields with valid types (invalid fields are skipped). */
 function sanitizePrefs(src: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (!src || typeof src !== "object") return out;
@@ -86,7 +84,6 @@ export interface UiConfig {
   prefs: Record<string, unknown>;
 }
 
-/** Read the ui-section projection for frames: only legal values come out, everything else stays undefined. */
 export function readUiConfig(): UiConfig {
   const section = readSection();
   const locale = section.locale;

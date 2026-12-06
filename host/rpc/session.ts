@@ -49,7 +49,7 @@ let trailingRefreshPromise: Promise<void> | null = null;
 const trailingRefreshOrigins = new Set<{ send(data: string): unknown }>();
 
 async function buildSessionListPayloadInternal(): Promise<SessionListFrame> {
-  const all = await SessionManager.listAll(); // All project directories, pinned first
+  const all = await SessionManager.listAll();
   // mtime tracks non-activity writes (session_exit frames); use the last message time instead
   await applyActivityTimes(all);
   // Canonical grouping: the same directory reached through different spellings
@@ -234,13 +234,6 @@ function repoMode(): boolean {
 }
 
 /**
- * Push the session list to every connected UI: the requesting socket plus the
- * other channel's socket (local desktop vs remote phone). The list is global
- * state — a session created, renamed, archived or deleted on one channel has to
- * appear/disappear on the other without a reconnect, which is why the mutating
- * RPCs call this instead of handleListSessions. One disk scan, N sends.
- */
-/**
  * Single-flight wrapper around buildSessionListPayloadInternal: concurrent
  * list_sessions requests share the in-flight scan instead of stacking linearly.
  */
@@ -263,6 +256,13 @@ function broadcastSessionList(frame: SessionListFrame, origins: ReadonlySet<{ se
   });
 }
 
+/**
+ * Push the session list to every connected UI: the requesting socket plus the
+ * other channel's socket (local desktop vs remote phone). The list is global
+ * state — a session created, renamed, archived or deleted on one channel has to
+ * appear/disappear on the other without a reconnect, which is why the mutating
+ * RPCs call this instead of handleListSessions. One disk scan, N sends.
+ */
 export async function refreshAllSessionLists(originWs?: { send(data: string): unknown }): Promise<void> {
   // If a scan is already running, mark dirty so one trailing scan runs after it
   // finishes; mutations that landed mid-scan are never lost, and bursts of
@@ -579,7 +579,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
     await refreshAllSessionLists(ws);
   },
   async delete_session(ws, msg) {
-    // Permanently delete a session (physical file + its artifacts dir + in-memory pool entry and pin records)
     const p = String(msg.path ?? "").trim();
     if (!p) throw new Error(hostI18n.t("errors.param.missingPath"));
     // Every file location the matched entries have lived at (path + previousPaths):
@@ -642,7 +641,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
         H.desktopProjects.pinnedSessions.splice(pi, 1);
         recordsDirty = true;
       }
-      // Archive records are cleaned up along with the session
       const ai = H.desktopProjects.archivedSessions.indexOf(q);
       if (ai >= 0) {
         H.desktopProjects.archivedSessions.splice(ai, 1);
@@ -895,7 +893,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
     const entryId = String(msg.entryId ?? "");
     if (!entryId) throw new Error(hostI18n.t("errors.param.missingEntryId"));
     try {
-      // Ensure the current session's latest data is persisted
       await entry.manager.flush();
       const parentPath = entry.path ?? (await sessionPathFromDisk(msg.sessionId));
       if (!parentPath) throw new Error(hostI18n.t("errors.session.cannotLocateSource"));
@@ -911,10 +908,8 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       const newSessionFile = tempManager.createBranchedSession(branchLeafId);
       if (!newSessionFile) throw new Error(hostI18n.t("errors.session.forkCreateFailed"));
 
-      // Copy the artifacts dir (if any)
       await copySessionArtifactsIfAny(parentPath, newSessionFile);
 
-      // Create an independent AgentSession instance for the new session and add it to the sessions pool
       const newManager = await SessionManager.open(newSessionFile);
       const newEntries = newManager.getEntries();
       // Forked file may still carry siblings; the new session starts on its own
@@ -952,7 +947,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
                 .join("\n")
           : null;
 
-      // Push the new session's messages snapshot and the session_branched receipt
       ws.send(JSON.stringify({ type: "messages", sessionId: newSessionId, messages: newTranscript }));
       ws.send(
         JSON.stringify({
@@ -964,7 +958,7 @@ export const sessionHandlers: Record<string, RpcHandler> = {
           selectedText,
         }),
       );
-      await refreshAllSessionLists(ws); // List refresh signal: the session_list frame tells the sidebar project tree to update
+      await refreshAllSessionLists(ws);
     } catch (err) {
       ws.send(JSON.stringify({ type: "session_branched", sessionId: msg.sessionId, ok: false, error: String(err) }));
     }
@@ -1230,7 +1224,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       if (entry.manager.getEntries().length === 0) {
         throw new Error(hostI18n.t("errors.session.emptyNoFork"));
       }
-      // Ensure the source's latest state is persisted before copying
       await entry.manager.flush();
       const sourcePath = entry.path ?? (await sessionPathFromDisk(msg.sessionId));
       if (!sourcePath) throw new Error(hostI18n.t("errors.session.cannotLocateSource"));
@@ -1264,7 +1257,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
         newSessionFile = forked.getSessionFile();
         if (!newSessionFile) throw new Error(hostI18n.t("errors.session.forkCreateFailed"));
       }
-      // Fresh manager on the new file, then a pooled session like branch_session
       const newManager = await SessionManager.open(newSessionFile);
       const newEntries = newManager.getEntries();
       const newTranscript = entriesToTranscript(newManager.getBranch(), newSessionFile);
@@ -1294,7 +1286,7 @@ export const sessionHandlers: Record<string, RpcHandler> = {
           selectedText,
         }),
       );
-      await refreshAllSessionLists(ws); // Sidebar project tree refresh, same as branch_session
+      await refreshAllSessionLists(ws);
     } catch (err) {
       ws.send(JSON.stringify({ type: "session_forked", sessionId: msg.sessionId, ok: false, error: String(err) }));
     }

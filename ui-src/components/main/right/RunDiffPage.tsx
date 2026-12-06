@@ -1,5 +1,5 @@
-// Run change review page: the host-generated snapshot diff (before/after of one file inside
-// one run), not the working-tree git diff. Opened from the chat's file-change card.
+// Run change review page: the host-generated snapshot diff (before/after of one file inside one run),
+// not the working-tree git diff.
 import { useAppStore } from "../../../store/index";
 import LightweightDiff from "../../diff/LightweightDiff";
 import { langOfPath } from "../../../lib/highlighter";

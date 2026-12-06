@@ -1,7 +1,6 @@
 // en counterpart of chat.zh.ts — keep keys in sync.
 // The aggregator nests this object under `chat`, so bare keys here resolve as t("chat.*").
 export const chatEn = {
-  // ---- tool row labels (ToolRow.tsx) ----
   labelTerminal: "Terminal",
   evalLabel: "Eval",
   labelBackground: "Background",
@@ -22,7 +21,6 @@ export const chatEn = {
   labelDebug: "Debug",
   labelMemory: "Memory",
   labelDevice: "Device",
-  // ---- ACP context management rows (ToolRow.tsx + the shell rail summary) ----
   labelContextStatus: "Context status",
   labelCompressContext: "Compress context",
   contextStatusAction: "Check context usage",
@@ -41,7 +39,6 @@ export const chatEn = {
   labelDirectory: "Directory",
   thinking: "Thinking",
   toolReplies: "Mid-run replies",
-  // ---- placeholders / empty states ----
   noCommand: "(no command)",
   noOutput: "(no output)",
   noParams: "(no params)",
@@ -50,7 +47,6 @@ export const chatEn = {
   multiSelect: "(multi-select)",
   noDiffContent: "(no diff)",
   noTextContent: "(no text)",
-  // ---- merged-group titles (plurals) ----
   terminalCommands_one: "{{count}} command",
   terminalCommands_other: "{{count}} commands",
   deviceCalls_one: "{{dev}} {{count}} call",
@@ -61,7 +57,6 @@ export const chatEn = {
   readFiles_one: "{{count}} file",
   readFiles_other: "{{count}} files",
   readFilesMultiple: "multiple files",
-  // ---- read-only merge block (ReadonlyGroup.tsx roSummaryText) ----
   roExplored: "Explored ",
   roEditedLead_one: "Edited {{count}} file, also explored ",
   roEditedLead_other: "Edited {{count}} files, also explored ",
@@ -74,43 +69,33 @@ export const chatEn = {
   roTasks_other: "{{count}} tasks",
   roCmds_one: "{{count}} command",
   roCmds_other: "{{count}} commands",
-  // ---- TTSR injection notice (TtsrRow.tsx) ----
   ttsrInjected_one: "{{count}} rule injected",
   ttsrInjected_other: "{{count}} rules injected",
-  // ---- advisor advice rows (AdvisorCard.tsx) ----
   advisorSevBlocker: "blocker",
   advisorSevConcern: "concern",
   advisorSevNit: "nit",
-  // ---- header advisor toggle (MainHeader.tsx) ----
   advisorOnTitle: "Turn the advisor off: stop the second-model review of each turn",
   advisorOffTitle: "Turn the advisor on: a second model quietly reviews each turn and flags risks",
-  // ---- truncation notices (plurals / interpolation) ----
   truncated_one: " …(truncated, {{count}} char)",
   truncated_other: " …(truncated, {{count}} chars)",
   outputTruncated: "\n…(output truncated)",
   readOmitted_one: "… Content too long, {{count}} more line omitted (click the file name to view the full file in the sidebar)",
   readOmitted_other: "… Content too long, {{count}} more lines omitted (click the file name to view the full file in the sidebar)",
-  // ---- edit row (EditRow.tsx) ----
   editLabel: "Edit",
   writeLabel: "Write",
-  // ---- local bash row (BashRow.tsx) ----
   cancelled: "Cancelled",
   completed: "Done",
   notInContext: "Not in context",
-  // ---- streaming status (ChatLoading / WorkLine) ----
   processing: "Working…",
   loadingAria: "Loading",
   workingFor: "Working for ",
   showProcess: "Show process",
   hideProcess: "Hide process",
-  // ---- loop group summary (LoopGroup.tsx) ----
   workedFor: "Worked for {{duration}}",
   totalUsage: "Total usage {{usage}}",
   processLog: "Process log (enable token/time in Appearance settings)",
-  // ---- thinking row (ThinkingRow.tsx) ----
   thinkingNow: "Thinking…",
   thinkingFallback: "took a few seconds",
-  // ---- context ring card (CtxCard.tsx) ----
   context: "Context",
   ctxSystemTools: "System tools",
   ctxMcpTools: "MCP tools",
@@ -131,7 +116,6 @@ export const chatEn = {
   compacting: "Compacting…",
   noModelAvailable: "No model available",
   ctxNoData: "No context usage data",
-  // ---- cache warming section (CtxCard.tsx) ----
   kaTitle: "Cache warming",
   kaProbesLabel: "Probes",
   kaHitsMisses: "{{hits}} hits · {{misses}} misses",
@@ -139,13 +123,11 @@ export const chatEn = {
   kaPaused: "Paused",
   kaSpendLabel: "Spend",
   kaSavedLabel: "Saved",
-  // ---- in-chat find bar (FindBar.tsx) ----
   findPlaceholder: "Find in conversation…",
   findNoResult: "No results",
   findPrev: "Previous (⇧↵)",
   findNext: "Next (↵)",
   closeEsc: "Close (Esc)",
-  // ---- image lightbox (ImageLightbox.tsx) ----
   downloadImage: "Download image",
   prevImage: "Previous (←)",
   nextImage: "Next (→)",
@@ -153,14 +135,12 @@ export const chatEn = {
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
   resetZoom: "Reset zoom",
-  // ---- main session tree (MainSessionTree.tsx) ----
   noActiveSession: "(no active session)",
   loadingTree: "Loading session tree…",
   noEntriesYet: "The session has no entries yet.",
   backToChat: "Back to chat",
   filterMode: "Filter mode:",
   refreshTree: "Refresh entry tree",
-  // ---- session tree stream (SessionTreeStream.tsx) ----
   noEntriesForFilter: "No entries match the current filter.",
   roleSystem: "System",
   roleUser: "User",
@@ -181,10 +161,8 @@ export const chatEn = {
   switchedToBranch: "Switched to branch #{{index}}",
   branchSteps_one: "{{count}} step",
   branchSteps_other: "{{count}} steps",
-  // ---- message rail (MsgRail.tsx) ----
   railError: "Error",
   railCommand: "Command",
-  // ---- turn actions (TurnActs.tsx) ----
   copyReply: "Copy this reply",
   speakReply: "Read this reply aloud",
   stopSpeakReply: "Stop reading aloud",
@@ -193,7 +171,6 @@ export const chatEn = {
   copyCode: "Copy code",
   branchFromHere: "Branch into a new session from here",
   branchAfterSaved: "Branching available once the reply is saved",
-  // ---- user message (UserMsg.tsx) ----
   editBackToComposer: "Edit (back to composer)",
   requeueTop: "Requeue to top",
   sendNow: "Send now (inject after the current step)",
@@ -210,28 +187,22 @@ export const chatEn = {
   editAfterSaved: "Editing available once the message is saved",
   editWhileStreaming: "Editing available once the reply finishes",
   editResendFailed: "Edit & resend failed: {{error}}",
-  // ---- todo card (TodoCard.tsx) ----
   sessionStatus: "Session status",
   collapseToCapsule: "Collapse to capsule",
   planOutput: "Plan output",
   planOutputHint: "Open the plan file in the Files panel",
   resizeTodo: "Drag to resize the card",
-  // ---- approval card (ApprovalCard.tsx) ----
   awaitingConfirm: "Awaiting confirmation",
   confirmOptions: "Confirmation options",
   typeToSubmit: "Type and submit…",
   approvalHint: "Use Tab / arrow keys to select, Enter to confirm",
   approvalCollapse: "Collapse to read the output above",
   approvalExpand: "Expand the question card",
-  // ---- assistant message code block (AssistantMsg.tsx) ----
   disableWordWrap: "Disable word wrap",
   enableWordWrap: "Enable word wrap",
-  // ---- shared render parts (parts.tsx) ----
   openLinkFailed: "Failed to open link: {{error}}",
   openInBrowser: "Click to open in the built-in browser · {{mod}}+click to open in the default browser",
-  // ---- rail tool summary ----
   fileSep: ", ",
-  // ---- session stats bar (icon tooltips: the metrics show as glyphs only) ----
   statsCacheHit: "Prompt cache hit rate",
   statsCacheBreaksTitle: "Prompt-cache invalidations this session (each one re-bills the whole context as uncached input)",
   statsInput: "Input tokens",
@@ -246,39 +217,32 @@ export const chatEn = {
   // Cache prefix lost: replaces the whole row for 3s ({{tokens}} = uncached input tokens re-billed)
   statsCacheMiss: "Cache miss: {{tokens}} tokens re-billed",
   statsCacheMissUsd: "Cache miss: {{tokens}} tokens re-billed (~{{usd}})",
-  // ---- session-tree filter pills ----
   filterDefault: "Default",
   filterNoTools: "No tools",
   filterUserOnly: "User only",
   filterAll: "All",
-  // ---- lightweight diff viewer (diff/LightweightDiff.tsx) ----
   diffOmitted_one: "… Content too long, {{count}} more line omitted",
   diffOmitted_other: "… Content too long, {{count}} more lines omitted",
-  // ---- chat shell (Chat.tsx) ----
   scrollBottomTitle: "Scroll to bottom",
   emptyHint: "Pick a session on the left or start a new task",
   externalWriteNotice: "This session is being written by another process (e.g. the CLI); the view may be out of sync",
   reload: "Reload",
   reloadRunning: "Can't reload while generating (the view stays live); stop the generation first",
-  // ---- cross-day timestamp ----
   clockDate: "{{m}}/{{d}} {{hm}}",
-  // ---- approval card option ids (host-built approval frames; ApprovalCard) ----
   approvalSubmit: "Submit",
   approvalCancel: "Cancel",
   planApprove: "Approve and execute",
   planApproveCompact: "Approve and compact context",
-  // {{count}} = live context tokens, {{window}} = the model context window.
-  // Without usage the host omits optionLabels and this renders bare.
+  // {{count}} = live context tokens, {{window}} = the model context window; without
+  // usage the host omits keepContextTokens, so this renders the bare label.
   planApproveKeep: "Approve and keep context",
   planApproveKeepCounted: "Approve and keep context (~{{count}} / {{window}})",
   planRefine: "Refine plan",
   planSaveQuit: "Save and quit",
   planDisabled: "Context nearly full",
-  // ---- subagent session mode ----
   subagentReadonlyHint: "Subagent session is in read-only mode, sending messages is disabled",
   subagentSlashNotSupported: "Slash and terminal commands are not supported in subagent sessions",
   backToParentSession: "‹ Back to main session",
-  // ---- run file-change card (RunChanges.tsx) ----
   runChanges: "{{count}} file(s) changed",
   runChangeReview: "Review",
   runChangeOpen: "Open",

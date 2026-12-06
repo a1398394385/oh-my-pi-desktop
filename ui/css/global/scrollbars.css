@@ -1,4 +1,3 @@
-/* ── Layout: middle / right rounded cards inset on the base ───────────────────────────────── */
 /* ── site-wide z-index scale (the single source of truth; pick a tier here for new overlays, don't invent your own) ────────────
    20   .sticky-user-wrap (sticky user message bar)
    21   .scroll-bottom (floating scroll-to-bottom button: must stay clickable over that bubble)

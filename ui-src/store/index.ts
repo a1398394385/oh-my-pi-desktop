@@ -1,5 +1,5 @@
 // Single zustand store (P3 wave 2: slice composition). AppStore = the intersection composition of
-// eight slices; fields and initial values moved over from store.ts with zero field renames.
+// the slices below; fields and initial values moved over from store.ts with zero field renames.
 // Module-level functions in the slice files close over this file's useAppStore (runtime calls,
 // no load-time evaluation — ESM-cycle safe).
 import { create } from "zustand";

@@ -46,33 +46,26 @@ export default function SessionTreeStream({
   navigating,
   onNavigate,
 }: SessionTreeStreamProps) {
-  // Child branch id chosen at each fork: Map<parentId, childId>
   const [selectedBranches, setSelectedBranches] = useState<Map<string, string>>(() => new Map());
-  // Set of nodes whose drawers are expanded
   const [expandedNodeIds, setExpandedNodeIds] = useState<Set<string>>(() => new Set());
-  // Node pending jump confirmation
   const [confirmNode, setConfirmNode] = useState<EntryNode | null>(null);
-  // Node id the keyboard cursor points at (null = no cursor yet)
   const [cursorId, setCursorId] = useState<string | null>(null);
   // Which node's copy button is currently flashing: a single shared flag would light up every
   // expanded drawer at once.
   const [copiedNodeId, setCopiedNodeId] = useState<string | null>(null);
   const { flashed, flash } = useSuccessFlash();
 
-  // Container ref plus the viewport-anchoring ref used when switching branches
   const containerRef = useRef<HTMLDivElement>(null);
   const switchingForkRef = useRef<{ parentId: string; top: number } | null>(null);
   // Minimum-height support below fork points, preventing short branches from collapsing
   // the page height and pushing content up
   const [branchMinHeights, setBranchMinHeights] = useState<Map<string, number>>(() => new Map());
 
-  // Clear the minimum-height padding when the filter or roots change
   useEffect(() => {
     setBranchMinHeights(new Map());
   }, [filter, roots]);
 
-  // Switch branch: record the clicked fork point's viewport top, and compute the support
-  // height needed below
+  // Anchor the fork point: record its viewport top for the pre-paint scroll calibration below
   const onSelectBranchWithAnchor = (parentId: string, childId: string) => {
     const hub = containerRef.current?.querySelector(`[data-fork-parent="${parentId}"]`) as HTMLElement | null;
     const scrollEl = containerRef.current?.closest(".overflow-y-auto") as HTMLElement | null;
@@ -82,9 +75,9 @@ export default function SessionTreeStream({
       const scrollRect = scrollEl.getBoundingClientRect();
       switchingForkRef.current = { parentId, top: hubRect.top };
 
-      // Ensure the area below the fork point fills at least the viewport's remaining space,
-      // preventing short branches from shrinking the page height abruptly and pushing content up
-      // (rect diff is visual; the min-height is layout px inside the zoomed subtree)
+      // The area below the fork point must fill at least the viewport's remaining space, or a
+      // short branch shrinks the page height abruptly and pushes content up (rect diff is visual;
+      // the min-height is layout px inside the zoomed subtree)
       const z = effZoom();
       const remaining = (scrollRect.bottom - hubRect.bottom) / z;
       if (remaining > 20) {
@@ -143,7 +136,6 @@ export default function SessionTreeStream({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [confirmNode]);
 
-  // Compute the waterfall single-line sequence from the current fork selections and filter mode
   const sequence = buildStreamSequence(roots, leafId, activeIds, selectedBranches, filter);
   const badgeId = badgeTargetId(roots, leafId, filter);
 
@@ -270,7 +262,6 @@ export default function SessionTreeStream({
         data-node-id={node.id}
         className={`stream-node-item is-${roleBadgeType} ${isCurrent || isLeaf ? "is-leaf" : ""} ${isCursor ? "is-cursor" : ""}`}
       >
-        {/* Hover quick-jump button on the left of the vertical line */}
         {!isCurrent && (
           <button
             type="button"
@@ -286,10 +277,8 @@ export default function SessionTreeStream({
           </button>
         )}
 
-        {/* Circular node micro-badge on the spine */}
         <div className="spine-bullet" title={roleBadgeText} />
 
-        {/* Label card body */}
         <div className="node-card">
           <div
             className="node-card-header"
@@ -315,7 +304,6 @@ export default function SessionTreeStream({
             </div>
           </div>
 
-          {/* Expanded content drawer panel */}
           {isExpanded && (
             <div className="node-detail-panel show">
               <div className="detail-section-title">{t("chat.entryFullContent")}</div>
@@ -363,7 +351,6 @@ export default function SessionTreeStream({
 
   return (
     <div ref={containerRef} className="stream-container">
-      {/* The single vertical line spine running through the whole flow */}
       <div className="stream-spine" />
 
       {/* Render in sections split at fork points: the upper half stays put while the area
@@ -395,7 +382,6 @@ export default function SessionTreeStream({
         );
       })}
 
-      {/* Jump confirmation dialog */}
       {confirmNode ? (
         <div
           className="lp-mask fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 z-50"
@@ -451,7 +437,6 @@ export default function SessionTreeStream({
   );
 }
 
-// ── Fork point horizontal switcher ──
 function ForkSwitcher({
   item,
   selectedBranches,

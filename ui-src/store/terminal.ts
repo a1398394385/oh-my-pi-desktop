@@ -1,6 +1,6 @@
 // Terminal frame bus (PTY output/exit skips the global notify, pushing straight to subscribers
-// to avoid whole-tree re-renders).
-// PLAN P3 is explicit: this bus bypasses zustand and stays a standalone module as-is.
+// to avoid whole-tree re-renders). Stays outside zustand as a standalone module: PTY frames run at
+// output rate and must never enter the store's notification cycle.
 import type { TerminalFrame } from "./shapes";
 
 const terminalListeners = new Set<(frame: TerminalFrame) => void>();

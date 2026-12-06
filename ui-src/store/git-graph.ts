@@ -36,7 +36,6 @@ function memoKey(cwd: string, scope: string, limit: number): string {
   return `${cwd}\x00${scope}\x00${limit}`;
 }
 
-/** Last graph snapshot for (project, scope, limit), or null. */
 export function cachedGitGraph(cwd: string, scope: string, limit: number): GitGraphFrame | null {
   return graphMemo.get(memoKey(cwd, scope, limit)) ?? null;
 }
@@ -83,7 +82,6 @@ export function fetchGitCommitDetail(input: { cwd: string; oid: string }): Promi
   return graphRequest({ type: "git_commit_detail", ...input }) as Promise<GitCommitDetailFrame>;
 }
 
-/** Read one file's patch inside a commit. */
 export function fetchGitCommitFileDiff(input: {
   cwd: string;
   oid: string;

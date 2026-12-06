@@ -1,11 +1,7 @@
-// Chinese descriptions for built-in slash commands (shown in the / command
-// palette). Covers every entry the host's list_commands reports with
-// source === "builtin"; skill / extension / file commands keep their original
-// text. Translations correspond to the English text the palette actually
-// displays (the base's acpDescription ?? description, audited 2026-09);
-// migrated unchanged from components/composer/commands-zh.ts.
-// Maintenance: when the base adds or changes built-in commands, update the
-// translations here; names not present fall back to the English description.
+// Chinese descriptions for built-in slash commands (the host's list_commands
+// reports source === "builtin"); skill / extension / file commands keep their
+// original text. Translations follow the base's acpDescription ?? description
+// (audited 2026-09); unknown names fall back to the English description.
 
 export const BUILTIN_DESC_ZH: Record<string, string> = {
   security: "规划、运行、查看、导入与对比 OMP 原生安全扫描",

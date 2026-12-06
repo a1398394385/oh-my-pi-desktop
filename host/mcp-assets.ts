@@ -503,7 +503,7 @@ export async function loadAllMcpScoped(options?: { probe?: boolean }) {
 
   const serverList = Array.from(allServersMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
-  // 3. Concurrent health checks (fast probes against enabled servers, 2s timeout).
+  // 3. Concurrent health checks (fast probes against enabled servers, 5s timeout).
   // Skipped on the session-mount path ({ probe: false }): mounting must not pay
   // the per-server connect budget — status stays "unknown" there.
   if (options?.probe !== false) {

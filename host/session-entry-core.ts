@@ -124,7 +124,6 @@ function subscribeEntryCore(sessionId: string, entry: PoolEntry, eventBus: unkno
   const deltas = createDeltaCoalescer((p) => bus.send(JSON.stringify(stampEvent({ type: "event", sessionId, ...p }))));
   const unsubSession = entry.session.subscribe((ev) => {
     if (ev.type === "tool_execution_start") rememberToolCall(sessionId, { toolName: ev.toolName, params: ev.args });
-    // Stash the ask tool's `i` intent; attached to the formDialog frame on push
     if (ev.type === "tool_execution_start" && ev.toolName === "ask" && typeof ev.intent === "string" && ev.intent.trim()) {
       askIntent = ev.intent.trim();
     }
@@ -157,7 +156,6 @@ function subscribeEntryCore(sessionId: string, entry: PoolEntry, eventBus: unkno
       const primary = entry.uiSockets.values().next().value;
       if (primary) dispatchFromToolEnd(primary, sessionId, entry, ev.toolName, ev.result);
     }
-    // Push context usage live on key execution events, updating the frontend's context-size ring
     if (ev.type === "message_end" || ev.type === "tool_execution_end") {
       for (const w of entry.uiSockets) pushContext(w, sessionId, entry);
     }

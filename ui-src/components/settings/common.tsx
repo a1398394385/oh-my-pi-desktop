@@ -15,7 +15,6 @@ import { copyText } from "../main/sidebar/util";
 
 export { PROV_IC } from "../shared/models/providers";
 
-// Props of the generic confirm dialog (all optional except title, all with defaults)
 export interface ConfirmDialogProps {
   title: string;
   message?: string;
@@ -23,11 +22,9 @@ export interface ConfirmDialogProps {
   danger?: boolean;
 }
 
-// Generic confirm dialog: reuses the login paste-code lp-mask/lp-box dialog language; the
-// confirm button turns red on danger. Returns Promise<boolean>; clicking the mask or cancel
-// resolves false (replaces native confirm, consistent look under WKWebView).
-// Imperative API: each call mounts an independent React root on document.body and unmounts
-// on close (equivalent of the old version's direct DOM mounting).
+// Promise-based replacement for the native confirm (consistent look under WKWebView): mask
+// or cancel resolve false, danger paints the confirm button red. Each call mounts its own
+// React root on document.body and unmounts it on close.
 export function confirmDialog({ title, message = "", confirmText, danger = false }: ConfirmDialogProps): Promise<boolean> {
   return new Promise((resolve) => {
     const host = document.createElement("div");
@@ -65,9 +62,8 @@ export function confirmDialog({ title, message = "", confirmText, danger = false
   });
 }
 
-// Bottom progress bar while login is in flight: status + cancel button (manual interrupt
-// after closing the browser auth page).
-// Data source: loginBanner selector (store handles login_progress / login_done replies; null = hidden).
+// Bottom progress bar while login is in flight; the cancel button manually interrupts a
+// login whose browser auth page was already closed.
 export function LoginBanner() {
   const loginBanner = useAppStore((s) => s.loginBanner);
   const loginUrl = useAppStore((s) => s.loginUrl);
@@ -104,9 +100,8 @@ export function LoginBanner() {
 // login_prompt_reply (empty string = cancel); mask click only closes the dialog — the host
 // side still waits for input (old semantics preserved).
 export function LoginPrompt() {
-  const msg = useAppStore((s) => s.loginPromptData); // reply payload, shape see LoginPromptFrame
+  const msg = useAppStore((s) => s.loginPromptData);
   const [text, setText] = useState("");
-  // Clear the input on each new dialog (id change)
   useEffect(() => { setText(""); }, [msg?.id]);
   if (!msg) return null;
   const close = () => { setBump({ loginPromptData: null }); };
@@ -140,21 +135,13 @@ export function LoginPrompt() {
   );
 }
 
-// Empty-state row: loading and empty-data placeholder for settings card lists
-// (agents / commands / hooks etc.).
-// Default srow row shape (<div class="srow"><div class="srow-tx"><span>…); MCP / skills
-// pages pass cls="mcp-empty-row" / "skill-empty-row" to override with the old empty-state classes.
+// Empty/loading placeholder for settings card lists; MCP and skills pages pass their own
+// empty-state class so the row keeps the legacy markup.
 export function emptyRow(text: string, cls?: string) {
   if (cls) return <div className={cls}><span>{text}</span></div>;
   return <div className="srow"><div className="srow-tx"><span>{text}</span></div></div>;
 }
 
-// ── Shared row controls (.tg switch / .sel dropdown / .srow.set-row row) ──
-// One spelling for every settings page: the class names and DOM structure are
-// 1:1 with the previously handwritten per-page copies.
-
-// Pill switch (.tg): the bare-DOM equivalent of the handwritten
-// {"tg" + (on ? " on" : "") + (disabled ? " disabled" : "")} markup.
 export function Toggle({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: () => void }) {
   return (
     <div className={"tg" + (on ? " on" : "") + (disabled ? " disabled" : "")} onClick={onChange}>
@@ -163,12 +150,9 @@ export function Toggle({ on, disabled, onChange }: { on: boolean; disabled?: boo
   );
 }
 
-// Shared dropdown mechanics: while open, claim the global dropdown slot
-// (opening any dropdown closes the previous one — site-wide exclusivity via
-// lib/dropdownExclusive) and close on any document click; the .sel container's
-// stopPropagation keeps clicks inside the dropdown away from this listener.
-// The close callback is kept in a ref so callers may pass an inline arrow
-// without re-arming the listeners on every render.
+// While open, claim the global dropdown slot (opening any dropdown closes the previous one,
+// site-wide via lib/dropdownExclusive) and close on any document click. The close callback
+// lives in a ref so inline arrows do not re-arm the listeners on every render.
 export function useDropdownClose(open: boolean, close: () => void): void {
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -229,20 +213,16 @@ export function anchorMenuToSelection(sel: HTMLElement, menu: HTMLElement): void
   }
 }
 
-// Dropdown option (1:1 with the old .mi; ck/note/disabled all optional)
 export interface SelOption {
   v: string;
   label: ReactNode;
-  /** Right-edge mark ("✓" on the current option; "" keeps the slot so the row's trailing edge does not shift) */
+  /** "✓" on the current option; "" keeps the slot so the row's trailing edge does not shift */
   ck?: string;
-  /** Second line under the label (small, faint) — rendered only when present, so noteless options stay single-line */
+  /** Second line under the label — rendered only when present, so noteless options stay single-line */
   note?: string;
-  /** Non-pickable row (.mi.disabled): grayed out with a ✕ in the check column */
   disabled?: boolean;
 }
 
-// Shared .sel container props (both modes below): variant classes and the
-// legacy data-sel attribute carried by the old wireSel markup.
 interface SelBaseProps {
   id?: string;
   className?: string;
@@ -253,7 +233,6 @@ interface SelBaseProps {
   wide?: boolean;
   /** Legacy data-sel attribute on the .sel container (old wireSel hook, kept 1:1). */
   dataSel?: string;
-  /** Extra classes on the .menu (model / mp-role-menu / …). */
   menuClassName?: string;
 }
 
@@ -262,7 +241,6 @@ interface SelOptionsProps extends SelBaseProps {
   label: ReactNode;
   options: SelOption[];
   onPick: (v: string) => void;
-  /** Current value: the matching option gets the .mi.on highlight (model-menu language). */
   value?: string | null;
 }
 
@@ -279,17 +257,14 @@ interface SelChildrenProps extends SelBaseProps {
   inPlace?: boolean;
   menuId?: string;
   children?: ReactNode;
-  onPickMi: (mi: HTMLElement) => void; // the picked .mi element
+  onPickMi: (mi: HTMLElement) => void;
 }
 
 export type SelProps = SelOptionsProps | SelChildrenProps;
 
-// Dropdown selector: the controlled .sel/.menu language of the old wireSel.
-// Single implementation for every settings dropdown; the claim/click-close
-// effect is shared via useDropdownClose so opening one dropdown closes the
-// previous one and any outside click closes it. The menu stays mounted and is
-// toggled with the .open class (.menu is display:none while closed — same
-// visibility as the conditional-rendering variants it replaces).
+// Single implementation for every settings dropdown; the menu stays mounted and is toggled
+// with the .open class (.menu is display:none while closed, so visibility matches the
+// conditional-rendering variants it replaces).
 export function Sel(props: SelProps) {
   const [open, setOpen] = useState(false);
   useDropdownClose(open, () => setOpen(false));
@@ -379,7 +354,7 @@ export function Sel(props: SelProps) {
               onPick(o.v);
             }}
           >
-            {/* Right column: ✕ for unavailable options, otherwise the checkmark (empty keeps the slot so the row's trailing edge does not shift) */}
+            {/* ✕ for unavailable options, otherwise the checkmark; empty keeps the slot so the row's trailing edge does not shift */}
             <span className="mi-ck">{o.disabled ? <Icon name="xmark" size={12} /> : o.ck ? <Icon name="check" size={14} /> : null}</span>
             <span className="mi-tx">
               <span className="mi-tt">{o.label}</span>
@@ -392,16 +367,11 @@ export function Sel(props: SelProps) {
   );
 }
 
-// Standard settings-card row (.srow.set-row): title + description on the left,
-// right-aligned controls on the right; canonical row geometry with the row
-// hover off. `title` takes the <b> content (may embed .tag chips), `desc` the
-// <span> line, `children` the .srow-ctl content.
 export function Srow({ title, desc, descTitle, cls, dataKey, children }: {
   title: ReactNode;
   desc?: ReactNode;
   /** Tooltip for `desc` when the row truncates it. */
   descTitle?: string;
-  /** Extra row classes (e.g. " disabled"). */
   cls?: string;
   /** Settings-search scroll hook (data-key attribute). */
   dataKey?: string;
@@ -418,15 +388,11 @@ export function Srow({ title, desc, descTitle, cls, dataKey, children }: {
   );
 }
 
-// ── Page-level asset editor window head (skills / MCP / hooks) ──
-// Skills, MCP and hooks all fold their create & edit flows into one window that replaces
-// the whole page body (same idea as the main-column automation editor): a back button, the
-// title/subtitle block (subtitle carries the file path or source), and the right-aligned
-// actions. The body is the page's own form card — <div className="set-card set-edit-card"> —
-// so each page keeps its field language while the window chrome stays identical.
+// Window chrome shared by the skills / MCP / hooks create-edit flows: back button, title +
+// subtitle, right-aligned actions. The body stays the page's own set-card so each page keeps
+// its field language while the chrome stays identical.
 export function EditWindowHead({ title, sub, onBack, children }: {
   title: ReactNode;
-  /** Second line under the title (path / source / hint); omitted when absent. */
   sub?: string;
   onBack: () => void;
   children?: ReactNode;
@@ -445,14 +411,10 @@ export function EditWindowHead({ title, sub, onBack, children }: {
   );
 }
 
-// ── Shared create/edit form row ──
-// One labelled row of the shared form language (css/shared/form-layout.css): the label
-// column carries the field name plus an optional short hint, the control column carries
-// the inputs. Every create page (MCP, subagent, hook, skill, SSH) uses these rows so the
-// forms read the same as the main-column automation editor.
+// One labelled row of the shared form language (css/shared/form-layout.css); every create
+// page uses these rows so the forms read like the main-column automation editor.
 export function FormRow({ label, hint, children }: {
   label: ReactNode;
-  /** Short line under the label; omitted when absent. */
   hint?: ReactNode;
   children: ReactNode;
 }) {

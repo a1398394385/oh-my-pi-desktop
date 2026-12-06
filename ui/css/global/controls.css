@@ -68,8 +68,6 @@ button:focus-visible { outline: none; background: var(--hover-fill); }
   align-items: center;
 }
 
-/* The permission/model/thinking selectors match ZCode font weight (pill text included);
-   only these — background-task/subagent count buttons do not follow */
 /* Raw inline svgs outside the Icon component (e.g. streamdown output): baseline alignment
    (baseline = box bottom) reads 1-2px too high, so middle aligns them to the text x-height
    center. The React Icon component uses the .pi-ic recipe below instead. */
@@ -164,7 +162,6 @@ svg { vertical-align: middle; }
 :is([data-theme="light"], [data-theme-mode="light"]) .menu { background: var(--panel); --hover-fill: var(--menu-hl); }
 .menu.open { display: block; animation: popIn .18s ease-out; --pop-from: 6px; }
 
-/* pops up: slides in from below */
 /* .mi may be a <button> (e.g. FilePage's fv-menu): reset native chrome so it renders like the div-based menu rows */
 .menu .mi {
   display: flex; align-items: center; gap: 7px;
@@ -268,14 +265,13 @@ svg { vertical-align: middle; }
 /* Danger variant (sign-out etc.): same size language as .save-btn, hover turns red to signal destructiveness */
 .save-btn.danger:hover { background: var(--hover-fill); color: var(--err); }
 
-/* Save in progress: button grayed out and unclickable; the busy variant spins the icon (reuses the shared spin keyframes) */
 .save-btn:disabled { opacity: .6; cursor: default; }
 
 .save-btn:disabled:hover, .save-btn:disabled:active { background: var(--panel-3); transform: none; }
 
 .save-btn.busy svg { animation: spin 1s linear infinite; }
 
-/* Toggle switch: spring slide + press-to-squash skeuomorphism */
+/* Toggle switch: the press-to-squash thumb is skeuomorphism for a physical slider */
 .tg {
   width: 38px; height: 23px; border-radius: 999px; background: var(--panel-3);
   position: relative; cursor: pointer; flex: none;

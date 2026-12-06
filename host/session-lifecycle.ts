@@ -404,7 +404,7 @@ export async function createSessionCore(
       ? { active: false, probes: 0, hits: 0, misses: 0, errors: 0, savedUsd: 0, spendUsd: 0, nextProbeAt: null }
       : undefined,
     transcript,
-    assistantDraft: "", // Streaming text accumulated for the current turn, finalized at turn_end
+    assistantDraft: "",
     thinkingDraft: "",
     thinkingStartedAt: null,
     activeMs: 0,

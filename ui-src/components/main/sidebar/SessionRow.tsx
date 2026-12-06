@@ -1,6 +1,5 @@
-// Session row (ported from ui/sidebar.js taskRow): pin / running spinner / unread dot /
-// title / relative time (swapped for a delete button in manage mode). Single click opens the
-// session (same chain as loadBranchSession); double-clicking the title enters inline rename in place.
+// Session row: pin / running spinner / unread dot / title / relative time (swapped for a delete
+// button in manage mode). Single click opens the session; double-clicking the title renames in place.
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -34,9 +33,8 @@ function markDropTarget(el: HTMLElement | null) {
   dropHot?.classList.add(DROP_CLASS);
 }
 
-// Session entry (structural subset of diskProjects[].sessions / archivedSessions elements;
-// the full store-side type is defined by the P2F batch — this declares only the fields this
-// batch consumes; structural compatibility suffices)
+// Session entry: structural subset of the store's session rows, declaring only the fields this
+// module consumes — structural compatibility is all that is needed here.
 export interface SessionInfo {
   path: string;
   id: string;
@@ -58,7 +56,6 @@ export interface RenamingState {
   path: string;
 }
 
-// Row interaction callback set (assembled by Sidebar and distributed to each session row)
 export interface SessionRowCallbacks {
   onRenameStart: (key: string, path: string) => void;
   onRenameDone: () => void;
@@ -66,7 +63,7 @@ export interface SessionRowCallbacks {
   onContext: (e: ReactMouseEvent, s: SessionInfo, key: string) => void;
 }
 
-// Full session row props (rowKey required: distinguishes copies of the same session across pinned/recent/project groups)
+// rowKey is required: it distinguishes copies of the same session across pinned/recent/project groups
 export interface SessionRowProps extends SessionRowCallbacks {
   s: SessionInfo;
   sub?: boolean;
@@ -81,10 +78,9 @@ export interface SessionRowProps extends SessionRowCallbacks {
   shortcutDigit?: string;
 }
 
-// Inline rename editor row (old startRename): Enter saves (empty title/unchanged doesn't),
-// Esc/blur counts as cancel.
-// Saving only sends rename_session; the title follows the host's list refetch — diskProjects
-// is not modified locally.
+// Inline rename editor: Enter saves (empty/unchanged title does not), Esc/blur cancels. Saving
+// only sends rename_session — diskProjects is never written locally, the title arrives with the
+// host's list refetch.
 function RenameEditor({ s, sub, onDone }: { s: SessionInfo; sub?: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);
@@ -125,7 +121,6 @@ function RenameEditor({ s, sub, onDone }: { s: SessionInfo; sub?: boolean; onDon
   );
 }
 
-// Automation-spawned session: the clock sits at the right, just left of the relative-time label.
 function AutoBadge({ s }: { s: SessionInfo }) {
   const { t } = useTranslation();
   if (!s.automation) return null;
@@ -139,8 +134,8 @@ function AutoBadge({ s }: { s: SessionInfo }) {
 export default function SessionRow({ s, sub, showRepo, pinnedList, rowKey, renaming, ctxOpen, className, style, shortcutDigit, onRenameStart, onRenameDone, onDelete, onContext }: SessionRowProps) {
   const { t } = useTranslation();
   // State subscribed via selectors (must run before the renaming early return: hooks cannot be conditional)
-  // Per-path field selectors (Batch 1, T7): after LRU eviction the getters return
-  // undefined/false and the row falls back to its disk/pool state instead of crashing
+  // Per-path field selectors: after LRU eviction the getters return undefined/false and the row
+  // falls back to its disk/pool state instead of crashing
   const streaming = useAppStore((st) => st.openSessions.get(s.path)?.streaming ?? false);
   // Which dialog blocks this session: the FIRST pending request decides, matching the card
   // MainColumn renders. Ask and approval share one channel; 18.20's ask carries the parsed
@@ -219,17 +214,12 @@ export default function SessionRow({ s, sub, showRepo, pinnedList, rowKey, renam
 
   if (renaming) return <RenameEditor s={s} sub={sub} onDone={onRenameDone} />;
   const pinned = pinnedSessions.has(s.path);
-  // Like ZCode's TaskListItem, keep a single 16px leading slot with a fixed priority:
-  // error > ask > approval > running > unread. The error state (selector above) comes from
-  // the session's last error row. A session blocked on a dialog is waiting on the user, not
-  // working: the spinner would read as "still busy" while nothing moves until the question
-  // is answered, so it shows a dialog glyph instead — a question bubble for ask, a shield
-  // for approval (they used to share the unread dot, which read as "new results"). A run
-  // outranks the unread dot: the dot belongs to the PREVIOUS turn's result, and it outlived
-  // an unopened row (a run started on the other channel leaves it behind), which used to
-  // hide the spinner for every rerun of that session.
-  // Loaded here → the subscribed streaming flag (driven by this client's own event frames);
-  // otherwise the host pool's busy flag (cross-channel running state)
+  // Single 16px leading slot, fixed priority: error > ask > approval > running > unread.
+  // A session blocked on a dialog is waiting on the user, not working, so the spinner would
+  // misread as busy — ask/approval get their own glyphs instead (they once shared the unread
+  // dot, which read as "new results"). A run outranks the dot: the dot belongs to the PREVIOUS
+  // turn and outlives an unopened row (a run started on the other channel leaves it behind),
+  // which used to hide the spinner for every rerun.
   const running = streaming || poolBusy;
   const leading = hasError ? "error" : (pendingKind ?? (running ? "loading" : unseenFinished.has(s.path) ? "unread" : "none"));
   // Open session: already open → activate directly (refreshes the right panel's git diff); not
@@ -238,7 +228,7 @@ export default function SessionRow({ s, sub, showRepo, pinnedList, rowKey, renam
     hideWelcomeScreen();
     // Narrow (ZCode remote model): picking a session leaves the list for the chat page
     useAppStore.getState().setMobileCol("main");
-    // Clear the unread mark: container swapped to a fresh reference (silent write; re-render handled uniformly by the trailing setBump's _v bump)
+    // Clear the unread mark: fresh Set reference so unseenFinished subscribers re-render
     useAppStore.setState((st) => ({
       unseenFinished: new Set([...st.unseenFinished].filter((p) => p !== s.path)),
     }));

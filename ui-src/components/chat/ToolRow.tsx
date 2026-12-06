@@ -1,5 +1,4 @@
-// Tool rows: tool name → label kind mapping and per-label row rendering. Migrated from
-// ui/tool-labels.js (renderToolItem/toolKind + the render functions). Adding or removing a
+// Tool rows: tool name → label kind mapping and per-label row rendering. Adding or removing a
 // tool label only touches this file.
 import { memo, useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -129,7 +128,7 @@ export function renderCmdGroup(item: ToolItem) {
   const subs = (item.group ?? []) as ToolItem[];
   return <CmdGroup subs={subs} />;
 }
-// hub summary: op + target + params/command/text (same interaction as the terminal row, label "Background", icon 13)
+// hub summary: op + target + params/command/text (same interaction as the terminal row)
 function hubSummary(args: NonNullable<ToolItem["args"]>) {
   const op = args.op || "hub";
   const target = args.name || args.application || "";
@@ -156,7 +155,7 @@ function renderTodo(item: ToolItem) {
     </div>
   );
 }
-// ---------- The read row has migrated to ReadRow in parts.tsx (shared by standalone / in-lookup-group, supports click-to-expand content) ----------
+// ---------- Read rows render via ReadRow in parts.tsx (shared by standalone / in-lookup-group) ----------
 // ---------- grep / glob row: pattern + directory (truncated with ellipsis) ----------
 function renderGrep(item: ToolItem) {
   const pat = item.args?.pattern || item.text || "";
@@ -189,8 +188,8 @@ function renderGlob(item: ToolItem) {
   );
 }
 
-// Wait row: coordination wait (background jobs / peer messages), mirrors the TUI's waitToolRenderer
-// summary. The full job snapshot is available via the expandable card (details JSON / output text).
+// Wait row: coordination wait (background jobs / peer messages), mirrors the TUI's
+// waitToolRenderer summary; the expandable card carries the full job snapshot.
 function renderWait(item: ToolItem) {
   const details = item.details as { jobs?: { status?: string }[]; agents?: unknown[]; waited?: { body?: unknown } | null } | undefined;
   let summary = "";
@@ -246,9 +245,7 @@ function taskSummary(item: ToolItem): string {
   return typeof args.task === "string" ? args.task.split("\n")[0].trim() : "";
 }
 function renderTask(item: ToolItem) {
-  // The spawn count rides next to the label ("Subagent ×3"); the summary keeps the
-  // assignment gist (agent type / first line). No `item.text` fallback: that is the bare
-  // tool name ("task"), which the label already says.
+  // No `item.text` fallback: that is the bare tool name ("task"), which the label already says.
   return <ExpandableRow item={item} iconName="agents" label={t("chat.labelTask")} count={taskSpawnCount(item)} summary={taskSummary(item)} />;
 }
 // Yield row: a subagent submitting its structured result (the base's YieldTool). The summary
@@ -481,7 +478,6 @@ function renderFind(item: ToolItem) {
     />
   );
 }
-// Web search row
 function renderWebSearch(item: ToolItem) {
   const query = item.args?.query || item.text || "";
   return (
@@ -595,11 +591,10 @@ function renderCompressContext(item: ToolItem) {
   if (parsed?.ok === false) {
     return <div className="act err">{`✗ ${t("chat.compressFailed", { error: parsed.error || "" })}`}</div>;
   }
-  // Real projected-context change when the host reported one (delta, negated = the request
-  // got smaller); outcomes journaled before that field existed only carry the folded-block
-  // counts, so the row degrades to those.
-  // Folded counts are the positive-norm numbers the row advertises; delta (negated when the
-  // request shrank) is only the fallback for outcomes that carry no compressed counts.
+  // Real projected-context change when the host reported one; outcomes journaled before that
+  // field existed only carry folded-block counts, so the row degrades to those. Compressed
+  // counts are the positive-norm numbers the row advertises, delta (negated when the request
+  // shrank) is only the fallback.
   const d = parsed?.compressed ?? parsed?.delta;
   const blocks = d?.blocks;
   const tokens = d?.tokens;
@@ -613,7 +608,6 @@ function renderCompressContext(item: ToolItem) {
       : t("chat.labelCompressContext");
   return <CompressPhase item={item} text={text} />;
 }
-// Debug row: action and target (launch program / file:line)
 function renderDebug(item: ToolItem) {
   const args = item.args || {};
   const action = args.action ? String(args.action).replaceAll("_", " ") : "request";
@@ -630,7 +624,6 @@ function renderDebug(item: ToolItem) {
     />
   );
 }
-// GitHub row: operation and object (repo/path/query/title)
 function renderGithub(item: ToolItem) {
   const args = item.args || {};
   const op = args.op || "";
@@ -647,7 +640,6 @@ function renderGithub(item: ToolItem) {
     />
   );
 }
-// LSP row: action and symbol/file
 function renderLsp(item: ToolItem) {
   const args = item.args || {};
   const action = args.action || "";
@@ -768,7 +760,7 @@ function DeviceEntry({ sub }: { sub: ToolItem }) {
 
 // "Device · tui · N calls" title row: merged group of consecutive same-device calls, click to expand each call downward
 function DeviceGroup({ subs }: { subs: ToolItem[] }) {
-  useGroupExpandVersion(); // group expand state lives on a module-level WeakMap; the groupExpand channel bumps to trigger re-render
+  useGroupExpandVersion();
   const [closing, close, liftRef] = useLift();
   const open = devExpand.has(subs[0]) && !closing;
   const toggle = () => {

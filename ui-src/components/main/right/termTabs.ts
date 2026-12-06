@@ -1,9 +1,7 @@
 // Terminal tab state for both docks. The right panel keeps one panel tab per terminal
-// (store `rightTabs`); shared mode ("project shared terminals" pref) keeps those tab names
-// in a per-project registry instead of the per-session slot, so every session of the same
-// project sees the same set. The bottom dock's strip lives here as per-group tab lists
-// ("global" = the historical cross-session strip; "p:<cwd>" when sharing). This module also
-// hosts the Ctrl+Tab cycle for both docks and stays out of TerminalPage so the global
+// (store `rightTabs`); shared mode ("project shared terminals" pref) keeps those names in a
+// per-project registry instead, so every session of the same project sees the same set. The bottom
+// dock's strip lives here as per-group tab lists. Kept out of TerminalPage so the global Ctrl+Tab
 // binding can import it without pulling xterm into the startup chunk.
 import { useSyncExternalStore } from "react";
 import { useAppStore, setBump, activeOpen } from "../../../store";

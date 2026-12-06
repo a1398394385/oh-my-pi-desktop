@@ -96,8 +96,8 @@
 	align-items: flex-start;
 	justify-content: space-between;
 	gap: 12px;
-	/* The card itself carries the 16px padding — the header adds none, so the
-	   title lines up with the content below it. */
+	/* The card itself carries the 16px padding — the header adds no horizontal
+	   padding, so the title lines up with the content below it. */
 	padding: 14px 0 0;
 	flex-wrap: wrap;
 }
@@ -984,7 +984,7 @@
 	overflow-y: auto;
 }
 
-/* ---- Ported keyframes ---- */
+/* Ported keyframes */
 @keyframes drawer-in {
 	from {
 		transform: translateX(24px);

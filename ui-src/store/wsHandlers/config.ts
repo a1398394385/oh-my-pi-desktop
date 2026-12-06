@@ -1,6 +1,5 @@
 // Startup and config-domain frames: the ready handshake, model catalog, settings snapshot/schema,
-// profile switch, approval mode, usage stats, asset lists, extension lists. Moved over from
-// store/ws.ts onMessage.
+// profile switch, approval mode, usage stats, asset lists, extension lists.
 import { useAppStore } from "../index";
 import { applyUiConfig, applyColorBlindMode } from "../../appearance";
 import { hostInstanceReset } from "../session";

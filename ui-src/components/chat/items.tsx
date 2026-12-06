@@ -376,11 +376,6 @@ function scanProcessSegment(items: ChatItem[], i: number): { run: ChatItem[]; ne
   return count >= min ? { run, next: j } : null;
 }
 
-// noReadonlyFold: the segment fold is skipped (used by a fold body's expansion, whose items
-// are already the folded segment — re-scanning them would nest a block inside itself and
-// recurse infinitely)
-// live: the turn is still streaming, so its current segment is handed to LiveProcess instead
-// of laying out inline (one intent row over a collapsed body).
 /** A `write` whose target is the reply channel: it renders as an OutReply card, not a tool row. */
 function isOutReplyWrite(item: ChatItem): boolean {
   return item.role === "tool" && item.name === "write" && String(item.args?.path ?? "").startsWith("out://");
@@ -413,6 +408,10 @@ function liveSegmentStart(items: ChatItem[]): number {
   return lastUser + 1;
 }
 
+/** opt.noReadonlyFold: the segment fold is skipped (used by a fold body's expansion, whose
+ *  items are already the folded segment — re-scanning them would nest a block inside itself
+ *  and recurse infinitely). opt.live: the turn is still streaming, so its current segment is
+ *  handed to LiveProcess instead of laying out inline (one intent row over a collapsed body). */
 export function renderItems(
   items: ChatItem[],
   pfx: string,

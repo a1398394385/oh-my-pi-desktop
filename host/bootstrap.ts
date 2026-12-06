@@ -193,7 +193,6 @@ export function readSdkPrompt(fileName: string): string {
   if (text === undefined) throw new Error(`unknown SDK prompt: ${fileName}`);
   return text;
 }
-// Dynamic like every SDK import here: setProfile must precede the coding-agent graph.
 export const { resolveToCwd, resolveReadPath } = await import("@oh-my-pi/pi-coding-agent/tools/path-utils");
 // propose command dispatch metadata: the out-of-band plan-approval trigger keys off
 // it exactly like the base TUI's event-controller (host/plan-approve.ts).
@@ -290,7 +289,6 @@ export const { readSSHConfigFile, addSSHHost, updateSSHHost, removeSSHHost, vali
 );
 export const { reset: resetCapabilities } = await import("@oh-my-pi/pi-coding-agent/capability");
 export const { sanitizeHostName, buildSshTarget } = await import("@oh-my-pi/pi-coding-agent/ssh/utils");
-// Dynamic like every binding in this file: setProfile() must run first (see file header).
 export const { quotePosixArgument } = await import("@oh-my-pi/pi-coding-agent/utils/shell-quote");
 // Voice conversation (dictation + model management): the STTController
 // coordinates native microphone capture with transcription; the downloader

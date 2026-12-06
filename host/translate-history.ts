@@ -253,7 +253,7 @@ export function entriesToTranscript(entries: any[], sessionPath?: string): Trans
     if (role === "developer" && msg.synthetic === true) {
       const plan = approvedPlanBody(content);
       if (plan !== undefined) {
-        finalizeRun(); // The approved plan opens the execution turn, same as a user prompt
+        finalizeRun();
         out.push({ role: "user", text: stripDcpTags(plan), entryId: e.id, ts });
         run = { items: [], usage: null, startMs: ts, endMs: ts };
         continue;
@@ -290,7 +290,7 @@ export function entriesToTranscript(entries: any[], sessionPath?: string): Trans
         }
       }
       if (!isJunkPlaceholderText(text) || images.length > 0) {
-        finalizeRun(); // Valid user input opens a new turn
+        finalizeRun();
         const marker = pendingDelivery ?? ledgerMarkers?.get(text.trim()) ?? null;
         out.push({
           role: "user",

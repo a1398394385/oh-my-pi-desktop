@@ -1,9 +1,7 @@
-// Session stats bar: a permanent row under the composer dock showing session-wide
-// cache hit rate / input / output / cache read / cache write / cost / active time /
-// token speed / average time to first token.
-// Data is pushed by the host while a turn is running (at each model-turn end / each tool
-// end) and when loading a session, via session_stats frames landing on the session object's
-// stats field (see store.js); no on-demand hover requests.
+// Session stats bar: a permanent row under the composer dock showing session-wide cache hit rate /
+// token counts / cost / active time / token speed / TTFT. The host pushes session_stats frames at
+// each model-turn or tool end and when loading a session (they land on the session's stats field),
+// so the bar never issues on-demand requests.
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { useAppStore, fmtTokens, fmtDurationMs } from "../../store";
 import { motionEnabled } from "../../shell";
@@ -23,8 +21,7 @@ function fmtTtft(ms: number | null | undefined): string {
 
 export default function SessionStatsBar() {
   const { t } = useTranslation();
-  // Current session subscription: session_stats frames go through updateSession swapping
-  // the session reference, so the selector picks them up
+  // session_stats frames arrive through updateSession, which swaps the session reference
   const session = useAppStore((s) => (s.activePath ? s.openSessions.get(s.activePath) : undefined));
   const activePath = useAppStore((s) => s.activePath);
   const narrow = useAppStore((s) => s.narrow);
@@ -33,13 +30,12 @@ export default function SessionStatsBar() {
   const mobileStatsBar = useAppStore((s) => s.hostSettings?.remote?.mobileStatsBar === true);
   const st = session?.stats;
   const streaming = session?.streaming === true;
-  // Repaint 4x per second while the session runs: token frames only arrive at
-  // model-turn / tool boundaries, so a long streaming answer would otherwise
-  // freeze the active-time figure. A 1s interval both misaligns with the
-  // frame's extrapolation phase (Math.round then stalls/double-steps whole
-  // seconds) and gets compressed/skipped when streaming redraws block the main
-  // thread — same lesson as WorkLine's WorkSec. The frame's own statsAt is the
-  // baseline, so the extrapolated value stays accurate across frames.
+  // Repaint 4x per second while the session runs: token frames only arrive at model-turn / tool
+  // boundaries, so a long streaming answer would otherwise freeze the active-time figure. A 1s
+  // interval both misaligns with the frame's extrapolation phase (Math.round then stalls or
+  // double-steps whole seconds) and gets compressed or skipped when streaming redraws block the
+  // main thread — same lesson as WorkLine's WorkSec. The frame's own statsAt is the baseline, so
+  // the extrapolated value stays accurate across frames.
   const [, tick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!streaming) return;
@@ -86,7 +82,7 @@ export default function SessionStatsBar() {
     const id = setTimeout(() => setSwap((s) => ({ ...s, prev: null })), 320); // slightly past the 300ms slide
     return () => clearTimeout(id);
   }, [swap.prev]);
-  if (narrow && !mobileStatsBar) return null; // phone default: hidden (remote settings toggle)
+  if (narrow && !mobileStatsBar) return null;
   // No stats yet (before the first turn ends / while loading): keep the bar element so its
   // reserved line (composer.css `.stats-bar:empty::after`) holds the dock above in place.
   if (!st) return <div className="stats-bar" id="statsBar" aria-hidden="true" />;
@@ -105,12 +101,11 @@ export default function SessionStatsBar() {
   // are no longer in the store while the host still reports their spend — from dropping the
   // total below the host's own figure.
   const totalCost = cost + subCost - Math.min(subCost, st.subagentCost ?? 0);
-  // Desktop keeps the original single line (same width-driven trimming as before). Narrow
-  // phones split it into two fixed rows: the top one carries the three cache/token groups
-  // (cache hit + breaks, cache read/write, input/output), the bottom one the remaining three
-  // (cost, TTFT + token speed, active time + compactions).
-  // Each metric is a line-style icon standing in for what used to be a text label
-  // (TUI status-line convention); the label survives as the hover tooltip.
+  // Desktop keeps the single line (width-driven trimming); narrow phones split it into two fixed
+  // rows: cache hit/breaks, cache read/write and in/out on top, cost, TTFT/speed and
+  // active time/compactions below.
+  // Each metric is a line-style icon standing in for the text label (TUI status-line convention);
+  // the label survives as the hover tooltip.
   type Part = { icon: string; tip: string; v: string; cls?: string; extra?: ReactNode };
   const cacheHitPart: Part = {
     icon: "database",
@@ -142,8 +137,6 @@ export default function SessionStatsBar() {
   // chain). Its cacheRead drop is deliberately not counted as a cache break
   // (host/session-snapshot.ts countCacheBreaks), so this is where that loss is accounted for.
   const compactionsPart: Part = { icon: "compress", tip: t("chat.statsCompactions"), v: String(st.compactions) };
-  // Desktop groups: cache used/breaks | cache read/write | in/out | cost | TTFT/speed |
-  // active time/compactions
   const desktopGroups: Part[][] = [
     [cacheHitPart],
     [cacheReadPart, cacheWritePart],
@@ -152,8 +145,6 @@ export default function SessionStatsBar() {
     [ttftPart, speedPart],
     [durationPart, compactionsPart],
   ];
-  // Narrow rows: top = cache used/breaks / cache read/write / in/out;
-  // bottom = cost / TTFT + speed / active time + compactions.
   const tokenGroups: Part[][] = [
     [cacheHitPart],
     [cacheReadPart, cacheWritePart],
@@ -181,8 +172,7 @@ export default function SessionStatsBar() {
     <div className={"sb-row " + row}>{gs.map(renderGroup)}</div>
   );
 
-  // Both layers share one grid cell (composer.css). The notice text outlives `miss`
-  // (lastMiss) so the exit leg slides out with its text, not an empty strip.
+  // Both layers share one grid cell (composer.css).
   const missData = miss ?? lastMiss.current;
   const statsNode = narrow ? (
     <>

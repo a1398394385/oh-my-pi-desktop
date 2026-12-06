@@ -14,7 +14,6 @@ export function WorkSec() {
     return cur?.turnStartAt ? Math.floor((Date.now() - cur.turnStartAt) / 1000) : 0;
   });
   useEffect(() => {
-    // renamed from `t` to avoid shadowing the i18n t() import
     const timer = setInterval(() => {
       const s = activeOpen();
       if (s?.turnStartAt) setSec(Math.floor((Date.now() - s.turnStartAt) / 1000));

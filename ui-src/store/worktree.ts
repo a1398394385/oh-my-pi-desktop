@@ -67,7 +67,6 @@ const CREATE_SESSION_TIMEOUT_MS = 11 * 60_000;
 let seq = 0;
 const pending = new Map<number, Pending>();
 
-/** Send one worktree_* request and resolve with its reply frame (rejects on timeout / no ws). */
 async function worktreeRequest(payload: { type: string; [key: string]: unknown }, timeoutMs = TIMEOUT_MS): Promise<WorktreeReplyFrame> {
   const st = useAppStore.getState();
   if (!st.ws || st.ws.readyState !== 1) throw new Error(t("worktree.notConnected"));

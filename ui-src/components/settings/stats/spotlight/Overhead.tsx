@@ -12,7 +12,6 @@ import type { SpotlightDashboardStats, SpotlightOverhead } from "../types";
 import { Badge, Card, EmptyState, errorRateTone, Stat, StatGrid } from "../ui";
 import { formatShare } from "./meta";
 
-/** p50 with p90 beside it, dim; `–` when there is no sample. */
 function Percentiles({ p50, p90 }: { p50: number | null; p90: number | null }): ReactNode {
   if (p50 === null || !Number.isFinite(p50)) return "–";
   return (

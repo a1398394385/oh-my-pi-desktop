@@ -1,13 +1,9 @@
-// Right panel: tab head at the very top (ZCode Side Pane style: left overview popover / middle
-// equal-width draggable tabs / right add button) + panel body. Migrated from ui/right.js (the
-// old top logo toolbar removed, tab bar pinned to top). The open-tab list and active tab live
-// in the store (ordered rightTabs / rightTab), subscribed via selectors here; tab management is
-// in ./right/tabs.js (shared by all pages), re-exported here to preserve the existing export surface.
-// Contract: data subscribed via useAppStore selectors (current session / rightTab /
-// selectedFile etc.), writes go through setBump and existing functions; the three detail pages
-// (gitdiff file / file view / subagent) keep the finalized skeleton:
-// #rightBody gets the detail class, fixed rb-head + scrolling rb-scroll (style.css
-// #rightBody.detail rules).
+// Right panel: tab head (left overview popover / middle equal-width draggable tabs / right add
+// button) + panel body. The open-tab list and active tab live in the store (ordered rightTabs /
+// rightTab), subscribed via selectors here; tab management is in ./tabs.
+// Contract: data comes from useAppStore selectors, writes go through setBump. The three detail pages
+// (gitdiff file / file view / subagent) share one skeleton: #rightBody gets the detail class, fixed
+// rb-head + scrolling rb-scroll (style.css #rightBody.detail rules).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, setBump, activeOpen, refreshGitDiff, effZoom, pathBase } from "../../../store";
@@ -38,13 +34,11 @@ import { t } from "../../../i18n";
 import type { EditorInfo } from "../../../types/frames";
 import type { FileViewState } from "../../../types/session";
 
-// Preserve the existing export surface (tab management implementation split into right/tabs.js)
+// Re-exported because other modules import tab management from this component's surface
 export { TAB_META, openRightTab, closeRightTab } from "./tabs";
 
-// Tab head hover tips: native title swapped for Radix Tooltip (popover card visuals via the
-// ui/tooltip primitive).
-// children must be a DOM element that accepts a ref (Radix Trigger injects the ref via asChild
-// as the positioning anchor)
+// Tab head hover tips use the Radix tooltip (popover card visuals) instead of native title.
+// children must be a DOM element accepting the ref Radix Trigger injects as its anchor.
 function Tip({ label, children }: { label?: string; children: ReactElement }) {
   if (!label) return children;
   return (
@@ -55,16 +49,13 @@ function Tip({ label, children }: { label?: string; children: ReactElement }) {
   );
 }
 
-// Tab strip title: terminal tabs are numbered by their position, so closing one renumbers
-// the rest; every other tab resolves its i18n label from TAB_META. The files tab shows the
-// open file's name instead of the static label (ZCode parity); a null fileView falls back.
+// Terminal numbers come from the tab id, so a terminal keeps its title when another tab closes.
 function tabTitle(name: string, fv?: FileViewState | null): string {
   if (name === "file" && fv?.path) return pathBase(fv.path);
   if (!isTerminalTab(name)) return t(tabMeta(name)!.label);
   return t("misc.terminalTab", { n: terminalTabNumber(name) });
 }
 
-// "Recently closed" relative time: just now / N min ago / N h ago / N days ago
 function closedAgo(at: number): string {
   const m = Math.floor((Date.now() - at) / 60000);
   if (m < 1) return t("right.closedNow");
@@ -74,10 +65,8 @@ function closedAgo(at: number): string {
   return t("right.closedDay", { n: Math.floor(h / 24) });
 }
 
-// Tab overview popover: search box + open tabs (click to switch / close per item) + recently
-// closed (click to reopen).
-// Reuses the .menu popover visuals; coordinates use sp-head-relative positioning (absolute
-// scales with the panel zoom without misplacement).
+// Reuses the .menu popover visuals; the sp-head-relative absolute positioning keeps it aligned
+// when the panel is zoomed.
 function TabOverview({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const rightTabs = useAppStore((st) => st.rightTabs);
@@ -144,8 +133,7 @@ function TabOverview({ onClose }: { onClose: () => void }) {
   );
 }
 
-// "Add" menu: lists every openable tab (opened ones checkmarked, git-only entries grayed when
-// not a git repo)
+// Lists every openable tab: opened ones checkmarked, git-only entries grayed outside a git repo
 function AddTabMenu({
   isGit,
   menuLeft,
@@ -196,11 +184,10 @@ function AddTabMenu({
   );
 }
 
-// Single tab: equal-width flex, pointer-based reorder, hover-only close button,
-// middle-click close. Auto tabs (the Agent Hub linkage) have no close affordance — their
-// lifecycle is tied to the hub.
-// Pointer events, not HTML5 drag: tauri.conf.json enables dragDropEnabled (native file
-// drop needs it), and once Tauri owns drag & drop the webview emits no HTML5 drag events.
+// Equal-width flex tab with hover-only close and middle-click close. Auto tabs (the Agent Hub
+// linkage) have no close affordance — their lifecycle is tied to the hub.
+// Pointer events, not HTML5 drag: tauri.conf.json enables dragDropEnabled (native file drop needs
+// it), and once Tauri owns drag & drop the webview emits no HTML5 drag events.
 function TabButton({
   name,
   on,
@@ -220,7 +207,6 @@ function TabButton({
 }) {
   const { t } = useTranslation();
   const auto = AUTO_TABS.has(name);
-  // The files tab title follows the open file; other tabs keep their static label
   const fv = useAppStore((st) => (name === "file" ? st.fileView : null));
   return (
     <button
@@ -256,10 +242,10 @@ function TabButton({
 
 export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
   const { t } = useTranslation();
-  // Current session + all scattered right-panel fields subscribed per field (openRightTab etc.
-  // don't bump _v; field subscriptions drive re-render)
+  // Per-field subscriptions: openRightTab and friends don't bump _v, so field changes are what
+  // re-renders this panel
   const s = useAppStore((st) => (st.activePath ? st.openSessions.get(st.activePath) : undefined));
-  const rightTabs = useAppStore((st) => st.rightTabs); // tab list lives in the store: field subscription drives re-render
+  const rightTabs = useAppStore((st) => st.rightTabs);
   const rightTab = useAppStore((st) => st.rightTab);
   const selectedFile = useAppStore((st) => st.selectedFile);
   const fileView = useAppStore((st) => st.fileView);
@@ -282,8 +268,8 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
   const addBtnRef = useRef<HTMLButtonElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [menuLeft, setMenuLeft] = useState<number | undefined>(undefined);
-  // Pointer tab reorder state (see TabButton): source tab held from pointerdown until the
-  // pointer is released, target highlighted on hover.
+  // Pointer reorder state: the source tab stays held from pointerdown until pointerup, the hover
+  // target gets the drag-over class
   const [dragFrom, setDragFrom] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
   const endTabDrag = (over: string) => {
@@ -384,7 +370,7 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
     (rightTab === "subagent" && !!selectedSubagent && !!s?.subagents?.has(selectedSubagent));
   let body;
   if (rightTab === "hub") body = <HubDetailPage />;
-  else if (rightTab === null) body = <StartPage />; // all tabs closed: centered start page
+  else if (rightTab === null) body = <StartPage />;
   else if (rightTab === "gitdiff") body = <GitDiffPage />;
   else if (rightTab === "bgcmd") body = <BgCmdPage />;
   else if (rightTab === "file") body = <FilePage />;
@@ -492,8 +478,8 @@ export default function RightPanel({ collapsed }: { collapsed?: boolean }) {
     </div>
   );
   return (
-    // Provider scoped locally to the right panel (App.tsx untouched; the coordinator handles
-    // the global layer); 400ms delay approximates the native title feel
+    // Provider scoped locally to the right panel; the coordinator owns the global layer. 400ms
+    // approximates the native title tooltip feel.
     <TooltipProvider delayDuration={400}>
     <aside id="right" className={collapsed ? "collapsed" : ""}>
       <div id="sidepanel">

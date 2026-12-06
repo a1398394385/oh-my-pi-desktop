@@ -612,9 +612,9 @@ export type UiEvent =
   | { kind: "ttsr"; rules: TtsrRule[] } // a TTSR rewind injected these rules here (read-only row; base event ttsr_triggered)
   | { kind: "run_changes"; entryId: string; files: RunChangeFile[] } // run-final file-change card, anchored to the run-tail assistant entry; re-sent after a revert with the reverted flags updated
   | { kind: "error"; text: string } // provider/request failure (quota, auth, transport): rendered as a standalone row
-  | { kind: "notice"; level: "info" | "warning" | "error"; message: string; source?: string }
+  | { kind: "notice"; level: "info" | "warning" | "error"; message: string; source?: string } // base UI-only notice (e.g. the xd:// mount hint): never persisted, never in the model context — the UI shows a session-scoped transient
   | { kind: "assistant_rerender"; ts: number; block: number; text: string } // an extension re-drew one reply block (ctx.ui.rerenderMessage)
-  | { kind: "prediction"; choices: string[] }; // composer predictions (host/prediction.ts): ghost candidates, most likely first; empty clears // base UI-only notice (e.g. the xd:// mount hint): never persisted, never in the model context — the UI shows a session-scoped transient
+  | { kind: "prediction"; choices: string[] }; // composer predictions (host/prediction.ts): ghost candidates, most likely first; empty clears
 
 /** Whole-session stats (expanded fields of the session_stats frame, host/session-lifecycle.ts buildSessionStats) */
 export interface SessionStatsPayload {

@@ -74,7 +74,6 @@ export function readHooksEnabled(): boolean {
   return readDesktopSection("hooks").enabled === true;
 }
 
-/** Write hooks.enabled back. */
 export async function writeHooksEnabled(enabled: boolean): Promise<void> {
   // mkdir-first stays here: a fresh profile's agent dir may not exist yet and
   // the shared writer does not create parent directories.
@@ -88,7 +87,6 @@ export function readPluginsEnabled(): boolean {
   return readDesktopSection("plugins").enabled === true;
 }
 
-/** Write plugins.enabled back. */
 export async function writePluginsEnabled(enabled: boolean): Promise<void> {
   // Same mkdir-first reason as writeHooksEnabled.
   const dir = path.dirname(H.desktopProjectsPath);
@@ -155,7 +153,6 @@ async function listInstalledPluginRows(
       candidates.push(e.name);
       continue;
     }
-    // scope dir (@scope): collect its package children one level down
     try {
       const kids = await readdir(path.join(root, "node_modules", e.name), { withFileTypes: true });
       for (const k of kids) if (k.isDirectory() || k.isSymbolicLink()) candidates.push(`${e.name}/${k.name}`);
@@ -175,7 +172,7 @@ async function listInstalledPluginRows(
         return null; // unreadable / missing package.json — the base skips these too
       }
       const manifest = manifestPkg.omp || manifestPkg.pi;
-      if (!manifest) return null; // not an omp plugin
+      if (!manifest) return null;
       let realPath: string | undefined;
       try {
         realPath = await realpath(pkgPath); // marketplace installs symlink into node_modules; extension-center entry paths use the resolved root
@@ -367,7 +364,6 @@ async function scanPluginContents(pkgPath: string, manifest: PluginManifestLike)
     push("skills", { name: d.name, description: await markdownDescription(skillMd) });
   }
 
-  // commands/*.md and prompts/*.md: file name is the command/prompt name
   for (const f of await readDirSafe(path.join(pkgPath, "commands"))) {
     if (!f.isFile() || !f.name.endsWith(".md") || f.name.startsWith(".")) continue;
     push("commands", { name: f.name.slice(0, -".md".length) });
@@ -377,7 +373,6 @@ async function scanPluginContents(pkgPath: string, manifest: PluginManifestLike)
     push("prompts", { name: f.name.slice(0, -".md".length) });
   }
 
-  // rules/*.{md,mdc}
   for (const f of await readDirSafe(path.join(pkgPath, "rules"))) {
     const ext = path.extname(f.name).slice(1);
     if (!f.isFile() || !PLUGIN_RULE_EXTENSIONS[ext] || f.name.startsWith(".")) continue;

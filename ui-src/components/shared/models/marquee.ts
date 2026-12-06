@@ -15,7 +15,7 @@ export function armMarquee(e: ReactMouseEvent, nameSel = ".mi-name") {
   if (!cell) return;
   const over = cell.clientWidth - cell.scrollWidth;
   cell.style.setProperty("--mq", Math.min(0, over) + "px");
-  // Two seconds floor: a barely-clipped tail still needs a perceptible sweep...
+  // Two seconds floor: a barely-clipped tail still needs a perceptible sweep.
   cell.style.setProperty("--mq-t", Math.max(2, -over / MARQUEE_PX_PER_S).toFixed(2) + "s");
   cell.classList.toggle("mq", over < 0);
 }

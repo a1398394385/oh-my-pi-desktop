@@ -1,7 +1,5 @@
-// File page: empty state is the current project's file tree (lazily loaded one level per
-// expand); clicking a file enters the detail
-// (read_file for whole files / read_image for image previews; fp-title title bar pinned +
-// rb-head actions + scrolling rb-scroll skeleton).
+// File page: the empty state is the project's file tree (one level loaded per expand); clicking a
+// file enters the detail (read_file for text, read_image for image previews).
 import { flushSync, createPortal } from "react-dom";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
@@ -27,9 +25,8 @@ const MD_VIEW_RE = /\.(md|markdown)$/i;
 // Above this size streamdown rendering janks the panel; the file stays in source view
 const MD_PREVIEW_MAX_CHARS = 300_000;
 
-// File page shell (ZCode two-pane parity): content pane (title bar + empty hint / opened file)
-// on the left, persistent navigation pane (search + root row + tree) on the right, draggable
-// splitter between. Nav width and collapse state are pure UI prefs persisted to localStorage.
+// Two-pane shell (ZCode parity): content pane on the left, persistent navigation pane (search +
+// root row + tree) on the right, draggable splitter between.
 const NAV_PCT_KEY = "omp-file-nav-pct";
 const NAV_COLLAPSED_KEY = "omp-file-nav-collapsed";
 // Share of the panes box, not pixels: the pane is user-resizable, and a stored pixel width
@@ -216,10 +213,8 @@ function FvEmpty() {
   );
 }
 
-// More menu on the project row / the back-to-tree row: open the target in an app that handles this
-// file type (host asks Launch Services on macOS, so the list depends on the path), or copy its
-// absolute / relative path. Relative paths are taken against the session project root, so the row's
-// own dir yields ".". Fallback glyphs cover entries whose icon could not be resolved.
+// Launch Services resolves the open-with list per path on macOS (hence the per-target query);
+// relative paths are taken against the session project root, so the row's own dir yields ".".
 const FALLBACK_ICON: Record<NonNullable<EditorInfo["kind"]>, string> = {
   fileManager: "folderOpen",
   editor: "code",
@@ -477,10 +472,8 @@ function FileMoreMenu({ target, root, mdView, file, trigger = "dots" }: {
   );
 }
 
-// Navigation pane: search box on top, then the project root row (more / refresh),
-// then the tree — or the flat search results while a query is active (ZCode behavior).
 // Results come from list_files (host fuzzyFind, the composer @-mention engine) tagged
-// target:"fileTab" so the reply lands in rightState.fileSearch instead of the composer list.
+// target:"fileTab", so the reply lands in rightState.fileSearch instead of the composer list.
 function FileNav() {
   const { t } = useTranslation();
   const s = useAppStore((st) => (st.activePath ? st.openSessions.get(st.activePath) : undefined));
@@ -510,7 +503,6 @@ function FileNav() {
   }
   const kw = q.trim();
   const results = kw && fileSearch && fileSearch.reqId === reqId ? fileSearch.matches : null;
-  // Directory hit: expand its whole chain in the tree and drop back to the tree view
   const openDir = (rel: string) => {
     useAppStore.setState((st) => {
       const fileTreeExpanded = new Set(st.rightState.fileTreeExpanded);
@@ -603,16 +595,15 @@ function FileNav() {
   );
 }
 
-// Single-level render: send list_dir on cache miss (pending set prevents duplicates; the
-// dir_list reply lands in the store cache)
+// list_dir on cache miss; the pending set prevents duplicate requests, and the dir_list
+// reply lands in the store cache
 function FileTreeLevel({ dirPath, depth }: { dirPath: string; depth: number }) {
   const { t } = useTranslation();
   const rightState = useAppStore((s) => s.rightState);
   const entries = rightState.fileTreeDirs.get(dirPath);
-  // The list_dir request formerly in the render body moved into an effect; dedup and cache-hit
-  // reads use getState (state may have advanced between render and effect). `entries` is a
-  // dependency because refreshTree clears the cache without remounting this level — keyed on
-  // dirPath alone the level would sit on "loading" forever after a refresh.
+  // Dedup and cache-hit reads use getState (state may have advanced between render and effect).
+  // `entries` is a dependency because refreshTree clears the cache without remounting this level —
+  // keyed on dirPath alone the level would sit on "loading" forever after a refresh.
   useEffect(() => {
     const rs = useAppStore.getState().rightState;
     if (rs.fileTreeDirs.get(dirPath) !== undefined) return;
@@ -674,8 +665,7 @@ function FileTreeLevel({ dirPath, depth }: { dirPath: string; depth: number }) {
   );
 }
 
-// Click a file: images branch to read_image for preview (host 8MB cap + extension
-// whitelist), everything else sends read_file
+// Images go through read_image: the host enforces an 8MB cap and an extension whitelist
 function openFileView(full: string) {
   if (IMAGE_EXTS[full.split(".").pop()?.toLowerCase() ?? ""]) {
     openImageFileView(full);
@@ -685,16 +675,13 @@ function openFileView(full: string) {
   }
 }
 
-// Image file view: renders immediately, the read_image reply fills rightState.imageContent.
 // Shared with the message stream (read rows / inline image chips in markdown).
 export function openImageFileView(full: string) {
   setBump({ fileView: { path: full, text: "", startLine: 1, lineNumbers: null, reqRange: null, image: true }, fileViewPending: full });
   send({ type: "read_image", path: full });
 }
 
-// File actions shown in the page title bar: one "Open" pill that reveals the whole menu (open-with
-// list, reveal in the file manager, save-as, path copy, markdown mode). It sits in the title bar
-// instead of a detail header row, so the detail itself carries no title.
+// Sits in the page title bar instead of a detail header row, so the detail itself carries no title.
 function FileTabActions() {
   const fv = useAppStore((s) => s.fileView);
   const cwd = useAppStore((st) => (st.activePath ? st.openSessions.get(st.activePath)?.cwd : undefined));
@@ -712,19 +699,16 @@ function FileTabActions() {
   );
 }
 
-// File detail: render the read content first, switch to the whole file after the read_file
-// reply (request-range line highlighting + start line scrolled to top). Header-free: the path
-// lives in the page title bar, the actions in the tab head.
+// Header-free: the path lives in the page title bar, the actions in the tab head.
 function FvDetail() {
   const { t } = useTranslation();
-  const fv = useAppStore((s) => s.fileView)!; // assertion: FilePage's entry if (fileView) already guards, same as the original
+  const fv = useAppStore((s) => s.fileView)!; // assertion: FilePage's entry `if (fileView)` already guards
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const isMd = MD_VIEW_RE.test(fv.path);
   // Markdown opens in rendered preview (ZCode parity); the picked mode travels with the view
   // state, so a non-md file never inherits a stale toggle
   const mdPreview = fv.mdPreview ?? isMd;
   const previewable = isMd && (fv.text ?? "").length <= MD_PREVIEW_MAX_CHARS;
-  // Once the whole file is ready, scroll the request range's start line to the top of the view
   useEffect(() => {
     if (!fv.full || fv.reqRange == null) return;
     bodyRef.current?.querySelector(".fv-ln.hl")?.scrollIntoView({ block: "start" });
@@ -763,7 +747,6 @@ function FvDetail() {
   }, []);
   return (
     <div className="rb-scroll">
-      {/* Image preview: rendered once the read_image reply (store puts it in rightState.imageContent) arrives */}
       {fv.image ? (
         <FvImage fv={fv} />
       ) : !fv.text && !fv.error ? (
@@ -798,13 +781,11 @@ const WINDOW_LINES = 1500;
 const BACKUP_LINES = 500;
 const RELINE_LINES = 300;
 
-// Text content: line numbers + text. Over-long whole files render as the sliding
-// window above; syntax coloring tokenizes exactly the rendered window (existing
-// HIGHLIGHT_MAX_CHARS cap applies as before). Content is already fully in memory,
-// so window moves are pure rendering — no extra requests.
+// Syntax coloring tokenizes only the rendered window; window moves are pure rendering
+// because the whole file is already in memory.
 function FvBody({ fv, bodyRef }: { fv: FileViewState; bodyRef: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation();
-  const lines = (fv.text ?? "").split("\n"); // text is always present (protocol data); the ?? "" is only a type fallback, same as the original under the protocol
+  const lines = (fv.text ?? "").split("\n"); // text is always present (protocol data); the ?? "" only satisfies the type
   if (lines[lines.length - 1] === "") lines.pop(); // a trailing newline doesn't count as a line
   const [reqStart, reqEnd] = fv.reqRange || [];
   const expandable = !!fv.full && lines.length > FILE_VIEW_MAX_LINES;
@@ -887,7 +868,6 @@ function FvBody({ fv, bodyRef }: { fv: FileViewState; bodyRef: RefObject<HTMLDiv
   );
 }
 
-// Image detail: image_content replies matched by path (over-limit/failure replies error → the error-state text shows)
 function FvImage({ fv }: { fv: FileViewState }) {
   const { t } = useTranslation();
   const ic = useAppStore((s) => s.rightState.imageContent);

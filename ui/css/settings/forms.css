@@ -1,5 +1,4 @@
-/* the toggle reuses the site-wide .tg (accent color + spring slide), see its definition on the settings page */
-/* MCP dialog form elements */
+/* MCP editor form elements, shared by the page-level editors and the provider wizard */
 .mcp-form-group {
   margin-bottom: 14px;
 }
@@ -58,7 +57,6 @@
 
 .mcp-form-textarea { resize: vertical; }
 
-/* Transport + Sharing mode row halves */
 .mcp-form-row { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 
 .mcp-form-row .mcp-form-group { margin-bottom: 14px; }

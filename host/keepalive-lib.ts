@@ -60,7 +60,6 @@ export function resolveProbeDialect(payload: unknown, api: string | undefined): 
   if (api === "anthropic-messages") return "anthropic-messages";
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "openai-completions";
   const body = payload as Record<string, unknown>;
-  // Anthropic-only request fields.
   if ("output_config" in body || "context_management" in body) return "anthropic-messages";
   // Anthropic carries the system turn in a top-level `system`; OpenAI puts it
   // inside `messages`. `max_tokens` is NOT a marker: legacy OpenAI-compatible
@@ -178,7 +177,6 @@ export function parseUsage(data: unknown): ParsedUsage {
 
 /** Best-effort usage extraction from an unexpectedly streamed (SSE) body. */
 export function parseUsageFromSse(text: string): ParsedUsage {
-  // Scan text/event-stream lines for the richest usage object seen.
   const result: ParsedUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
   const re = /"usage"\s*:\s*\{[^{}]*\}/g;
   for (const match of text.matchAll(re)) {

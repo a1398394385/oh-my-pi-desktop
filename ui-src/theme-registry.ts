@@ -1,5 +1,5 @@
-// Theme registry for omp-desktop
-// Mirrors the structure of openhanako theme-registry.ts
+// Theme registry: theme ids, display names, light/dark mode and the shiki theme each previews with.
+// Structure mirrors the openhanako theme-registry.ts this was ported from.
 
 export interface ThemeEntry {
   id: string;
@@ -9,7 +9,6 @@ export interface ThemeEntry {
 }
 
 export const THEMES: Record<string, ThemeEntry> = {
-  // Built-in themes (existing)
   dark: {
     id: 'dark',
     name: 'Dark',
@@ -23,7 +22,6 @@ export const THEMES: Record<string, ThemeEntry> = {
     shikiTheme: 'light-plus',
   },
 
-  // Four selected Openhanako themes
   midnight: {
     id: 'midnight',
     name: 'Midnight (青夜)',

@@ -5,7 +5,6 @@
 /* Group heading with the page-level add button riding the same line */
 .set-group-tt.ssh-head { display: flex; align-items: center; justify-content: space-between; }
 
-/* Editor form: the shared .frm-rows / FormRow language (css/shared/form-layout.css) */
 .ssh-form-err { font-size: var(--ui-fs-sm); color: var(--err); }
 
 /* Probe verdict at the card foot (the head carries delete/test/save) */

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import Icon from "../../../Icon";
 import { sendSubagentControl } from "./hubExt";
 
-/** Stop / open button pair (rendered only while the agent streams; clicks never select the row) */
+/** Stop / open button pair (clicks never select the row) */
 export function SubControls({ sessionId, agentId, onOpen }: { sessionId: string; agentId: string; onOpen: () => void }) {
   const { t } = useTranslation();
   return (

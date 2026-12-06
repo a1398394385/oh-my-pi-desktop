@@ -214,7 +214,7 @@ export const settingsPageZh = {
     previewDarkTag: "深色",
     previewActive: "当前生效",
   },
-  // ---- Services page (ServicesPage.tsx): search / roles / keys / voice ----
+  // ---- Services page (ServicesPage.tsx): web search / judge / image / keys ----
   cap: {
     keysDesc: "给单个引擎单独填 key，也可以只靠环境变量；没填的引擎选中后仍会退回内置优先级链。",
     keyConfigured: "密钥已配置（存储凭证或环境变量）",
@@ -776,7 +776,6 @@ export const settingsPageZh = {
     userLevel: "用户级",
     builtinTag: "内置",
     newPlaceholder: "新 agent 名称",
-    // Creation form window (AgentCreateWindow)
     form: {
       newTitle: "新建子智能体",
       newSub: "填写名称、工具和系统提示词，保存后返回列表。",
@@ -2054,7 +2053,6 @@ export const settingsPageZh = {
     offToast: "已关闭插件与扩展发现，新建会话生效",
     configGroup: "配置项",
     installedGroup: "已安装插件",
-    // Scope count line beside the Profile/project dropdown
     scopeCount: "已安装 {{count}}",
     installBtn: "安装插件",
     installLabel: "插件包",

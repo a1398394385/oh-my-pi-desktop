@@ -1,13 +1,10 @@
-// Message rail: the vertical tick bar on the left of the main chat area, one tick per user
-// message; whichever tick the pointer's Gaussian peak currently lands on is the one that
-// shows its message card (popped 150ms after the peak settles, so passing through stays quiet).
-// Independently of the pointer, the user message currently pinned at the stream top keeps
-// its own tick lit (paintRailPins); the width mountain stays pointer-driven.
-// Migrated from buildMsgRail/paintRailAt/showRailPop in ui/ringpop.js — tick positioning
-// relies on getBoundingClientRect measuring the actual layout, and the interactions
-// (mousemove continuous peaks / peak grace-period popcard / click-to-scroll) rely on
-// imperative listeners, so the imperative implementation is kept wholesale inside a
-// useLayoutEffect (done before paint, no flicker).
+// Message rail: the vertical tick bar left of the main chat area, one tick per user message;
+// the tick under the pointer's Gaussian peak shows its message card (popped 150ms after the peak
+// settles, so passing through stays quiet). The user message pinned at the stream top keeps its
+// own tick lit (paintRailPins); the width mountain stays pointer-driven.
+// Positioning relies on getBoundingClientRect and the interactions (continuous peaks, grace-period
+// popcard, click-to-scroll) on imperative listeners, so the imperative implementation from
+// ui/ringpop.js is kept wholesale inside a useLayoutEffect (before paint, no flicker).
 import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import type { MouseEvent as ReactMouseEvent, RefObject } from "react";
 import type { RailEntry } from "./chat-types";
@@ -17,7 +14,7 @@ import { effZoom } from "../../store";
 import { onSpectrum, SPECTRUM_BANDS } from "./railAudio";
 import { t } from "../../i18n";
 
-// Maps rail roles to i18n keys; resolved via t() at popup time (language switch remounts the tree).
+// Rail roles → i18n keys, resolved at popup time (a language switch remounts the tree).
 const RAIL_ROLE_LABEL: Record<string, string> = { user: "chat.roleUser", assistant: "chat.roleAssistant", thinking: "chat.thinking", tool: "chat.roleTool", meta: "chat.roleSystem", err: "chat.railError", bash: "chat.railCommand" };
 const RAIL_SNIPPET_LEN = 280;
 const RAIL_W_BASE = 12.5; // default tick length in CSS px (the UI zoom multiplies it along with everything else: #main carries the zoom)
@@ -27,53 +24,52 @@ const RAIL_PITCH = 11.25; // fixed gap between adjacent ticks: the pitch never s
 const RAIL_TICK_H = 1.95; // tick line thickness (130% of a 1.5px hairline)
 const RAIL_BOX_RATIO = 4 / 6; // rail viewport = this share of the stream's visible height, centred
 
-// Module-level rail state (tick elements are fully rebuilt by the effect; references do not follow React renders)
-let railPopEl: HTMLDivElement | null = null; // the currently popped message card
-let railHovering = false; // while the pointer is near the rail, redraws do not rebuild ticks ("discard on move-away" strategy)
+// Module-level rail state: the effect rebuilds every tick node, so references do not follow
+// React renders.
+let railPopEl: HTMLDivElement | null = null;
+let railHovering = false; // near the rail: redraws do not rebuild ticks ("discard on move-away")
 let railLeaveTimer: TimerHandle | undefined; // rail→card gap grace timer
 let railPopTimer: TimerHandle | undefined; // peak dwell timer (pop only after the peak stays put for 150ms)
-let railPopIdx = -1; // tick index owning the popped / pending card
-let railTotal = 0; // total tick count (denominator of the card's "n / total")
-let railSessionId: string | null = null; // session the ticks were drawn for; switching sessions forces rebuild and card dismissal
-let railTicks: HTMLDivElement[] = []; // current tick elements (continuous peaks computed per tick from mouse Y vs tick center)
-let railTickCY: number[] = []; // tick centers' Y relative to the track's top (precomputed on rebuild; zero rect reads on the mousemove hot path)
-let railSpan = { top: 0, bottom: 0 }; // Y band the ticks occupy (track-relative, so its rect carries the rail's scroll); outside it the pointer counts as away
-let railPitch = 0; // vertical spacing between ticks, also the hover slop at each end
-let railHoverY = NaN; // last pointer Y (visual px) while the rail was armed; the rail's own scroll repaints from it
+let railPopIdx = -1;
+let railTotal = 0;
+let railSessionId: string | null = null; // switching sessions forces a rebuild and card dismissal
+let railTicks: HTMLDivElement[] = [];
+let railTickCY: number[] = []; // track-relative tick centers: precomputed so the mousemove hot path reads no rects
+let railSpan = { top: 0, bottom: 0 }; // track-relative band the ticks occupy (the rect carries the rail's scroll); outside it the pointer counts as away
+let railPitch = 0;
+let railHoverY = NaN; // last pointer Y (visual px) while armed; the rail's own scroll repaints from it
 interface RailTickMeta { entry: RailEntry; idx: number; tick: HTMLDivElement; pinEl: Element; topDoc: number }
-let railTickMeta: RailTickMeta[] = []; // per-tick card payload, index-aligned with railTicks (anchors not yet mounted are skipped on both)
-let railSig: string | null = null; // user-message keys + scrollport height of the last rebuild; equal → ticks are still geometrically valid
+let railTickMeta: RailTickMeta[] = []; // index-aligned with railTicks; anchors not yet mounted are skipped on both
+let railSig: string | null = null; // keys + scrollport height of the last rebuild; equal → ticks still geometrically valid
 
-// Tick sizes are plain CSS px, same as the rest of the UI. They used to be defined in
-// physical screen pixels (value / devicePixelRatio), which kept the physical thickness
-// constant across displays but doubled the rail's size relative to the UI on 1x displays
-// (fonts don't scale with dpr); the values below are the old Retina (dpr=2) rendering.
+// Tick sizes are plain CSS px, like the rest of the UI. They were once physical screen pixels
+// (value / devicePixelRatio), which kept the physical thickness constant across displays but
+// doubled the rail's size relative to the UI on 1x displays (fonts don't scale with dpr); the
+// values below are the old Retina (dpr=2) rendering.
 
-// Single writer for tick widths: the music term when a capture is running, the
-// pointer's Gaussian term otherwise. Both live in parallel arrays so either
-// input can change without the other recomputing from scratch.
-// While music drives the rail the pointer only brightens the nearest tick
-// (.on) and pops its card — driving widths too made the two fight, and the
-// music froze the moment the pointer parked anywhere near the rail.
+// Single writer for tick widths: the music term when a capture runs, the pointer's Gaussian term
+// otherwise. Both live in parallel arrays so either input can change without the other
+// recomputing. While music drives the rail the pointer only brightens the nearest tick (.on) and
+// pops its card — driving widths too made the two fight and froze the music whenever the pointer
+// parked near the rail.
 const RAIL_W_MUSIC = 2.2; // extra length multiplier at full band energy (bass at the rail's top, treble at the bottom)
 // Measured band energy hovers around 0.6 on typical music and only dips near 0.15
 // in quiet passages, so feeding it raw left every tick permanently near its max.
 // Subtracting this floor remaps the useful range onto 0..1: quiet passages fall
 // back to the resting length, hits reach the full stretch.
 const RAIL_MUSIC_FLOOR = 0.32;
-// A capture keeps streaming frames while nothing is playing (normalized bands sit at
-// zero: the Rust analyzer subtracts its noise floor). Below this the stream carries
-// silence, not music — the pointer must keep owning the widths, or the rail freezes
-// flat and the hover mountain never appears.
+// A capture keeps streaming frames while nothing plays (normalized bands sit at zero: the Rust
+// analyzer subtracts its noise floor). Below this the stream carries silence, not music — the
+// pointer must keep owning the widths, or the rail freezes flat and the hover mountain never
+// appears.
 const RAIL_MUSIC_SILENT = 0.02;
-let railGain = new Float32Array(0); // per-tick pointer gain (1 = untouched)
-let railMusicGain = new Float32Array(0); // per-tick band energy, floor-remapped to 0..1
-let railMusicActive = false; // a capture is streaming frames
+let railGain = new Float32Array(0);
+let railMusicGain = new Float32Array(0);
+let railMusicActive = false;
 
-// Music mode paints each tick with one stop of the brand gradient (--brand-1 at the
-// rail's top → --brand-4 at the bottom, the same ramp as the welcome title). Colors
-// resolve from the CSS vars so light/dark themes stay in sync; recomputed only when
-// --brand-1 or the tick count changes (theme switch swaps all four values).
+// Music mode paints each tick with one stop of the brand gradient (--brand-1 at the rail's top →
+// --brand-4 at the bottom, the same ramp as the welcome title). Colors resolve from the CSS vars
+// so light/dark themes stay in sync; recomputed only when --brand-1 or the tick count changes.
 let railColorsKey = ""; // "--brand-1|tickCount" the cached colors were built for; empty = not colored
 let railColors: string[] = [];
 
@@ -124,9 +120,8 @@ function paintRailWidths() {
   });
 }
 
-// Continuous peaks: resolve the nearest tick (Gaussian falloff decides which
-// one, but the falloff itself is only drawn when music is NOT driving the
-// rail — see paintRailWidths). The peak top is the nearest line brightened and
+// Continuous peaks: the Gaussian falloff resolves the nearest tick, and is drawn only when music
+// is NOT driving the rail (see paintRailWidths). The peak top is the brightened nearest line and
 // owns the card.
 function paintRailAt(clientY: number, trackTop: number) {
   let best = -1;
@@ -147,9 +142,8 @@ function paintRailAt(clientY: number, trackTop: number) {
   aimRailPopAt(best);
 }
 
-// The peak tick owns the card — no pointer needs to sit on a 3px line: the tick the Gaussian
-// peak currently lands on is the one that shows its message. A peak switch drops the previous
-// card and restarts the 150ms dwell (passing through the rail never pops); staying on one peak
+// The peak tick owns the card — no pointer needs to sit on a 3px line. A peak switch drops the
+// previous card and restarts the 150ms dwell (passing through never pops); staying on one peak
 // leaves its card alone.
 function aimRailPopAt(best: number) {
   if (best < 0 || best === railPopIdx) return;
@@ -165,10 +159,9 @@ function aimRailPopAt(best: number) {
   }, 150);
 }
 
-// Pin highlight: while scrolling, the user message currently pinned at the stream top
-// (.sticky-user-wrap, position:sticky top:0) keeps its tick lit (.pin) — highlight only;
-// the width mountain stays pointer-driven (paintRailAt), and when the pinned message is
-// itself under the pointer the mountain simply forms on the lit tick.
+// Pin highlight: only the tick of the user message pinned at the stream top (.sticky-user-wrap,
+// position:sticky top:0) is lit (.pin). The width mountain stays pointer-driven (paintRailAt), so
+// a pinned message under the pointer simply forms its mountain on the lit tick.
 function paintRailPins(streamEl: HTMLDivElement) {
   if (!railTicks.length) return; // rail hidden (≤4 user messages) also clears railTicks
   const line = streamEl.getBoundingClientRect().top; // pin line = scrollport top edge (sticky top:0)
@@ -176,7 +169,7 @@ function paintRailPins(streamEl: HTMLDivElement) {
   railTickMeta.forEach((m, i) => {
     const el = m.pinEl;
     if (!el.isConnected) return; // stale after a DOM rebuild: never pin on a detached node
-    if (el.getBoundingClientRect().top - line <= 2) pin = i; // last anchor at/above the line owns the pin
+    if (el.getBoundingClientRect().top - line <= 2) pin = i;
   });
   railTicks.forEach((t, j) => t.classList.toggle("pin", j === pin));
 }
@@ -200,11 +193,11 @@ function dismissRailPop() {
   railPopTimer = undefined;
   railPopIdx = -1;
   removeRailCard();
-  clearRailProfile(); // retract the peaks while dismissing the card
+  clearRailProfile();
 }
 
-// Pop the card: 8px right of the tick, vertically centered on it, inset 8px inside the
-// viewport; fixed coordinates go through placeMenu which divides out zoom
+// Pop the card: 8px right of the tick, vertically centered, inset 8px inside the viewport; fixed
+// coordinates go through placeMenu, which divides out the zoom.
 function showRailPop(entry: RailEntry, idx: number, total: number, tick: HTMLDivElement) {
   railHovering = true;
   removeRailCard();
@@ -236,15 +229,15 @@ function showRailPop(entry: RailEntry, idx: number, total: number, tick: HTMLDiv
   placeMenu(pop, r.right + 8, Math.max(8, top));
 }
 
-// entries: { key, role, text } (collected along the traversal in items.tsx); each message is located via its data-fk anchor
+// entries come from the traversal in items.tsx; each message is located via its data-fk anchor
 export default function MsgRail({ entries, sessionId, streamRef }: { entries: RailEntry[]; sessionId: string; streamRef: RefObject<HTMLDivElement | null> }) {
   const railRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
-  // The tick layout is derived from the scrollport height (rail box + tick pitch), and the
-  // layout effect below only re-runs on a render. Dock toggles, dock-height drags and column
-  // resizes change that height without touching `entries`, so the rail would keep the old
-  // geometry — nudge a render per height change (rAF-coalesced, width-only resizes skipped).
+  // The tick layout derives from the scrollport height (rail box + tick pitch), and the layout
+  // effect below only re-runs on a render. Dock toggles, dock-height drags and column resizes
+  // change that height without touching `entries`, so the rail would keep the old geometry —
+  // nudge a render per height change (rAF-coalesced, width-only resizes skipped).
   const [, bumpRailLayout] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     const streamEl = streamRef.current;
@@ -267,10 +260,9 @@ export default function MsgRail({ entries, sessionId, streamRef }: { entries: Ra
     };
   }, [streamRef]);
 
-  // Click: send the message whose pop card is showing (the pointer's peak tick) to the
-  // top of the stream, where its sticky wrap pins it. The peak tick — not the raw DOM
-  // hit — owns the target: adjacent hit pads overlap, so the element under the pointer
-  // is ambiguous. Falls back to the Y-nearest tick when no peak is armed yet.
+  // Click: send the message whose pop card is showing (the pointer's peak tick) to the top of the
+  // stream, where its sticky wrap pins it. The peak tick — not the raw DOM hit — owns the target:
+  // adjacent hit pads overlap, so the element under the pointer is ambiguous.
   const onRailClick = (e: ReactMouseEvent) => {
     const streamEl = streamRef.current;
     const rail = railRef.current;
@@ -292,9 +284,8 @@ export default function MsgRail({ entries, sessionId, streamRef }: { entries: Ra
     streamEl.scrollTo({ top: Math.max(0, m.topDoc), behavior: "smooth" });
   };
 
-  // Rebuild ticks: after each message list / layout change (the former buildMsgRail; skipped
-  // while hovering, so a redraw does not interrupt the hover state and the running width
-  // animations)
+  // Rebuild ticks after each message list / layout change; skipped while hovering so a redraw
+  // does not interrupt the hover state and the running width animations
   useLayoutEffect(() => {
     const rail = railRef.current;
     const streamEl = streamRef.current;
@@ -305,7 +296,6 @@ export default function MsgRail({ entries, sessionId, streamRef }: { entries: Ra
       dismissRailPop();
     }
     if (userEntries.length <= 4) {
-      // With ≤ 4 user messages the rail line is not shown
       rail.hidden = true;
       if (trackRef.current) trackRef.current.innerHTML = "";
       railTicks = [];
@@ -432,14 +422,14 @@ export default function MsgRail({ entries, sessionId, streamRef }: { entries: Ra
       if (inside) {
         railHovering = true;
         railHoverY = e.clientY;
-        clearTimeout(railLeaveTimer); // slid back in from the card gap: cancel the dismissal grace period
-        paintRailAt(e.clientY, tr.top); // resolves the peak tick, which then owns the card
+        clearTimeout(railLeaveTimer);
+        paintRailAt(e.clientY, tr.top);
         return;
       }
       railHoverY = NaN;
       clearRailProfile();
       if (railPopEl) {
-        railHovering = true; // card still up: keep rebuilds locked until it dismisses (mirrors the former hover lock)
+        railHovering = true; // card still up: keep rebuilds locked until it dismisses
         clearTimeout(railLeaveTimer);
         railLeaveTimer = setTimeout(() => {
           if (railPopEl && !railPopEl.matches(":hover")) dismissRailPop();

@@ -21,23 +21,19 @@ import type {
 import type { ContextViewEntry } from "@oh-my-pi/pi-tui/chrome/context-view-model";
 import type { RpcHandler } from "./types.ts";
 
-/** Entry summaries per list page. */
 const PAGE_ENTRIES = 200;
-/** Characters per entry-body page. */
 const PAGE_CHARS = 20_000;
-/** Characters of body kept for the in-list preview. */
 const PREVIEW_CHARS = 480;
 /** Per-entry and whole-snapshot body caps; a snapshot is a transient copy, not a second transcript. */
 const ENTRY_BYTES = 256 * 1024;
 const SNAPSHOT_BYTES = 8 * 1024 * 1024;
-/** Hard entry-count cap per snapshot. */
 const MAX_ENTRIES = 2000;
 
 interface StoredEntry {
   summary: ContextViewEntrySummary;
   text: string;
   sourceMarkers: ContextViewSourceMarker[];
-  /** Lowercased label + info + path + text, built once because snapshots are immutable. */
+  /** Built once because snapshots are immutable. */
   lowered: string;
   truncated: boolean;
 }

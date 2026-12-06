@@ -1,6 +1,5 @@
-// Subagent page: the deck's crew list — pane head (crew count, grouping/density, fullscreen),
-// aggregate pulse line, status pills, then the cards. A card click swaps the list for that
-// child's sheet; the sheet's close button returns here.
+// Subagent page: the deck's crew list (pane head, aggregate pulse line, status pills, then the
+// cards). A card click swaps the list for that child's sheet; the sheet's close button returns here.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../../../Icon";
@@ -61,9 +60,8 @@ export default function SubagentPage() {
             {t("right.adComms")}
           </button>
         </span>
-        {/* Grouping toggle: one icon button whose icon names the TARGET mode — the same
-            in-place-switch convention and icon pair (orgChart/sort) as the hub's headerbar
-            toggle, parked where the old two-button segment sat. */}
+        {/* One icon button whose icon names the TARGET mode — the same in-place-switch convention
+            and icon pair (orgChart/sort) as the hub's headerbar toggle. */}
         <button
           type="button"
           className="hub-ibtn"
@@ -97,7 +95,6 @@ export default function SubagentPage() {
           </div>
           <div className="hub-list" role="listbox">
             {rows.map((row) => {
-              // Tree grouping indents by ancestry depth, so a subagent's subagent nests further
               const depth = grouping === "tree" ? treeDepth(rows, row) : 0;
               return (
                 <div key={row.id} style={depth ? { paddingLeft: depth * 14 } : undefined}>

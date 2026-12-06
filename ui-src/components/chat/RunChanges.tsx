@@ -45,7 +45,6 @@ function openRunDiff(entryId: string, path: string): void {
   useAppStore.getState().send({ type: "get_run_file_diff", sessionId: s.sessionId, entryId, path });
 }
 
-// Open the file itself in the right panel's file tab
 function openRunFile(path: string): void {
   expandRightPanel("file", {
     fileView: { path, text: "", startLine: 1, lineNumbers: null, reqRange: null },
@@ -56,13 +55,14 @@ function openRunFile(path: string): void {
 
 export default function RunChanges({ entryId, changes }: { entryId?: string; changes: RunChangeFile[] }) {
   const [open, setOpen] = useState(false);
-  // Path whose "open with" popover is showing; one popover per card, anchored to its chevron
+  // Holds the path whose "open with" popover is showing: one popover per card, anchored to its
+  // chevron
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const menuAnchor = useRef<HTMLButtonElement | null>(null);
   // Path with a revert in flight (the button stays disabled until the host answers)
   const [pending, setPending] = useState<string | null>(null);
-  // items is a fresh array per store update (updateSession slices), so this fires on every
-  // frame — the same channel the chat list re-renders from
+  // items is a fresh array per store update (updateSession slices), so this fires on every frame —
+  // the same channel the chat list re-renders from
   const items = useAppStore((st) => (st.activePath ? st.openSessions.get(st.activePath)?.items : undefined));
   useEffect(() => setPending(null), [changes]);
   // Refreshed on every open: whether a revert is still safe depends on the disk, which the

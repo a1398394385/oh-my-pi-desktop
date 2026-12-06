@@ -119,7 +119,6 @@ export default function ApprovalCard({ item }: { item: ApprovalItem }) {
   // Plan rows the operator may not pick (context nearly full).
   const disabled = new Set(item.disabledIndices ?? []);
 
-  // Write the answer back to the pending approval entry (freeze) and reply to the host
   const writeAnswer = (answer: string) => {
     useAppStore.setState((st) => {
       for (const [p, sess] of st.openSessions) {
@@ -165,7 +164,6 @@ export default function ApprovalCard({ item }: { item: ApprovalItem }) {
     });
   };
 
-  // Select and focus row i (the editable row focuses its inline input)
   const focusRow = (i: number) => {
     select(i);
     const row = listRef.current?.querySelector<HTMLElement>(`[data-idx="${i}"]`);

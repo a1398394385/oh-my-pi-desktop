@@ -46,7 +46,6 @@ export class ApiError extends Error {
   }
 }
 
-/** Prefer the server's { error } body over a bare status line. */
 async function readErrorMessage(res: Response, endpoint: string): Promise<string> {
   try {
     const body: unknown = await res.json();
@@ -162,7 +161,7 @@ export async function getFrustrationEstimate(range: TimeRange, signal?: AbortSig
   });
 }
 
-/** Start the judge run over the unjudged messages in range. Spends money. */
+/** Spends money: starts the judge run over the unjudged messages in range. */
 export async function startFrustrationRun(range: TimeRange): Promise<FrustrationJobStatus> {
   return fetchJson<FrustrationJobStatus>(`/api/frustration/judge?range=${encodeURIComponent(range)}`, {
     method: "POST",
@@ -191,7 +190,6 @@ export async function getGainDashboardStats(
   return fetchJson<GainDashboardStats>(`/api/stats/gain?${params}`, { signal });
 }
 
-/** Spotlight experiment dashboard: savings, cost, ranking quality and tuning cells for the range. */
 export async function getSpotlightDashboardStats(
   range: TimeRange = "24h",
   agent: SpotlightAgentScope = "all",
@@ -201,7 +199,6 @@ export async function getSpotlightDashboardStats(
   return fetchJson<SpotlightDashboardStats>(`/api/stats/spotlight?${params}`, { signal });
 }
 
-/** One experiment session's shaped results, for the per-session drill-down. */
 export async function getSpotlightSessionContext(
   file: string,
   signal?: AbortSignal,
@@ -235,7 +232,6 @@ export async function getProviderDashboardStats(
   });
 }
 
-/** Subscription-window insights (all providers) plus utilization series for provider only. */
 export async function getProviderWindowStats(
   range: TimeRange,
   provider: string | null,
@@ -256,7 +252,7 @@ export async function getSessionTrace(file: string, signal?: AbortSignal): Promi
   return fetchJson<SessionTrace>(`/api/session/trace?file=${encodeURIComponent(file)}`, { signal });
 }
 
-/** Fetch one full journal entry for the span drawer. Entries are opaque JSON. */
+/** Entries are opaque JSON. */
 export async function getSessionEntryDetail(
   file: string,
   id: string,

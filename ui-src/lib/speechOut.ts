@@ -2,27 +2,18 @@
 // no Chinese G2P while OS voices cover both languages with zero download, so
 // the host forwards tts_* frames and this module turns them into speech.
 //
-// Pipeline: deltas accumulate in a buffer; every sentence boundary (or the
-// hard cap, matching Kokoro's phoneme limit concerns) releases one utterance
-// onto a serial queue — utterances never overlap. Markdown noise is stripped
-// (fenced code blocks are skipped wholesale, inline markup unwrapped, links
-// reduced to their label). tts_stop cancels everything (user message / abort
-// mid-turn); duck lowers the volume of later utterances while the user is
-// dictating so replies do not talk over them.
-//
 // One-shot "read this reply" (the turn-end speaker button) goes through the host
 // speak_text RPC instead: with a speech model configured the host synthesizes a
 // clip (playTtsClip), otherwise it answers backend "system" and lands here as
 // plain speakNow text.
 //
-// Voice selection: the persisted override (localStorage "omp-voice-tts",
-// written by the settings page picker) wins; otherwise the first voice whose
-// lang matches the UI language (zh → any zh-*, en → en-*). Voices load
-// asynchronously — getVoices() may be empty until onvoiceschanged fires.
+// Voice selection: the persisted override (localStorage "omp-voice-tts", written by
+// the settings page picker) wins; otherwise the first voice whose lang matches the UI
+// language (zh → any zh-*, en → en-*). getVoices() may stay empty until
+// onvoiceschanged fires, hence ensureVoices.
 
 /** Hard cap per utterance in characters (sentence splitting keeps segments short; this is the ceiling). */
 const MAX_SEGMENT = 280;
-/** localStorage key for the user-picked voice name. */
 const VOICE_PREF_KEY = "omp-voice-tts";
 
 const synth: SpeechSynthesis | undefined = typeof window !== "undefined" ? window.speechSynthesis : undefined;
@@ -31,7 +22,6 @@ let buffer = "";
 let ducked = false;
 /** Clip element for one-shot host-rendered speech (speech model role). */
 let clip: HTMLAudioElement | null = null;
-/** Serial playback chain: each queued utterance awaits the previous one. */
 let chain: Promise<void> = Promise.resolve();
 let voicesReady = false;
 const voiceWaiters: Array<() => void> = [];
@@ -244,7 +234,6 @@ export function matchesOneShotRequest(requestId: number | undefined): boolean {
   return speakRequestId !== 0 && requestId === speakRequestId;
 }
 
-/** Enumerate system voices for the settings-page picker (name + lang). */
 export async function listTtsVoices(): Promise<Array<{ name: string; lang: string }>> {
   if (!(await ensureVoices())) return [];
   return (synth?.getVoices() ?? []).map((v) => ({ name: v.name, lang: v.lang }));

@@ -1,11 +1,9 @@
-// Settings · Model page · manual provider wizard (mpManualView under mpAddView):
-// fill in provider name / baseUrl / request protocol / API key, probe the endpoint's
-// model list over the wizard RPC, tick models, optionally edit metadata per model
-// (inline .mem-expand rows), then persist the selection into the config-layer
-// models.yml. Fields left empty are omitted from the saved row — the base registry
-// auto-inherits them from the bundled catalog by model id (the probe reply carries
-// the same match as placeholder values); endpoint-reported contextWindow/maxTokens
-// are written only when the catalog has no match for that model id.
+// Settings · Model page · manual provider wizard (mpManualView under mpAddView): probe the
+// endpoint's model list over the wizard RPC, tick models, then persist the selection into the
+// config-layer models.yml. Fields left empty are omitted from the saved row — the base registry
+// auto-inherits them from the bundled catalog by model id (the probe reply carries the same match
+// as placeholder values); endpoint-reported contextWindow/maxTokens are written only when the
+// catalog has no match for that model id.
 import { useEffect, useState } from "react";
 import { claimDropdown, releaseDropdown } from "../../../lib/dropdownExclusive";
 import { useTranslation } from "react-i18next";
@@ -45,7 +43,6 @@ export default function ModelProviderWizard() {
     claimDropdown(close);
     return () => releaseDropdown(close);
   }, [apiOpen]);
-  // ticked model ids + per-model edits + which row is expanded
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [edits, setEdits] = useState<Record<string, ModelEdit>>({});
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -89,8 +86,7 @@ export default function ModelProviderWizard() {
     send({ type: "save_provider_models", provider: name, baseUrl: baseUrl.trim(), api, apiKey: apiKey.trim(), models: rows });
   };
 
-  // Per-model save from the expanded metadata editor (upserts one row by id);
-  // the row arrives prebuilt from the shared ModelMetaEditor
+  // Upserts one row by id; the row arrives prebuilt from the shared ModelMetaEditor
   const onModelSaveRow = (m: { id: string }, row: Record<string, unknown>) => {
     const name = provider.trim();
     if (!name || /\s/.test(name)) {
@@ -125,7 +121,6 @@ export default function ModelProviderWizard() {
       </div>
       <div className="set-group-desc">{t("settingsPage.model.wizardDesc")}</div>
 
-      {/* Connection form (shared .frm-rows / FormRow form language) */}
       <div className="mp-ml"><span>{t("settingsPage.model.wizardSectionConn")}</span></div>
       <div className="sem-body form">
         <div className="frm-rows">
@@ -187,7 +182,6 @@ export default function ModelProviderWizard() {
         </div>
       </div>
 
-      {/* Probed model list: tick rows, expand a row to edit metadata */}
       {models.length > 0 ? (
         <>
         <div className="mp-ml"><span>{t("settingsPage.model.modelList")}</span></div>
@@ -257,7 +251,6 @@ export default function ModelProviderWizard() {
         </>
       ) : null}
 
-      {/* Bottom action row */}
       <div className="mpw-actions">
         <span className="text-ui-sm text-faint">
           {t("settingsPage.model.wizardSelected", { count: ticked.size })}

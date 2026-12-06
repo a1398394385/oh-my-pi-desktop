@@ -10,8 +10,8 @@
 //   (mandatory for multiple concurrent top-level agents)
 // - Sessions live under a dedicated profile, isolated from the user CLI's
 //   ~/.omp/agent; the profile reuses the old RPC version's auth (agent.db)
-// - The UI shell connects over WebSocket: commands (119 RPCs, the eleven domain
-//   handler tables in host/rpc/) + a narrow event stream
+// - The UI shell connects over WebSocket: commands (the domain handler tables
+//   in host/rpc/) + a narrow event stream
 // - The first stdout line prints `READY ws://127.0.0.1:<port>`, read by the
 //   Tauri shell and relayed to the frontend
 //
@@ -22,7 +22,7 @@
 // bridge) / profile.ts (profile·env·toggles) / frames.ts (models/settings
 // frame assembly) / session-lifecycle.ts (session lifecycle and event wiring) /
 // plan.ts · goal.ts · queue.ts (domain logic) / translate.ts (omp events →
-// narrow events) / rpc/ (nine RPC handler domains) / assets.ts ·
+// narrow events) / rpc/ (the RPC handler domains) / assets.ts ·
 // extensions.ts · models.ts · stats.ts · limits/ · mcp-mount.ts · pty.ts ·
 // session-poll.ts (pooled-session file polling).
 import { initialProfile, disposeLocalMcpHost } from "./bootstrap.ts";

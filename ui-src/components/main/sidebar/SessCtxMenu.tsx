@@ -1,8 +1,7 @@
-// Session row context menu (ported from the contextmenu branch of ui/sidebar.js initSidebar):
-// copy sessionId/file path/cwd + open cwd in the file manager + pin/unpin + rename + archive
-// + mark as unread. The old version's capture-phase
-// interception to coordinate with the shell menu doesn't exist in the React version (the menu
-// is a component); word-selection undo logic stays in the Sidebar container layer.
+// Session row context menu: copy sessionId/file path/cwd, open cwd in the file manager,
+// pin/unpin, rename, archive, mark unread. The old JS needed a capture-phase interception to
+// coordinate with the shell menu; here the menu is a component. Word-selection undo stays in
+// the Sidebar container layer.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send, toast } from "../../../store";
@@ -40,7 +39,6 @@ export default function SessCtxMenu({ entry, x, y, onClose, onRename, onRemoveWo
   const item = (label: string, fn: () => void, disabled = false) => (
     <button key={label} disabled={disabled} onClick={() => { onClose(); fn(); }}>{label}</button>
   );
-  // Copy rows keep the menu open for the flash (check icon + "Copied") before closing.
   const { flashed, flash } = useSuccessFlash();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyItem = (key: string, label: string, text: string, disabled = false) => (
@@ -94,7 +92,6 @@ export default function SessCtxMenu({ entry, x, y, onClose, onRename, onRemoveWo
       {item(entry.archived ? t("sidebar.unarchive") : t("sidebar.archiveSession"), () => send({ type: "archive_session", path: entry.path, archived: !entry.archived }), running && !entry.archived)}
       {isWorktreeCwd && onRemoveWorktree && item(t("worktree.remove.title"), () => onRemoveWorktree(entry))}
       <div className="sep" />
-      {/* Copy rows flash their icon + label, then close the menu. */}
       {copyItem("sessionId", t("sidebar.copySessionId"), entry.id ?? "", entry.pending)}
       {copyItem("sessionPath", t("sidebar.copySessionPath"), entry.path)}
       {cwd && copyItem("cwd", t("sidebar.copyCwdPath"), cwd)}

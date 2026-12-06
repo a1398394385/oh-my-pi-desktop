@@ -1,16 +1,9 @@
-// Settings · Services page (pg-services): provider endpoints + search engines + voice
-// (TTS/STT) + collab/stream, plus the kimi auto-thinking switch moved from the old
-// providers page. Special-features page origin: the model-kind roles (web search /
-// dictation / judge / image — the speech tts-model picker lives inside the
-// voice output block, VoiceTtsSection) plus their engine API keys. Split out
-// of the Model page on
-// (search engines, the TypeSafe judge backend) are configured here instead.
-// Page chrome follows the shared settings group idiom (.set-group-tt heading above one
-// .set-card, same as the extensions/memory pages); rows use the canonical settings-card row
-// language (.srow.set-row: standard geometry, row hover off, ctl right-aligned) and the
-// engine keys reuse the provider-detail key-input language (.pd-key-row + .inp + .save-btn).
-// Search-related schema settings render their own titled group via SchemaRows (kept outside
-// the cards, never nested).
+// Settings · Services page (pg-services): the model-kind roles (web search / dictation / judge /
+// image) with their engine API keys, voice TTS/STT, and the kimi auto-thinking switch that used to
+// live on the providers page. Search engines and the TypeSafe judge backend are configured here
+// instead of on the Model page. Page chrome follows the shared settings group idiom (.set-group-tt
+// heading above one .set-card); rows use the canonical .srow.set-row language, engine keys reuse
+// .pd-key-row + .inp + .save-btn, and schema rows stay outside the cards (never nested).
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send, toast } from "../../../store";
@@ -63,8 +56,7 @@ function WebSearchSel({ role, allModels }: { role: ModelRole; allModels: Catalog
   );
 }
 
-// One kind-role row: name + tag + blurb on the left, the kind-filtered picker on the right.
-// `picker` overrides the ctl content (the WEB row swaps in the flat WebSearchSel).
+// `picker` overrides the default ctl content (the WEB row swaps in the flat WebSearchSel).
 function CapabilityRoleRow({ role, desc, picker }: { role: ModelRole; desc: string; picker?: React.ReactNode }) {
   const allModels = useAppStore((s) => s.modelCatalog);
   return (
@@ -82,8 +74,8 @@ function CapabilityRoleRow({ role, desc, picker }: { role: ModelRole; desc: stri
   );
 }
 
-// One engine key row: status + inline paste-and-save when unconfigured, tag + clear when a
-// stored credential exists. Env-var-only configuration shows the tag without a clear button.
+// Env-var-only configuration shows the tag without a clear button (there is no stored credential
+// to clear).
 function KeyRow({ entry }: { entry: CapabilityKeyEntry }) {
   const { t } = useTranslation();
   const [key, setKey] = useState("");
@@ -151,7 +143,7 @@ function KeyRow({ entry }: { entry: CapabilityKeyEntry }) {
   );
 }
 
-// Group chrome shared by every capability block: heading (optional hover hint) + one card
+// Heading + one card; shared by every capability block so their chrome stays identical
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <>

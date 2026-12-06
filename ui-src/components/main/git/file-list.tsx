@@ -1,6 +1,5 @@
 // Changed-file list of one commit: flat rows or a directory tree, rendered in
-// the Git page's detail panel. A row click hands the file to the right-panel
-// commit-diff viewer (the page owns that call, so the callback stays here).
+// the Git page's detail panel.
 import Icon from "../../../Icon";
 import { fileTypeIcon } from "../../../../ui/icons";
 import type { GitCommitFileWire } from "../../../types/frames";
@@ -45,7 +44,6 @@ function FileRow({
   );
 }
 
-/** Flat list (full paths) or tree view (dirs + file names), per `view`. */
 export default function FileList({
   files,
   view,

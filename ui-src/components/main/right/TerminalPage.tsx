@@ -1,13 +1,9 @@
-// Dock terminal page: xterm.js + host real PTY (pty-bridge subprocess, over the WS
-// terminal.* channel).
-// One terminal PER TAB (right panel: one panel tab per terminal; bottom dock: one tab per
-// terminal in its own head) keyed by (dock scope, session path, tab id) — the host
-// multiplexes PTYs by frontend-supplied id. Session/tab switches only move the DOM
-// (scrollback and running processes survive); closing a terminal tab or deleting the
-// session destroys that tab's PTY.
-// The bottom dock renders the same page under its own scope, so the dock and the right
-// panel hold independent PTYs for the same session (IDE-style: two shells, not one
-// mirrored view).
+// Dock terminal page: xterm.js + host real PTY (pty-bridge subprocess over the WS terminal.*
+// channel). One terminal per tab, keyed by (dock scope, session path, tab id) — the host multiplexes
+// PTYs by frontend-supplied id. Session/tab switches only move the DOM (scrollback and running
+// processes survive); closing a tab or deleting the session destroys that PTY. The bottom dock
+// renders the same page under its own scope, so it holds independent PTYs for the same session
+// (IDE-style: two shells, not one mirrored view).
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -25,7 +21,6 @@ const PERSIST_KEY = "right-terminal";
 // Terminal font stack (same idea as ZCode's DEFAULT_TERMINAL_FONT_FAMILY: monospace + Nerd Font fallback)
 const TERM_FONT = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "MesloLGS NF", "Hack Nerd Font", monospace';
 
-/** Create the Terminal and mount it with xterm's DOM char-size strategy (see the comment below). */
 function newTerminal(hostEl: HTMLElement, fontSize: number, fontFamily: string): Terminal {
   const opts = {
     fontSize,
@@ -40,11 +35,10 @@ function newTerminal(hostEl: HTMLElement, fontSize: number, fontFamily: string):
   const g = globalThis as { OffscreenCanvas?: typeof OffscreenCanvas };
   // WKWebView's canvas 2D does not see user-installed fonts (~/Library/Fonts): for a font like
   // Fira Code, measureText("W") returns the default sans metrics (13px -> 12.27) while the DOM
-  // measures the real advance (8.0). xterm v6 decides its char-size strategy inside open() and
-  // prefers the OffscreenCanvas one, so the wrong 12.27 became the cell width; the DOM renderer
-  // then padded every glyph up to that width (letter-spacing 4.27px) — vscode-like wide letter
-  // spacing, and ~35% fewer columns. Hiding OffscreenCanvas across the constructor + open() call
-  // makes CharSizeService fall back to its DOM measure element, which reads the font correctly.
+  // measures the real advance (8.0). xterm v6 picks its char-size strategy inside open() and
+  // prefers the OffscreenCanvas one, so 12.27 became the cell width and the DOM renderer padded
+  // every glyph up to it (letter-spacing 4.27px, ~35% fewer columns). Hiding OffscreenCanvas
+  // across the constructor + open() makes CharSizeService fall back to its DOM measure element.
   const saved = g.OffscreenCanvas;
   try {
     delete g.OffscreenCanvas;
@@ -56,7 +50,6 @@ function newTerminal(hostEl: HTMLElement, fontSize: number, fontFamily: string):
   }
 }
 
-// ---------- Theme: CSS token -> xterm ITheme (dark/light ANSI palettes) ----------
 const ANSI_DARK = {
   black: "#1c1c1e", red: "#ff6b68", green: "#34c759", yellow: "#febc2e",
   blue: "#6fb3d8", magenta: "#a86fe0", cyan: "#56c2c6", white: "#ededef",
@@ -88,14 +81,9 @@ function buildTheme() {
   };
 }
 
-// ---------- Per-session terminals ----------
-// Each session owns an independent PTY keyed by its session path (the host already
-// multiplexes PTYs by frontend-supplied id). Switching sessions only moves DOM;
-// closing the terminal tab or deleting the session destroys that session's PTY.
-// Detached terminals of background sessions keep running (long commands survive
-// a switch); they die with the app via the host's WS-disconnect cleanup.
+// Detached terminals of background sessions keep running (long commands survive a switch);
+// they die with the app via the host's WS-disconnect cleanup.
 
-// TermSession shape (fields per the comment list above)
 interface TermSession {
   term: Terminal;
   fit: FitAddon;
@@ -116,7 +104,7 @@ interface TermSession {
   mouseGuard: (() => void) | null; // unhooks the mouseup-loss self-heal listeners
 }
 
-const sessions = new Map<string, TermSession>(); // `${scope}:${sessionPath}:${tab}` -> terminal
+const sessions = new Map<string, TermSession>();
 // Font pref hot-reload: the settings page writes terminalFont/terminalFontSize
 // into uiPrefs; apply them to every live session (including detached ones) and
 // re-fit so rows/cols follow the new metrics. Subscribe stays read-only (no
@@ -220,13 +208,13 @@ function createTermSession(key: string, container: HTMLElement, scope: string, t
     }
   });
 
-  // User input -> PTY (buffered until the PTY is ready; flushed at once after create)
+  // User input -> PTY (buffered until the PTY is ready)
   term.onData((data) => {
     if (own.ready && !own.dead) send({ type: "terminal_write", id: own.id, data });
     else own.pendingWrites.push(data);
   });
 
-  // Clipboard: ⌘/Ctrl+C copies when there's a selection; ⌘/Ctrl+V pastes manually (prevents double writes)
+  // ⌘/Ctrl+C copies a selection; ⌘/Ctrl+V is handled manually to avoid a double write
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== "keydown") return true;
     // Ctrl+Tab: xterm would otherwise forward Tab as input; the global binding never sees
@@ -278,22 +266,19 @@ function createTermSession(key: string, container: HTMLElement, scope: string, t
     hostEl.removeEventListener("mousemove", onHover);
   };
 
-  // Container size change -> fit -> resize frame (RAF-coalesced; dragging the width doesn't thrash)
+  // RAF-coalesced so dragging the width does not thrash the PTY with resize frames
   own.ro = new ResizeObserver(() => scheduleFit(own));
   own.ro.observe(container);
 
-  // Theme hot-reload: follows data-theme switches (same idea as Zcode's MutationObserver)
+  // Theme hot-reload: data-theme switches rebuild the xterm theme
   own.mo = new MutationObserver(() => {
     own.term.options.theme = buildTheme();
   });
   own.mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-  // Start the PTY: cwd takes the current active session's project directory; with
-  // no session open (welcome page) it follows the project picked in the welcome
-  // project selector (newSessionProject), falling back to the primary project
-  // (getAvailableProjects()[0]). An empty cwd would make the host fall back to its
-  // own process.cwd(), which for a GUI-spawned host is the arbitrary launch dir
-  // (usually the home dir) — not a project-centric default.
+  // cwd: the active session's project, else the welcome project selector, else the primary
+  // project. Never empty — the host would fall back to its own process.cwd(), which for a
+  // GUI-spawned host is the arbitrary launch dir (usually the home dir).
   const s = activeOpen();
   const st = useAppStore.getState();
   const inherit = st.uiPrefs.terminalInheritProfile !== false;
@@ -324,14 +309,11 @@ function ensureSession(container: HTMLElement, key: string, ownerPath: string, s
   }
   const own = createTermSession(key, container, scope, tab);
   sessions.set(key, own);
-  // Tie this PTY's lifetime to the session's right-panel slot (slot disposal cascades:
-  // session delete / disk gone / LRU trim / profile switch). Registered exactly once
-  // per created session (reuse branch above skips it), and re-registered if the
-  // session is ever recreated after disposal. The slot always exists by now: session
-  // activation and the welcome view materialize it (restoreRightSlot). Both dock scopes
-  // AND every tab register on the same slot, so a session delete reclaims all PTYs.
-  // Shared terminals are project-scoped: they outlive any one session and die only when
-  // their tab is closed (or the app exits).
+  // Tie this PTY's lifetime to the session's right-panel slot (slot disposal cascades: session
+  // delete / disk gone / LRU trim / profile switch). Registered once per created session (the
+  // reuse branch above skips it) and re-registered after a recreation. Both dock scopes AND every
+  // tab register on the same slot, so a session delete reclaims all PTYs. Shared terminals are
+  // project-scoped: they outlive any one session and die only when their tab closes.
   if (!ownerPath.startsWith("p:")) registerSlotDisposer(ownerPath, () => disposeSessionFor(key));
 }
 

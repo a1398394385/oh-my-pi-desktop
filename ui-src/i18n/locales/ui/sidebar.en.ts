@@ -1,4 +1,5 @@
-// en counterpart of sidebar.zh.ts — keep keys in sync.
+// en copy for the sidebar domain. Keys are prefixed `sidebar.` — keep them in sync with
+// sidebar.zh.ts; see ui-src/i18n/README.md.
 export const sidebarEn = {
   newTask: "New Task",
   automations: "Automations",
@@ -83,7 +84,7 @@ export const sidebarEn = {
   expandArchive: "Expand archive section",
   projectPathPh: "Full project path, e.g. /Users/x/code",
   add: "Add",
-  // ---- relative time / duration (compact sidebar style) ----
+  // ---- relative time / duration (components/main/sidebar/util.ts + components/chat/util.ts) ----
   agoNow: "now",
   agoMin: "{{n}}m",
   agoHour: "{{n}}h",

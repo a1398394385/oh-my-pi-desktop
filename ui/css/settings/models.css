@@ -67,7 +67,6 @@
 
 .mp-lim .lx-sec + .lx-sec { margin-top: 8px; }
 
-/* spacing between per-account quota sections */
 .mp-lim .lx-body { min-width: 0; }
 
 .mp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }

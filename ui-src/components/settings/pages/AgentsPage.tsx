@@ -17,7 +17,6 @@ import AutomationsSection from "./AutomationsSection";
 import { EnabledModelPicker } from "../../ModelPicker";
 import type { AgentAssetsPayload } from "../../../types/frames";
 
-// Asset entry: agent payload fields of the host list_agent_assets reply (boundary defined by the host reply)
 interface AssetItem {
   name: string;
   path: string;
@@ -25,7 +24,6 @@ interface AssetItem {
   command?: string;
 }
 
-// Asset group: level-one scope (global / profile / project:<cwd>) + display metadata
 interface AssetSection {
   scope: string;
   label: string;
@@ -47,13 +45,11 @@ const AGENT_TOOL_NAMES = [
 // subagent typically needs; the rest (debuggers, github, memory bank, lifecycle) hide behind it.
 const COMMON_AGENT_TOOL_NAMES = ["read", "bash", "edit", "write", "glob", "grep", "find", "task", "todo", "web_search"];
 
-// Resolve a scope key ("profile" | "project:<cwd>") into the asset RPC payload shape
 function scopeParts(scope: string): { scope: string; cwd?: string } {
   const ci = scope.indexOf(":");
   return ci < 0 ? { scope } : { scope: scope.slice(0, ci), cwd: scope.slice(ci + 1) };
 }
 
-// Normalize the host's two-level payload into {profileSec, projectSecs}
 function assetSections(data: AgentAssetsPayload["agents"] | null | undefined, validProjectCwds?: Set<string>): { profileSec: AssetSection; projectSecs: AssetSection[]; all: AssetSection[] } | null {
   if (!data) return null;
   const sec = (scope: string, items: AssetItem[], dir: string, label: string): AssetSection => ({ scope, label, dir, items });
@@ -88,14 +84,14 @@ function AgentCreateWindow({ scope, onScopeChange, profile, projects, onClose }:
   const [desc, setDesc] = useState("");
   const [model, setModel] = useState(""); // "" = inherit the default task model (no frontmatter line)
   const [tools, setTools] = useState<Set<string>>(() => new Set(AGENT_TOOL_NAMES)); // all = unrestricted
-  const [showAllTools, setShowAllTools] = useState(false); // expand the grid past the common subset
+  const [showAllTools, setShowAllTools] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [status, setStatus] = useState(""); // status / validation line under the form
+  const [status, setStatus] = useState("");
   const lastSaved = useRef(useAppStore.getState().assetSaved?.at ?? 0); // replies that landed before mount must not fire
   const lastErr = useRef(useAppStore.getState().assetErr?.at ?? 0);
   const seenFile = useRef<unknown>(null);
-  const creating = useRef(false); // a create request is in flight
-  const pendingContent = useRef<string | null>(null); // composed definition awaiting the create reply
+  const creating = useRef(false);
+  const pendingContent = useRef<string | null>(null);
 
   // asset_file reply: when it answers our create, overwrite the template with the composed definition
   useEffect(() => {
@@ -262,13 +258,13 @@ export default function AgentsPage() {
     allProjects.filter((c) => !removedProjects.includes(c))
   );
 
-  const [scope, setScope] = useState("profile"); // current scope key (formerly assetScope.agent)
-  const [spin, setSpin] = useState(false); // refresh button spin
-  const [selPath, setSelPath] = useState<string | null>(null); // editor's current file path (formerly assetSelPath.agent)
-  const [text, setText] = useState(""); // editor content (controlled textarea)
-  const [editorOpen, setEditorOpen] = useState(false); // editor visibility (formerly #agentEditor.hidden)
-  const [status, setStatus] = useState(""); // aeStatus line
-  const [creating, setCreating] = useState(false); // creation window open (replaces the page body)
+  const [scope, setScope] = useState("profile");
+  const [spin, setSpin] = useState(false);
+  const [selPath, setSelPath] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [status, setStatus] = useState("");
+  const [creating, setCreating] = useState(false);
 
   const data = agentAssets?.agents;
   const sections = assetSections(data, validProjectCwds);
@@ -276,7 +272,7 @@ export default function AgentsPage() {
   if (sections && !sections.all.some((s) => s.scope === scope)) setScope("profile");
   const cur = sections?.all.find((s) => s.scope === scope) ?? sections?.profileSec;
 
-  // asset_file reply (read/create succeeded): load into the editor (formerly openAssetEditor).
+  // asset_file reply (read/create succeeded): load into the editor.
   // Skipped while the creation window is open — its own effect consumes the create reply.
   const file = useAppStore((s) => s.assetFile);
   useEffect(() => {
@@ -288,15 +284,13 @@ export default function AgentsPage() {
     setEditorOpen(true);
   }, [file, creating]);
 
-  // asset_file_saved reply: status line shows "saved" (formerly core.js assetStatus(kind, "saved"))
+  // asset_file_saved reply: the status line reports the save
   const saved = useAppStore((s) => s.assetSaved);
   useEffect(() => {
     if (!saved || saved.kind !== "agent") return;
     setStatus(t("settingsPage.shared.saved"));
   }, [saved, t]);
 
-  // Asset operation failure (read/save/create threw): host replies with an error frame; when
-  // the store lands assetErr, clear in-progress state
   const err = useAppStore((s) => s.assetErr);
   useEffect(() => {
     if (!err || err.kind !== "agent") return;

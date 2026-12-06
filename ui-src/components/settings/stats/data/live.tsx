@@ -7,9 +7,7 @@ export interface LiveStatusView {
   sync: LiveSyncStatus;
   /** Hours whose rollups are still being built; wide ranges may be incomplete. */
   indexingHours: number;
-  /** The event stream is open. */
   connected: boolean;
-  /** Ask the server to ingest new session data now. */
   requestSync: () => void;
 }
 

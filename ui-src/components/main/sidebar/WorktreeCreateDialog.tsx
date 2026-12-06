@@ -1,9 +1,6 @@
-// Worktree-create dialog (sidebar "Worktree Session" entry): names a new branch
-// omp/desktop/<slug> checked out at ~/.omp/wt/desktop-<slug>-<hash7>, then hands
-// the path to the normal new-session flow (showWelcomeScreen + setWelcomeProject,
-// so the first composer message runs create_session with the worktree as cwd).
-// Reused surfaces: Dialog base + .confirm-box, .inp input, .confirm-btn footer —
-// the app-wide dialog language, no dialog-private styles.
+// Worktree-create dialog: names a branch omp/desktop/<slug> checked out at
+// ~/.omp/wt/desktop-<slug>-<hash7>, then hands the path to the normal new-session flow, so the
+// first composer message runs create_session with the worktree as cwd.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "../../ui/dialog";

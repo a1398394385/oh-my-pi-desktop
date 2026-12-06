@@ -1,9 +1,7 @@
 // en copy for the collab domain (CollabDialog + MainHeader entry button).
 // Keys are prefixed `collab.` — see ui-src/i18n/README.md.
 const collabEn = {
-  // MainHeader entry button
   entry: "Collaborate",
-  // Dialog
   title: "Collaborate",
   hostTitle: "Host",
   hostDesc: "Broadcast this session through a relay.",
@@ -12,7 +10,6 @@ const collabEn = {
   joinTitle: "Join",
   joinDesc: "Paste the collab link (omp collab link or its web variant) shared by the host.",
   join: "Join",
-  // Active state
   hosting: "Sharing this session",
   joined: "Joined as guest",
   viewing: "Joined read-only",

@@ -117,9 +117,7 @@ export default function RemoteDialog({ onClose }: { onClose: () => void }) {
   const [testing, setTesting] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
-  // Probe/connect outcome rendered inline in the dialog. A toast cannot be used
-  // for failures here: it auto-hides, forbids selection, and hides behind the
-  // dialog mask — the user needs the ssh diagnostic to stay put and be copyable.
+  // Inline, not a toast: the ssh diagnostic must stay put, be selectable and copyable.
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const testTsRef = useRef(0);
   const addedTsRef = useRef(remoteWorkspaceAdded?.ts);
@@ -213,7 +211,6 @@ export default function RemoteDialog({ onClose }: { onClose: () => void }) {
     setDirList({ path: sshDirs.path, dirs: sshDirs.dirs ?? [] });
   }, [sshDirs]);
 
-  // Probe replies: release the testing state and surface the outcome
   useEffect(() => {
     if (!sshTestResult || sshTestResult.ts === testTsRef.current) return;
     testTsRef.current = sshTestResult.ts;
@@ -222,8 +219,6 @@ export default function RemoteDialog({ onClose }: { onClose: () => void }) {
     else setResult({ ok: false, text: `${t("ssh.testFail")}: ${sshTestResult.error ?? ""}` });
   }, [sshTestResult, t]);
 
-  // Creation replies: on success register the stub as a project, select it for
-  // the new session, and close; on failure keep the dialog open with the error
   useEffect(() => {
     if (!remoteWorkspaceAdded || remoteWorkspaceAdded.ts === addedTsRef.current) return;
     addedTsRef.current = remoteWorkspaceAdded.ts;
@@ -287,7 +282,6 @@ export default function RemoteDialog({ onClose }: { onClose: () => void }) {
 
   const testTarget = () => {
     if (editing !== null) {
-      // Inline form: probe the typed fields without saving
       if (!form.host.trim()) {
         setFormError(t("ssh.nameAddressRequired"));
         return;
@@ -344,7 +338,6 @@ export default function RemoteDialog({ onClose }: { onClose: () => void }) {
         <div style={{ color: "var(--faint)", fontSize: "var(--ui-fs-sm)", marginTop: "2px" }}>{t("ssh.desc")}</div>
 
         <div style={{ flex: 1, minHeight: 0, marginTop: "14px", overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column" }}>
-          {/* Host section: saved rows (click to select) or the add/edit form */}
           <div style={labelStyle}>{t("ssh.hostSection")}</div>
           {editing === null ? (
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>

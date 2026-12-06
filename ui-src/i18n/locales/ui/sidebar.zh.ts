@@ -83,7 +83,7 @@ export const sidebarZh = {
   expandArchive: "展开归档区",
   projectPathPh: "项目全路径，如 /Users/x/code",
   add: "添加",
-  // ---- relative time / duration (sidebar/util.ts, shared by right/helpers) ----
+  // ---- relative time / duration (components/main/sidebar/util.ts + components/chat/util.ts) ----
   agoNow: "刚刚",
   agoMin: "{{n}}分",
   agoHour: "{{n}}小时",

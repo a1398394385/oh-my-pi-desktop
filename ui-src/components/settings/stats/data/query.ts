@@ -15,11 +15,9 @@ interface CacheBucket {
 interface Inflight {
   promise: Promise<unknown>;
   controller: AbortController;
-  /** Queries waiting on this request. */
   waiters: number;
 }
 
-/** Handed to every fetcher. */
 export interface QueryFetchContext {
   /** Aborted once no query waits for this request any more. */
   signal: AbortSignal;
@@ -57,7 +55,6 @@ function remember(key: string, entry: CacheEntry): void {
   }
 }
 
-/** Fetch into the cache, sharing one request among callers of the same key. */
 function load<T>(key: string, version: number, fetcher: QueryFetcher<T>): Inflight {
   const pending = inflight.get(key);
   if (pending) {
@@ -81,7 +78,6 @@ function load<T>(key: string, version: number, fetcher: QueryFetcher<T>): Inflig
   return request;
 }
 
-/** Drop one waiter; the last one out aborts the request. */
 function release(key: string, request: Inflight): void {
   request.waiters--;
   if (request.waiters > 0) return;
@@ -126,7 +122,6 @@ export function useQuery<T>(
   keyRef.current = keyString;
   const lastShown = useRef<{ key: string; data: unknown; updatedAt: number } | null>(null);
   const lastFetchAt = useRef(0);
-  /** The request this query currently waits on. */
   const waiting = useRef<{ key: string; request: Inflight } | null>(null);
 
   const run = useCallback((targetKey: string) => {
@@ -166,18 +161,16 @@ export function useQuery<T>(
       });
   }, []);
 
-  /** Stop waiting so an abandoned multi-MB fetch can be aborted. */
+  // Stop waiting so an abandoned multi-MB fetch can be aborted.
   const leave = useCallback(() => {
     const current = waiting.current;
     waiting.current = null;
     if (current) release(current.key, current.request);
   }, []);
 
-  // Unmounting, disabling, or switching keys abandons the current request.
   useEffect(() => leave, [leave]);
 
   useEffect(() => {
-    // A key change abandons the previous key's request.
     if (!enabled || (waiting.current && waiting.current.key !== keyString)) leave();
     if (!enabled) return;
     const entry = cachedEntry(keyString);

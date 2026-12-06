@@ -1,7 +1,6 @@
 // Model domain RPC: session-level switching (set_model/set_thinking),
 // enable/disable (set_enabled_model), role read/write, catalog snapshots and
-// the provider list. Moved over from the main.ts message dispatch (third
-// slice).
+// the provider list.
 import { authPolicyFor, formatModelRoleAlias, getKnownRoleIds, getRoleInfo, resolveModelRoleValue, MODEL_ROLE_IDS } from "../bootstrap.ts";
 import { completeSimple } from "@oh-my-pi/pi-ai";
 import type { ConfiguredThinkingLevel } from "@oh-my-pi/pi-tui/thinking";

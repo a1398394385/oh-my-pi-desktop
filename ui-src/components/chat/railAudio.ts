@@ -1,16 +1,14 @@
-// Bridge between the Rust shell's system-audio spectrum capture (WASAPI
-// loopback on Windows, ScreenCaptureKit on macOS) and the message rail's
-// music-reactive ticks.
+// Bridge between the Rust shell's system-audio spectrum capture (WASAPI loopback on Windows,
+// ScreenCaptureKit on macOS) and the message rail's music-reactive ticks.
 //
-// The Rust side (src-tauri/src/audio/) streams `rail-spectrum` frames (32
-// log-spaced bands, normalized 0..1) at ~30 fps while capture runs. This module
-// owns the lifecycle — restore the pref, start/stop the capture, and hand the
-// newest windowed spectrum to subscribers on rAF so tick repaints stay on the
-// frame budget instead of running at the capture thread's cadence.
+// The Rust side (src-tauri/src/audio/) streams `rail-spectrum` frames (32 log-spaced bands,
+// normalized 0..1) at ~30 fps while capture runs. This module owns the lifecycle — restore the
+// pref, start/stop the capture, and hand the newest windowed spectrum to subscribers on rAF so
+// tick repaints stay on the frame budget instead of running at the capture thread's cadence.
 //
-// Best-effort by design: outside Tauri (browser `?preview=1` debugging) there is
-// no capture and `isAudioCapturing()` stays false; failures log and go quiet — a
-// missing music effect must never block the chat.
+// Best-effort by design: outside Tauri (browser `?preview=1` debugging) there is no capture and
+// `isAudioCapturing()` stays false; failures log and go quiet — a missing music effect must never
+// block the chat.
 import { useAppStore } from "../../store";
 import { saveUiPrefs } from "../../appearance";
 
@@ -49,10 +47,8 @@ let unlisten: (() => void) | null = null;
 /** In-flight listener registration; two concurrent starts share one promise. */
 let pendingListen: Promise<void> | null = null;
 let raf = 0;
-/** Latest smoothed frame, republished each animation frame while capture runs. */
 let latest: Spectrum = { bands: new Float32Array(SPECTRUM_BANDS), peak: 0, active: false };
 
-/** Rolling-window average of the buffered frames; this is what ticks render from. */
 function smooth(): Spectrum {
   const n = Math.min(ring.length, SMOOTH_FRAMES);
   const bands = new Float32Array(SPECTRUM_BANDS);

@@ -1,7 +1,5 @@
-// Confirm dialog (React version of settings/providers.js confirmDialog): lp-mask/lp-box class
-// names kept as-is.
-// The onDone(ok) callback replaces the old Promise resolve; clicking the blank mask counts as
-// cancel.
+// Confirm dialog: lp-mask/lp-box class names kept as-is; a click on the blank mask counts as
+// cancel. Same contract as confirmDialog in components/settings/common.tsx, minus the Promise.
 import { useTranslation } from "react-i18next";
 
 interface ConfirmDialogProps {

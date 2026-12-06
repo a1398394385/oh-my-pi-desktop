@@ -102,17 +102,13 @@ export default function MainColumn() {
   useEffect(() => {
     if (showSessionDetail) bindColResizer();
   }, [showSessionDetail]);
-  // Snap the traveling-ring svg to the device-pixel grid. The rect stroke straddles the
-  // svg viewport edge, so snapped edges put every stroke centerline on a device integer
-  // and all four edges rasterize with the same profile; left unsnapped, the top and
-  // bottom strokes land on different pixel phases (the dock height is content-driven)
-  // and read as different thicknesses on 1x displays. Positions come from
-  // getBoundingClientRect, so under #main's narrow-mode zoom they are divided by the
-  // zoom factor to convert back to local css px. Re-snaps on every dock resize (typing,
-  // attachments, window moves); the ring shifts at most half a device px and paints the
-  // same color, so the adjustment is invisible. deps: the dock mounts only when the
-  // welcome/new-task pages are gone, so the effect must re-run on that transition (at
-  // first mount the ref is still null).
+  // Snap the traveling-ring svg to the device-pixel grid: the rect stroke straddles the
+  // viewport edge, so unsnapped edges land on different pixel phases (the dock height is
+  // content-driven) and read as different thicknesses on 1x displays. Positions come from
+  // getBoundingClientRect, which under #main's narrow-mode zoom are divided by the zoom
+  // factor to get local css px. Re-snaps on every dock resize (typing, attachments, window
+  // moves); the ring shifts at most half a device px in the same color. deps: the dock
+  // mounts only when the welcome/new-task pages are gone, so the effect must re-run there.
   const dockMounted = !isCreatingNew && !automationsOpen && !hubOpen && !gitManage && !ctxView;
   useLayoutEffect(() => {
     const dock = dockRef.current;

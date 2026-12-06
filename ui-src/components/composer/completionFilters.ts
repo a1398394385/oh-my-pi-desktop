@@ -13,8 +13,8 @@ export type CommandItem = {
 };
 
 // Slash command candidate filter: empty query returns all, grouped and sorted by
-// source (builtin->skill->extension->custom->others); non-empty first matches
-// name/aliases by prefix, then by includes, then falls back to source order; cap 50
+// source (builtin->skill->extension->custom->others); a non-empty query ranks
+// name/alias prefix matches ahead of substring matches (both by source rank); cap 50
 const SRC_RANK: Record<string, number> = { builtin: 0, skill: 1, extension: 2, custom: 3, file: 4 };
 export function filterCommands(list: CommandItem[] | null | undefined, query: string): CommandItem[] {
   if (!Array.isArray(list) || !list.length) return [];

@@ -1,4 +1,3 @@
-/* Context capacity popover (shrunk to 280px) */
 .menu.ctx { min-width: 280px; padding: 12px 14px; cursor: default; }
 
 .cx-row .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
@@ -55,7 +54,7 @@
 
 .cx-sep { flex: none; width: 0; height: 10px; margin: 1px -1px 0; border-left: 1px dashed var(--faint); }
 
-/* shared by the header .cx-total and row .cx-row */
+/* Shared by the header .cx-total and .cx-row: fixed-width right-aligned column so percentages line up. */
 .cx-row .cx-pct { flex: none; min-width: 6ch; text-align: right; font-variant-numeric: tabular-nums; }
 
 .cx-row b { color: var(--text); }
@@ -89,7 +88,7 @@
 
 .lx-head { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--ui-fs-md); padding: 2px 0 10px; }
 
-/* 账号优先级：序号徽标 + 上下移钮（多账号卡片头部，右对齐成一排） */
+/* Account priority: rank badge + up/down buttons, aligned in one row at the right of the multi-account card head */
 .lx-head-acts { display: flex; align-items: center; gap: 6px; }
 
 /* rank badge: .tag base border stays 1px transparent (controls.css); the ring is an inset

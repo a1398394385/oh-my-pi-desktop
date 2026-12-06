@@ -162,7 +162,7 @@ export function isJunkPlaceholderText(text?: string | null): boolean {
   return t === "" || t === "." || t === "。" || t === "·" || t === "•";
 }
 
-// user message content (string or blocks) → plain text, same extraction scope as the base's branch()
+// Extraction scope must match the base's branch(): backfill aligns entries by exact text equality
 function userEntryText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
@@ -319,7 +319,7 @@ function uiToolPayload(item: TranscriptItem): Extract<UiEvent, { kind: "tool" }>
   return { kind: "tool", name: item.name ?? item.text, toolCallId: item.toolCallId, args: item.args, files: item.files, intent: item.intent };
 }
 
-// Sum the token usage of all assistant messages of this run (agent_end.messages only contains what this run added, not the loaded history)
+// agent_end.messages carries only what this run added, never the loaded history
 function sumRunUsage(messages: any[]): TurnUsage | null {
   let out: TurnUsage | null = null;
   for (const m of messages ?? []) {
@@ -423,7 +423,6 @@ export function translateEvent(ev: any, entry: PoolEntry): UiEvent | null {
     }
     case "message_update": {
       const ame = ev.assistantMessageEvent;
-      // A `write` call's body streams as its arguments arrive; the card grows with the file.
       if (ame?.type === "toolcall_start" || ame?.type === "toolcall_delta") return streamedWriteBody(ame, entry);
       if (ame?.type === "text_delta") {
         entry.assistantDraft += ame.delta;
@@ -466,8 +465,6 @@ export function translateEvent(ev: any, entry: PoolEntry): UiEvent | null {
       }
       return null;
     }
-    // Streamed edit diff (native preview pump): the card grows line by line while the
-    // model is still emitting the call's arguments.
     case "tool_stream_update":
       return streamedEditPreview(ev);
     case "tool_execution_start": {

@@ -1,22 +1,10 @@
-// Shared model-picker family: the two-level cascade interaction extracted from the
-// composer model menu (ui-src/components/composer/ModelMenu.tsx) plus the settings
-// picker shell extracted from the old RolePicker's ModelCascadePicker.
-// - useCascadeFlyout: hover-cascade state machine (180ms row-switch hover intent /
-//   150ms flyout grace close) shared by the composer model menu and the pickers here.
-// - EnabledModelPicker ("enabled-model selector"): candidate pool = host-enabled chat
-//   models (modelNames frame + capability badges). `exclude` hides already-picked ids
-//   (keepalive targets); `pinnedRows` mounts a flat first-level section above the
-//   provider cascade (the quick-switch add dropdown lists addable chat roles there —
-//   omit `onPick` for a pinned-only dropdown with no model cascade).
-// - ConfiguredModelPicker ("configured-model selector"): candidate pool = the
-//   configured model catalog (modelCatalog frame, disabled entries included — role
-//   values may point at a disabled catalog entry), narrowed by a caller filter.
-// Placement stays per-surface: the composer menu keeps its own #composer coordinate
-// math; the pickers here portal both menus to body (fixed overlay, Pick parity) so they
-// are never clipped by the enclosing scroll surface (.aued, #setBody, .rb-scroll) — the
-// level-1 menu drops under the trigger flipping up only at the viewport bottom edge, and
-// the flyout keeps its bottom-anchored-upward default, sits 2px right of level 1 and is
-// squeezed (not flipped back over it) when the viewport leaves no room.
+// Shared model-picker family: useCascadeFlyout (the hover-cascade state machine shared with the
+// composer model menu) plus the two settings pickers — EnabledModelPicker (pool = host-enabled
+// chat models, `exclude` hides already-picked ids) and ConfiguredModelPicker (pool = the model
+// catalog, disabled entries included, since role values may point at a disabled entry).
+// Both portal their menus to body as fixed overlays (Pick parity) so the enclosing scroll
+// surfaces (.aued, #setBody, .rb-scroll) cannot clip them; the coordinate rules live next to the
+// effects that compute them.
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -43,10 +31,9 @@ export interface CatalogModel {
   cred?: boolean; // stored credentials exist: logout button / account rows
 }
 
-// Flyout model row shape: enabled-pool rows carry the capability axes from the models frame
 export type CascadeModel = { id: string; name: string; provider: string; caps?: ModelCaps };
 
-// Flat first-level row pinned above the provider cascade (quick-switch add lists addable roles)
+// A flat first-level row pinned above the provider cascade
 export type PinnedRow = { key: string; label: ReactNode; sub?: ReactNode; onPick: () => void };
 
 /**
@@ -57,7 +44,7 @@ export type PinnedRow = { key: string; label: ReactNode; sub?: ReactNode; onPick
  * the flyout closes with a 150ms grace period after mouseleave.
  */
 export function useCascadeFlyout() {
-  const [flyProv, setFlyProv] = useState<string | null>(null); // provider key of the current level-2 flyout
+  const [flyProv, setFlyProv] = useState<string | null>(null);
   const hideT = useRef<TimerHandle | undefined>(undefined); // flyout close grace
   const switchT = useRef<TimerHandle | undefined>(undefined); // row-switch hover-intent delay
   useEffect(() => () => { clearTimeout(hideT.current); clearTimeout(switchT.current); }, []);
@@ -95,9 +82,8 @@ export function useCascadeFlyout() {
   return { flyProv, setFlyProv, provRowProps, flyoutProps, clearTimers };
 }
 
-// Capability badges at model-row tails (18.5 models frame axes): small text chips
-// for prompt-cache keepalive / built-in web search / image generation; rendered
-// only for axes the host actually reports
+// Capability badges at model-row tails: chips for prompt-cache keepalive / built-in web
+// search / image generation, rendered only for axes the host actually reports
 export function CapBadges({ caps }: { caps: ModelCaps | undefined }) {
   const { t } = useTranslation();
   if (!caps) return null;
@@ -142,7 +128,7 @@ function ModelRow({
   );
 }
 
-// Group a model pool by provider (host-delivered ids look like "provider/modelId")
+// Host-delivered ids look like "provider/modelId", so the provider is the id prefix
 function groupByProvider<T extends { provider: string }>(models: ReadonlyArray<T>): Map<string, T[]> {
   const byProv = new Map<string, T[]>();
   for (const m of models) {
@@ -183,7 +169,7 @@ function SettingsCascadePicker({
   const flyRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<string, HTMLDivElement>()); // prov -> provider row element (for flyout top alignment)
 
-  // Close on click outside the selector (global equivalent of the old closeAllMenus)
+  // Close on click outside the selector
   useEffect(() => {
     if (!open) return undefined;
     const close = () => {
@@ -232,14 +218,12 @@ function SettingsCascadePicker({
     return undefined;
   }, [open]);
 
-  // Flyout coordinates: fixed alongside the portaled level-1 menu, viewport-bounded
-  // (the portal escaped the scroll container, so the old #setBody clamp is gone).
-  // The level-2 list defaults to opening upward — bottom edge aligned with the provider
-  // row's bottom edge (both menus pad 5px; +5 aligns the last row with the row height);
-  // when space above is insufficient, flip to top-anchored growing downward if more room
-  // remains below (long model lists stay visible instead of clamping to a few rows),
-  // capping height + scrolling internally on the tighter side; the flyout sits 2px right of the
-  // level-1 menu and, with no room left to the right, is squeezed instead of flipped back over it.
+  // Flyout coordinates: fixed alongside the portaled level-1 menu (the old #setBody clamp is gone).
+  // Defaults to opening upward, bottom edge aligned with the provider row (±5 makes the last row
+  // line up); with too little room above it flips to top-anchored growing downward when more room
+  // remains below — long model lists stay visible instead of clamping to a few rows — capping
+  // height and scrolling internally on the tighter side. It sits 2px right of the level-1 menu and
+  // is squeezed, not flipped back over it, when the viewport leaves no room.
   useLayoutEffect(() => {
     const menu = menuRef.current;
     const fly = flyRef.current;

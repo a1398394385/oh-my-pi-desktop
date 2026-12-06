@@ -1,17 +1,10 @@
-// English counterpart of settings-zh-CN.ts (same export names for the
-// dictionaries). The desktop owns this copy: every row the settings page
-// renders has an entry here, written for a human reader (see the copy rules in
-// ui-src/i18n/README.md). The base schema (oh-my-pi) still ships English
-// ui.label / ui.description and stays the fallback for keys this pack misses.
-// Same fallback chain for option labels (`dict[key]?.[value] ?? option.label
-// ?? value`) and group titles.
-// Keys whose registry entry carries no ui metadata (skills.*/memories.*/
-// mnemopi.*/hindsight.*/sharpshooter.* …) need an entry either way: without one
-// the raw key would render as the label.
-// (theme.dark/theme.light option lists used to live here as language-neutral
-// id arrays; both keys are now TUI-only and hidden — see HIDDEN_KEYS.)
+// English counterpart of settings-zh-CN.ts (same dictionary export names); copy rules
+// live in ui-src/i18n/README.md. The base schema's English ui.label / ui.description is
+// only the fallback for keys this pack misses; option labels and group titles fall back
+// the same way (`dict[key]?.[value] ?? option.label ?? value`). Keys whose registry
+// entry has no ui metadata still need an entry here, or the raw key renders as the
+// label. theme.dark / theme.light are TUI-only and hidden (HIDDEN_KEYS), so no rows.
 export const SETTINGS_EN: Record<string, { label: string; description?: string; warning?: string }> = {
-  // ---- pg-mcp ----
   // Deliberate rewrites of the registry copy: the shipped text for these keys
   // reads cleanly for desktop users without exposing internal command plumbing jargon.
   "tools.commands": { "label": "Tool Commands", "description": "Mount rarely-used (discoverable) tools as bash commands with schema-derived `--help` instead of shipping their schemas on every request. Needs the bash tool: sessions without it keep every enabled tool top-level. Disable to expose every enabled tool top-level." },
@@ -23,11 +16,9 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "mcp.evalNamespaces": { "label": "MCP Eval Namespaces", "description": "Expose each MCP server as an eval global (github.create_issue(...)) instead of top-level tools or tool commands." },
   "mcp.builtinTransforms": { "label": "MCP Built-in Transforms", "description": "Skip recognized MCP servers that omp's own tools replace (Codex's node_repl while eval runs JavaScript)." },
 
-  // ---- pg-plugins ----
   "extensions": { "label": "External extension paths", "description": "Paths of external extension packages or folders to register by hand, separated by commas." },
   "disabledExtensions": { "label": "Disabled extensions", "description": "Extension or plugin module names/IDs listed here are never loaded; separate them with commas." },
 
-  // ---- pg-skills ----
   "skills.enablePiUser": { "label": "omp user skills directory", "description": "Loads skills from omp's own user-level directory, shared across all projects. Turn off to skip them; on by default." },
   "skills.enablePiProject": { "label": "omp project skills directory", "description": "Loads skills from the project's .omp directory. Turn off to skip them; on by default." },
   "skills.enableAgentsUser": { "label": "Agents user skills directory", "description": "Loads user-level skills from ~/.agents, shared across all projects. Turn off to skip them; on by default." },
@@ -38,7 +29,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "skills.customDirectories": { "label": "Custom skills directories", "description": "Extra folders to load skills from, separated by commas; ~ means your home directory." },
   "skills.includeSkills": { "label": "Skills allowlist", "description": "Glob patterns matched against skill names, comma-separated; only matching skills load. Leave empty to load them all." },
 
-  // ---- pg-model: thinking budget tokens ----
   "thinkingBudgets.minimal": { "label": "Minimal", "description": "Reasoning tokens allowed at this level (default 1024). Only APIs that accept a thinking budget use it." },
   "thinkingBudgets.low": { "label": "Low", "description": "Reasoning tokens allowed at this level (default 2048). Only APIs that accept a thinking budget use it." },
   "thinkingBudgets.medium": { "label": "Medium", "description": "Reasoning tokens allowed at this level (default 8192). Only APIs that accept a thinking budget use it." },
@@ -46,13 +36,11 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "thinkingBudgets.xhigh": { "label": "Extra high", "description": "Reasoning tokens allowed at this level (default 32768). Only APIs that accept a thinking budget use it." },
   "thinkingBudgets.max": { "label": "Max", "description": "Reasoning tokens allowed at this level (default 32768). Only APIs that accept a thinking budget use it." },
 
-  // ---- pg-services / pg-interaction ----
   "images.urls.options": { "label": "Image publishing options", "description": "JSON keyed by backend name with options for image publishing (gist, s3, …); pick backends in the Vision group of Model behavior." },
   "images.urls.credentials": { "label": "Image publishing credentials", "description": "JSON keyed by backend name holding the account details and keys each publishing backend needs." },
   "stt.language": { "label": "Recognition language", "description": "The language code used for dictation, such as zh or en." },
   "composer.recallClearedDrafts": { "label": "Input History Recall", "description": "Sent prompts and double-Escape-cleared drafts stay in input history until exit: ↑ browses an empty composer, ↑/↓ switch, typing exits. Off affects later entries only." },
 
-  // ---- pg-memory: local pipeline tuning ----
   "autolearn.minToolCalls": { "label": "Minimum tool calls", "description": "How many tool calls a session needs before its lessons are extracted at the end." },
   "memories.maxRolloutsPerStartup": { "label": "Scan limit per startup", "description": "How many past sessions are reviewed for memory on each launch." },
   "memories.maxRolloutAgeDays": { "label": "Rollout retention days", "description": "Sessions older than this are no longer turned into memories; a bigger number reaches further back." },
@@ -70,7 +58,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "memories.fallbackTokenLimit": { "label": "Fallback token cap", "description": "The token budget to fall back on when the summarization model is not supported." },
   "memories.summaryInjectionTokenLimit": { "label": "Summary injection budget", "description": "How many tokens of memory summary may be added to a session's context." },
 
-  // ---- pg-memory: Mnemopi tuning ----
   "mnemopi.retainEveryNTurns": { "label": "Retain frequency (turns)", "description": "Stores memories automatically after this many conversation turns." },
   "mnemopi.recallLimit": { "label": "Recall result cap", "description": "How many memories a single recall can bring back." },
   "mnemopi.recallContextTurns": { "label": "Recall context turns", "description": "How many earlier turns to look back at when deciding what to recall." },
@@ -78,7 +65,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "mnemopi.injectionTokenLimit": { "label": "Injection token cap", "description": "How many tokens recalled memories may take in the context; longer results are trimmed." },
   "mnemopi.debug": { "label": "Debug mode", "description": "Prints Mnemopi debug logs — useful when something looks wrong." },
 
-  // ---- pg-memory: Hindsight tuning ----
   "hindsight.bankIdPrefix": { "label": "Bank ID prefix", "description": "A prefix put in front of the memory bank ID, to tell different banks apart." },
   "hindsight.bankMission": { "label": "Bank mission", "description": "A short mission statement stored on the memory bank, saying what it is for." },
   "hindsight.retainMission": { "label": "Retain mission", "description": "Mission text carried along with each memory save." },
@@ -97,12 +83,10 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "hindsight.retainTimeoutMs": { "label": "Retain timeout (ms)", "description": "Timeout for retain (save) calls, in milliseconds; default 60000." },
   "hindsight.mentalModelMaxRenderChars": { "label": "Mental model render cap", "description": "Character cap on mental model text placed in prompts; default 16000." },
 
-  // ---- pg-memory: Sharpshooter tuning ----
   "sharpshooter.intervalMinutes": { "label": "Consolidation interval (minutes)", "description": "How often the background job merges and tidies the decision files." },
   "sharpshooter.injectionTokenLimit": { "label": "Injection token cap", "description": "How many tokens of decision files can be injected into the context." },
   "sharpshooter.minPromptLength": { "label": "Minimum prompt length", "description": "Counted in user-visible characters: prompts shorter than this are not mined for decisions." },
 
-  // ---- pg-shell: bash interceptor + shell minimizer (ui-less keys adopted from the advanced page) ----
   "bash.patterns": { "label": "Bash approval patterns", "description": "Ordered approval rules for bash commands, each with match and approval; only * wildcards work and the first match wins." },
   "bashInterceptor.patterns": { "label": "Interception rules", "description": "Ordered command interception rules (JSON array): each has pattern (regex), flags (optional), tool and message; first match wins." },
   "shellMinimizer.settingsPath": { "label": "Minimizer settings file", "description": "Path to a TOML file whose values override the defaults for every field (`~` expands)." },
@@ -113,7 +97,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "bash.autoBackground.thresholdMs": { "label": "Bash auto-background threshold (ms)", "description": "A command still running after this many milliseconds moves to the background (default 60000, one minute)." },
   "eval.autoBackground.thresholdMs": { "label": "Eval auto-background threshold (ms)", "description": "An eval cell running longer than this many milliseconds moves to the background (default 60000, one minute)." },
 
-  // ---- pg-developer: auto QA / garbage collection / low-level compaction (ui-less keys) ----
   "dev.autoqaPush.token": { "label": "Auto QA push token", "description": "The credential token sent with every Auto QA report, so the endpoint can tell who is reporting." },
   "dev.autoqaConsent": { "label": "Auto QA consent", "description": "Whether Auto QA reports are sent automatically; the first report asks for your consent." },
   "gc.blobs": { "label": "Collect blob garbage", "description": "Deletes image and other attachment files that no session references any more, freeing up disk space." },
@@ -132,7 +115,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "compaction.v2RetainedMessageBudget": { "label": "V2 retained-message budget", "description": "In the newer streaming remote compaction, how many tokens of messages stay verbatim beside the summary." },
 
 
-  // ---- pg-services (provider rows) ----
   "providers.maxInFlightRequests": { "label": "Max In-Flight Requests", "description": "Requests a provider (\"openai\", \"anthropic\") may run at once. Local processes on the same config root share the limit; unlisted providers are unlimited." },
   "providers.ollama-cloud.maxConcurrency": { "label": "Ollama Cloud Max Concurrency", "description": "How many Ollama Cloud subagents may run at once per process; 0 removes the special limit." },
   "providers.antigravityEndpoint": { "label": "Antigravity Endpoint Mode", "description": "Which address google-antigravity sends chat, search, image and discovery requests to." },
@@ -163,7 +145,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "secrets.enabled": { "label": "Hide Secrets", "description": "Masks configured secrets and strips anything credential-shaped before it reaches the model." },
   "telemetry.otlpExportEnabled": { "label": "OTLP Telemetry Export", "description": "Exports traces, logs and metrics to your OTEL_* endpoints; effective from the next launch." },
 
-  // ---- pg-model ----
   "model.loopGuard.enabled": { "label": "Loop Guard", "description": "Stops a turn that keeps repeating itself instead of making progress, so tokens aren't wasted." },
   "model.loopGuard.checkAssistantContent": { "label": "Loop Guard Scan Prose", "description": "Also checks the assistant's written reply for repeats, not just its thinking." },
   "model.loopGuard.toolCallReminder": { "label": "Loop Guard Tool-Call Reminder", "description": "When Gemini emits planning headers without calling a tool, interrupt it and remind it to make a call. Requires Loop Guard." },
@@ -229,7 +210,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "skillful": { "label": "List Skills in Prompt", "description": "Lists available skills in the system prompt. Turn it off to save context, or toggle per session with /skillful." },
   "personality": { "label": "Personality", "description": "Sets the tone the agent talks to you in; it is written into the system prompt." },
 
-  // ---- pg-tools ----
   "tools.artifactSpillThreshold": { "label": "Artifact Spill Threshold (KB)", "description": "Tool output bigger than this is saved to a file, with only its tail left in the message." },
   "tools.artifactTailBytes": { "label": "Artifact Tail Size (KB)", "description": "How much of the end stays in the message after output spills to a file." },
   "tools.artifactHeadBytes": { "label": "Artifact Head Size (KB)", "description": "How much of the beginning stays when output spills to a file; the middle is elided. 0 keeps only the tail." },
@@ -283,11 +263,9 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "images.questionTimeoutMs": { "label": "Image Question Timeout", "description": "Milliseconds to wait for the vision model on read's ?q= image questions; stalled providers fail fast. 0 removes the limit." },
   "async.enabled": { "label": "Async Execution", "description": "Lets the model run commands in the background instead of waiting for them in the same turn." },
 
-  // ---- pg-skills ----
   "skills.enableSkillCommands": { "label": "Skill Commands", "description": "When on, every skill can be called straight from the input box with /skill:name." },
   "skills.registryUrl": { "label": "Skill Registry", "description": "The registry `omp skill` uses to install, search, and publish skills, written as https://host[:port]." },
 
-  // ---- pg-memory ----
   "autolearn.enabled": { "label": "Auto-Learn (experimental)", "description": "Nudges the agent to save lessons as managed skills when it stops; with a memory backend on, they are also filed into memory." },
   "autolearn.autoContinue": { "label": "Auto-run capture at stop", "description": "When on, a private capture turn runs automatically after each stop (costs extra tokens). When off, only the standing auto-learn guidance remains." },
   "sharpshooter.model": { "label": "Sharpshooter Model", "description": "Which model extracts and merges decisions. Empty uses the smol role." },
@@ -320,7 +298,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "hindsight.mentalModelsEnabled": { "label": "Hindsight Mental Models", "description": "Reads the bank's existing mental models into the agent instructions at startup; never writes. Auto-seed creates the built-in ones." },
   "hindsight.mentalModelAutoSeed": { "label": "Hindsight Mental Model Auto-Seed", "description": "Creates any missing built-in mental models — project conventions, project decisions, user preferences — at session start." },
 
-  // ---- pg-context ----
   "contextFiles.extra": { "label": "Extra Context Files", "description": "Extra instruction files loaded alongside AGENTS.md, as a JSON list of names (no paths); [] loads none, and new sessions pick them up." },
   "contextPromotion.enabled": { "label": "Auto-Promote Context", "description": "On context overflow, switch to the model's larger promotion target instead of compacting; retry-time model switches belong to Retry Model Fallback." },
   "extendedContext": { "label": "Extended Context", "description": "Asks for larger context windows where the model supports them, at the risk of premium pricing. Off keeps default or standard-priced windows." },
@@ -353,7 +330,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "snapcompact.shape": { "label": "Snapcompact Shape", "description": "The frame shape snapcompact prints text with, used for compaction archives and inline imaging." },
   "workspace.additionalDirectories": { "label": "Additional Workspace Dirs", "description": "Extra roots that join every session, managed with /add-dir and /remove-dir; relative paths resolve against the current directory, where absolute is safer." },
 
-  // ---- pg-interaction ----
   "error.notify": { "label": "Error Notification", "description": "Pings you when the agent stops on an error, so a broken turn does not sit unnoticed." },
   "ask.notify": { "label": "Ask Notification", "description": "Notifies you when the agent is waiting for your answer in an ask." },
   "magicKeywords.enabled": { "label": "Magic Keywords", "description": "Lets the standalone words ultrathink, orchestrate and workflowz carry their own hidden instructions." },
@@ -387,7 +363,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "paste.largeMenuThreshold": { "label": "Large Paste Menu", "description": "Pastes this long open a menu offering a code block, XML tags, or a file; 0 disables it, and big pastes still collapse to [Paste]." },
   "completion.notify": { "label": "Completion Notification", "description": "Pings you when the agent finishes a turn so you can step away." },
 
-  // ---- pg-files ----
   "lsp.diagnosticsOnWrite": { "label": "Diagnostics on Write", "description": "Fetches the language server's errors and warnings right after a code file is written." },
   "lsp.enabled": { "label": "LSP", "description": "Lets the agent jump to definitions and references, read diagnostics, and rename symbols." },
   "lsp.lazy": { "label": "Lazy LSP Startup", "description": "Starts language servers on first real use, the lsp tool or editing a matching file, saving startup work." },
@@ -417,7 +392,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "edit.blackbox.enabled": { "label": "Record Parse Regressions", "description": "When an edit breaks parsing, the full before-and-after source is recorded so you can dig in later." },
   "edit.autoRepair.enabled": { "label": "Auto-Repair Parse Regressions", "description": "If an edit breaks the file's parsing, the smol model is asked to repair the broken region; if that fails you just get a warning." },
 
-  // ---- pg-services ----
   "exa.enabled": { "label": "Exa", "description": "Adds Exa, a third-party search service, as a source for online searches." },
   "exa.searchDelayMs": { "label": "Exa Search Delay", "description": "Minimum milliseconds between Exa searches so requests do not pile up; 0 removes the limit." },
   "speech.enhanced": { "label": "Enhanced Speech Rewriting", "description": "Before speaking, the tiny/smol model rewrites the reply into natural spoken prose: describes code, drops links and markdown. Falls back to plain cleanup on failure." },
@@ -426,12 +400,10 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "searxng.endpoint": { "label": "SearXNG Endpoint", "description": "Base URL of your self-hosted SearXNG instance, used for web searches." },
   "tts.localVoice": { "label": "Local TTS Voice", "description": "The Phonon voice used by the local TTS backend — American or British, female or male." },
 
-  // ---- pg-hooks ----
   "extensionHandlers.toolCallTimeoutMs": { "label": "Tool Call Handler Timeout (ms)", "description": "How long an extension's tool-call handler may work, in milliseconds; invalid values fall back to 30000 ms, and waiting on OMP's own dialogs doesn't count." },
   "extensionHandlers.modeControl": { "label": "Extension Mode Control", "description": "Lets extensions switch between plan, vibe, goal and loop modes on their own." },
   "extensionRenderers.assistantText": { "label": "Extension Reply Renderers", "description": "Lets extensions restyle assistant replies, redraw one in place, and handle clicks on their own links." },
 
-  // ---- pg-appearance ----
   "colorBlindMode": { "label": "Color-Blind Mode", "description": "New lines in diffs are highlighted in blue instead of green." },
   "terminal.programStatus": { "label": "Program Status (OSC 7501)", "description": "Reports busy, waiting, done or failed to the terminal over OSC 7501 so tab indicators and agent inboxes can show it." },
   "tui.renderSvg": { "label": "Render SVG Figures", "description": "Lets the agent draw diagrams and charts as SVG, shown inline as images on terminals that support graphics." },
@@ -442,14 +414,12 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "images.autoResize": { "label": "Auto-Resize Images", "description": "Shrinks large images to at most 2000x2000 before sending, for better model compatibility." },
   "images.blockImages": { "label": "Block Images", "description": "Images you send are never forwarded to your model provider." },
 
-  // ---- pg-mcp ----
   "mcp.enableProjectConfig": { "label": "MCP Project Config", "description": "Loads .mcp.json or mcp.json from the project root." },
   "mcp.startupTimeoutMs": { "label": "MCP Startup Window", "description": "How long to wait for the initial MCP tool discovery, in milliseconds; 0 waits until the connections settle." },
   "mcp.renderMarkdownResults": { "label": "MCP Markdown Results", "description": "Renders non-JSON MCP text results as Markdown in the transcript." },
   "mcp.notifications": { "label": "MCP Update Injection", "description": "When an MCP server updates a resource, its new content is pushed into the current conversation so the model sees it right away." },
   "mcp.notificationDebounceMs": { "label": "MCP Notification Debounce", "description": "How long to wait before injecting MCP resource updates, in milliseconds — updates arriving within the window are merged into one." },
 
-  // ---- pg-computer ----
   "computer.maxWidth": { "label": "Computer Screenshot Width", "description": "Maximum width, in pixels, of screenshots taken by the computer tool." },
   "computer.maxHeight": { "label": "Computer Screenshot Height", "description": "Maximum height, in pixels, of screenshots taken by the computer tool." },
   "computer.takeover": { "label": "Computer Takeover", "description": "When window input takes over the real pointer and keyboard (your Escape stops it) instead of running in the background." },
@@ -458,12 +428,10 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "browser.idleCloseSec": { "label": "Browser Idle Close Timeout", "description": "Closes OMP-owned headless tabs idle longer than this (default 1800; 0 = never, session end still reaps them). Relay and CDP tabs are untouched." },
   "browser.screenshotDir": { "label": "Screenshot Directory", "description": "Where screenshots are saved; unset leaves a temp file. Supports ~, e.g. ~/Downloads, ~/Desktop, /sdcard/Download." },
 
-  // ---- pg-general ----
   "startup.quiet": { "label": "Quiet Startup", "description": "Hides in-session notices such as tool-command mount and unmount; desktop has no startup banner, so those notices are all it stops." },
   "power.sleepPrevention": { "label": "Sleep Prevention", "description": "Keeps the system awake while a turn runs; an idle session, even with background jobs, does not. Higher levels include lower ones." },
   "session.worktreeScope": { "label": "Merge Worktrees by Repository", "description": "List every checkout of a repository as one project row; new sessions start in the main worktree." },
 
-  // ---- pg-agents ----
   "plan.enabled": { "label": "Plan Mode", "description": "Turns on plan mode: the model explores read-only and lays out a plan instead of jumping straight to edits." },
   "plan.defaultOnStartup": { "label": "Start in Plan Mode", "description": "Every new session starts in plan mode, so you don't have to switch it on yourself." },
   "plan.autosave": { "label": "Autosave Plans", "description": "Approved plans are written to disk automatically once plan mode finishes." },
@@ -502,7 +470,6 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "worktree.onExit": { "label": "Worktree on Exit", "description": "What to do with worktrees made this session when you exit; removal asks first when changes or commits exist, and deletes gitignored files like .env." },
   "worktree.base": { "label": "Worktree Base Directory", "description": "Where agent-managed worktrees live — isolation copies, `github` PR checkouts and cleanup all use it. Defaults to ~/.omp/wt; must be absolute or ~-relative." },
 
-  // ---- pg-advanced ----
   "magicKeywords.ultrathink": { "label": "Ultrathink Keyword", "description": "Writing ultrathink on its own makes that turn think at maximum effort and adds the hidden ultrathink notice." },
   "magicKeywords.orchestrate": { "label": "Orchestrate Keyword", "description": "Writing orchestrate on its own adds the hidden multi-agent orchestration notice to that turn." },
   "magicKeywords.workflow": { "label": "Workflow Keyword", "description": "Writing workflowz on its own adds the hidden eval workflow notice to that turn." },
@@ -512,11 +479,9 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "speech.enabled": { "label": "Speech Vocalization", "description": "When on, the assistant's reply is spoken aloud through the speakers as it streams in." },
   "speech.mode": { "label": "Speech Vocalization Mode", "description": "What gets spoken aloud." },
 
-  // ---- pg-developer ----
   "dev.autoqa": { "label": "Auto QA", "description": "Reports tool problems automatically (report_issue). On by default; the first report asks your consent, and declining turns reporting off until you re-enable it." },
   "dev.autoqaPush.endpoint": { "label": "Auto QA Push Endpoint", "description": "The full URL that receives Auto QA JSON reports (default https://qa.omp.sh/v1/grievances)." },
 
-  // ---- pg-shell ----
   "bash.enabled": { "label": "Bash", "description": "Lets the agent run shell commands to install, test, and inspect the project." },
   "bash.allowCompoundCommands": { "label": "Allow Compound Commands", "description": "Judges each command in a `&&` chain on its own; anything unrecognized falls back to normal approval." },
   "bash.autoBackground.enabled": { "label": "Bash Auto-Background", "description": "Long-running commands move to the background so work continues, with the result delivered later." },
@@ -535,7 +500,7 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "python.interpreter": { "label": "Python Interpreter", "description": "Optional path to a specific Python executable; when set, Python runtime auto-discovery is skipped." },
   "bashInterceptor.enabled": { "label": "Bash Interceptor", "description": "Blocks shell commands that a dedicated tool already covers, pointing at that tool instead." },
 
-  // ---- UI-ified from the advanced page (2026-11): previously raw editors only ----
+  // UI-ified from the advanced page (2026-11); previously raw editors only.
   "session.warnCost": { "label": "Warn cost (USD)", "description": "Warn once when the session tree has spent this much; leave empty to never warn." },
   "session.maxCost": { "label": "Max cost (USD)", "description": "Stop sending model requests when the session tree reaches this spend; leave empty for no cap." },
   "branchSummary.reserveTokens": { "label": "Branch summary reserve", "description": "Token space reserved for the output of the summary generated when leaving a branch." },
@@ -554,36 +519,36 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "async.maxJobs": { "label": "Background job limit", "description": "Background jobs allowed to run at once; extra jobs queue." },
   "gc.compress": { "label": "Compress cold sessions", "description": "Compress old session files in place with the filesystem's transparent compression." },
 
-  // ---- base 18.20: tools / find / skills / prompts ----
+  // Added with base 18.20: tools / find / skills / prompts.
   "launch.persist": { "label": "Persist services", "description": "Named services started by launch keep running after the session ends and can be reattached later; off tears them down with the session." },
   "find.verifyModel": { "label": "Find verify model", "description": "Judges only whether find's passages answer the query; filename and sketch ranking stay on the judge role. Unset shares the judge role." },
   "find.hitThreshold": { "label": "Find hit threshold", "description": "Probability a verified passage needs before find reports its file, 0 to 1; unset uses 0.2. Tune it to a non-default judge's calibration." },
   "skills.manualSkills": { "label": "Manually invoked skills", "description": "Selected skills stay out of the model catalog and the prompt, but you can still invoke them; the config file also accepts globs." },
   "systemPromptTemplates": { "label": "System prompt templates", "description": "Model-selector patterns mapped to Handlebars template files that replace the bundled system prompt; re-rendered on model switch, falling back when missing or invalid." },
 
-  // ---- base 18.20: browser / providers ----
+  // Added with base 18.20: browser / providers.
   "browser.webkit": { "label": "WebKit browser", "description": "Browser tabs run in the bundled WebKit engine, where pages see a normal window with no automation flag; falls back to Chromium when the engine cannot start." },
   "browser.webkitPath": { "label": "WebKit engine path", "description": "Location of the WebKit engine binary; empty uses the one in the download directory." },
   "providers.openaiResponsesWebsockets": { "label": "Responses over WebSocket", "description": "Send supported Responses models over a WebSocket instead of one connection per request; turn it off if compatibility breaks." },
 
-  // ---- base 18.20: tasks / isolation ----
+  // Added with base 18.20: tasks / isolation.
   "task.steps": { "label": "Sequential task steps", "description": "Spawns take ordered steps instead of one task: the subagent gets the first, then each next once the previous finishes, and the last step's result is the task's result." },
   "task.autoParallel": { "label": "Auto-parallel subtasks", "description": "Points out parallelizable subtasks in the reply, or dispatches them as one parallel batch." },
   "task.workerThreads": { "label": "Subagent worker threads", "description": "Worker threads concurrent subagents may occupy, keeping the UI responsive; 0 keeps every agent on the main thread." },
   "ovnfs.path": { "label": "ovnfs path", "description": "ovnfs binary to use; empty looks on PATH. When found, isolated subagents get their own checkout and searches run through its daemon." },
 
-  // ---- base 18.20: maintenance ----
+  // Added with base 18.20: maintenance.
   "gc.strip": { "label": "Strip replay data", "description": "Removes thinking signatures, encrypted reasoning and cached native responses from long-idle sessions; stripped sessions still resume on any model." },
   "gc.stripAfterDays": { "label": "Strip after (days)", "description": "Sessions idle longer than this qualify for stripping; only applies while stripping is on." },
 
-  // ---- base 18.20: per-window reset consent ----
+  // Added with base 18.20: per-window reset consent.
   "codexResets.autoRedeem5h": { "label": "Codex auto-redeem (5h)", "description": "Spend saved resets on 5-hour-only blocks and on expiring credits whose fullest chat window is 5h." },
   "codexResets.autoRedeemWeekly": { "label": "Codex auto-redeem (weekly)", "description": "Spend saved resets on weekly blocks and on expiring credits whose fullest chat window is weekly." },
   "claudeResets.autoRedeem5h": { "label": "Claude auto-redeem (5h)", "description": "Spend Cedar or Juniper resets on 5-hour-only blocks and on expiring grants whose fullest covered limit is 5h." },
   "claudeResets.autoRedeemWeekly": { "label": "Claude auto-redeem (weekly)", "description": "Spend resets on weekly blocks and on expiring grants whose fullest covered limit is weekly." },
   "claudeResets.autoRedeemFable": { "label": "Claude auto-redeem (Fable)", "description": "Governs Fable launch resets alone: only for a block that includes the Fable weekly cap, or before expiry when Fable usage is above zero." },
 
-  // ---- base 18.20: Spotlight experiment ----
+  // Added with base 18.20: Spotlight experiment.
   "spotlight.experiment.enabled": { "label": "Spotlight experiment", "description": "Shape tool output and rank find results with Stencil Spotlight, logging each shaped result to the session." },
   "spotlight.experiment.holdout": { "label": "Holdout share", "description": "Share of would-be cuts held out at random so the trace records the counterfactual for the cuts applied." },
   "spotlight.experiment.scoreFree": { "label": "Score-free share", "description": "Share of non-held-out results shaped without Spotlight, measuring what ranking adds over plain rules." },
@@ -594,7 +559,7 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "spotlight.timeoutMs": { "label": "Spotlight timeout (ms)", "description": "Time one ranking may spend inside a tool call before falling back to unranked rules." },
   "gc.compressAfterDays": { "label": "Compress after (days)", "description": "How many days a session must sit idle before it gets compressed." },
 
-  // ---- base 19.1: new capabilities & settings ----
+  // Added with base 19.1: new capabilities & settings.
   "commit.enabled": { "label": "Selective commit", "description": "Enable the commit eval prelude and /commit: commit only the lines this agent and its subagents wrote." },
   "todo.midRunNudges": { "label": "Mid-Run Todo Nudges", "description": "How often a long turn is reminded to update its todo list while it keeps changing things." },
   "todo.backend": { "label": "Todo Backend", "description": "Extension that the todo list is mirrored to; Native keeps it in the session only." },

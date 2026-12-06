@@ -1,14 +1,10 @@
-// Settings-schema copy for zh-CN: labels / descriptions / warnings keyed by the
-// raw settings key (dots included — these cannot go through i18next dotted key
-// paths, so they are consumed via direct dictionary lookups in SchemaRows /
-// Settings / AdvancedPage).
-// The desktop owns this copy: every row the settings page renders has an entry
-// here, written for a human reader (see the copy rules in ui-src/i18n/README.md).
-// The base schema (oh-my-pi) still ships English ui.label / ui.description and
-// is the fallback for keys this pack misses.
-// Maintenance: when the upstream omp settings schema adds a key, add a matching
-// entry here and in settings-en.ts; scripts/check-settings-copy.ts fails the
-// build when one language has a description and the other does not.
+// Settings-schema copy for zh-CN: labels / descriptions / warnings keyed by the raw
+// settings key. Dots included, so these cannot go through i18next dotted key paths;
+// SchemaRows / Settings / AdvancedPage look them up in this dictionary directly.
+// The desktop owns this copy (copy rules: ui-src/i18n/README.md); the base schema's
+// English ui.label / ui.description is the fallback for keys this pack misses. A new
+// base key needs an entry here and in settings-en.ts — scripts/check-settings-copy.ts
+// fails the build when one language has a description and the other does not.
 
 
 export const SETTINGS_ZH: Record<string, { label: string; description?: string; warning?: string }> = {
@@ -435,7 +431,6 @@ export const SETTINGS_ZH: Record<string, { label: string; description?: string; 
   "secrets.enabled": { "label": "隐藏密钥", "description": "发给模型前先把配置里的密钥打码，长得像凭据的内容也一并抹掉。" }
 ,
 
-  // ---- pg-services (provider rows) ----
   "providers.openaiLiveSteering": { "label": "OpenAI 实时插话", "description": "GPT-6 正在回复时你打的字会顺着 Codex WebSocket 直接补进这条回复，不用等下次工具调用。" },
   "providers.openai-codex.daybreak": { "label": "Codex Daybreak Blue", "description": "有资格的 ChatGPT 账号会自动加入 Daybreak Blue；会话内容可能被 OpenAI 用于改进模型。" },
   "providers.muse-code.storeResponses": { "label": "Muse Code 存储响应", "description": "把结果存在 Meta 服务器上：断线的那一轮可以接着恢复，而不是重跑；代价是提示和回复留在 Meta 那边。" },
@@ -447,7 +442,6 @@ export const SETTINGS_ZH: Record<string, { label: string; description?: string; 
   "speech.speed": { "label": "语音朗读语速", "description": "朗读助手回复时的语速。1 是正常速度，最低 0.5、最高 2.5。" },
   "telemetry.otlpExportEnabled": { "label": "OTLP 遥测导出", "description": "允许通过 OTEL_* 端点导出链路、日志和指标；下次启动才生效。" },
 
-  // ---- pg-model ----
   "prewalk.auto": { "label": "自动预演", "description": "由 judge 角色背后的原生评审判断新任务是不是一开始就要大量推理；没有原生评审就不判断，与「启用预演」互不影响。" },
   "prewalk.autoTarget": { "label": "自动预演目标", "description": "自动预演在第一次动手改文件时交给哪个模型或角色，默认 '@smol'。" },
   "expandThinkingBlocks": { "label": "展开思考块", "description": "一轮结束后，思考内容保持展开，不自动折叠。" },
@@ -459,7 +453,6 @@ export const SETTINGS_ZH: Record<string, { label: string; description?: string; 
   "advisor.reviewInterval": { "label": "顾问审查间隔", "description": "没有 WATCHDOG.yml 名单时，每 N 次能看的机会看一次（1 表示每次都看）；跳过的内容攒到下次一起看。" },
   "advisor.evictStaleResults": { "label": "顾问清理旧结果", "description": "每次审查前，把顾问上一轮读文件、搜代码的结果缩成一句占位，只留最新一次。" },
 
-  // ---- pg-tools ----
   "tools.artifactMaxBytes": { "label": "产物文件上限（MB）", "description": "转存出来的文件最大多大；超了只留开头（最多 3 MB）和最新一段，中间标注截断；0 表示不限。" },
   "disassembler.backend": { "label": "反汇编后端", "description": "为 read 和 eval dsm 选择分析引擎；Auto 优先用已装 IDA Pro 否则用 Ghidra，Binary Ninja 仅手动选中时使用。" },
   "disassembler.maxOpen": { "label": "最大打开数据库数", "description": "每个项目同时保留几个已加载数据库（omp ps 中列为 disasm）；超出上限会淘汰最久未引用的空闲库。" },
@@ -476,26 +469,20 @@ export const SETTINGS_ZH: Record<string, { label: string; description?: string; 
   "out.enabled": { "label": "中途回话", "description": "允许智能体中途先回一条消息而不结束这一轮；命令行、RPC 和 ACP 模式默认关闭。" },
   "async.printWake": { "label": "打印模式等待作业结果", "description": "命令行批量模式下，等后台作业有结果时唤醒同一会话继续；关闭则直接退出。" },
 
-  // ---- pg-skills ----
   "skills.registryUrl": { "label": "技能仓库地址", "description": "`omp skill` 安装、搜索和发布技能用的仓库地址，格式如 `https://host[:port]`。" },
 
-  // ---- pg-context ----
   "contextFiles.extra": { "label": "额外上下文文件", "description": "在 AGENTS.md 之外额外加载的说明文件名单（JSON，只写文件名）；[] 表示不加，新会话生效。" },
   "ttsr.judge": { "label": "TTSR 判定规则", "description": "每条 `question` 规则都交给评判模型判断，看已完成的回复、思考和工具调用；判定为是就把这条规则作为警告注入。" },
 
-  // ---- pg-files ----
   "lsp.requestTimeout": { "label": "LSP 请求超时（秒）", "description": "等语言服务器回诊断、悬停的秒数；冷启动慢就调大，单次调用也能临时指定。" },
 
-  // ---- pg-appearance ----
   "terminal.programStatus": { "label": "终端状态上报", "description": "用 OSC 7501 告诉终端代理在忙、在等你还是已完成或失败，标签页和代理收件箱据此显示。" },
   "tui.renderSvg": { "label": "渲染 SVG 图形", "description": "允许模型用 SVG 画示意图和图表，在支持图形的终端里直接显示成图片。" },
   "tui.autoGraph": { "label": "表格自动绘图", "description": "模型回复里的数字表格下方自动配一张图表，用主题配色绘制；仅在支持图形的终端生效。" },
   "title.icons": { "label": "标题图标", "description": "新建或用 /rename 改名的会话标题，前面会带一个图标和短标识。" },
 
-  // ---- pg-mcp ----
   "mcp.startupTimeoutMs": { "label": "MCP 启动等待（毫秒）", "description": "启动时最多等这么久（毫秒）去找 MCP 工具；填 0 就一直等到连接都稳定。" },
 
-  // ---- pg-agents ----
   "title.generator": { "label": "标题生成器", "description": "新会话还没名字时用什么起名。" },
   "task.structured": { "label": "结构化任务结果", "description": "让 task 按结构校验子智能体的结果；关掉后只回最后一段文字，定义里声明结构的和 eval 派生不受影响。" },
   "task.speculativeLaunch": { "label": "任务提前启动", "description": "批量任务里某项一写完就派它开工，不等整批；调用没通过校验、被拦下或参数变了就中止已开跑的（需任务自动放行）。" },
@@ -506,16 +493,14 @@ export const SETTINGS_ZH: Record<string, { label: string; description?: string; 
   "worktree.onStart": { "label": "启动时新建 worktree", "description": "新开的交互会话要不要从一个新的 worktree 开始。" },
   "worktree.onExit": { "label": "退出时处理 worktree", "description": "退出时这些新 worktree 怎么办；有未提交改动或新提交会先问，.env 这类文件也会删。" },
 
-  // ---- pg-interaction ----
   "composer.predictions": { "label": "输入框预测", "description": "一轮结束后模型猜你下一句，以灰字显示在空输入框里，Tab 或右方向键插入但不发送；每轮多一次计费请求，计入 /stats。" },
   "composer.predictionAlternatives": { "label": "预测给出多个候选", "description": "一次给出最多四条候选，按可能性排序；插入一条后再按 Tab 可换下一条。同一次请求会多返回几个 token。" },
   "btw.inject": { "label": "/btw 转向注入", "description": "向 /btw 要转向提示时，草案会用 <inject> 标签包起来并高亮；按 Alt+I 就能发到主会话。" },
 
-  // ---- pg-shell ----
   "bash.gitGuard": { "label": "Git 危险操作拦截", "description": "拦下会丢改动或换提交的：stash、reset --hard、冲突外的 checkout/switch/restore。" },
   "eval.autoProvision": { "label": "求值环境自动创建", "description": "第一次安装时自动把 JS eval 用的包环境建好，省得手动装。" },
 
-  // ---- UI-ified from the advanced page (2026-11): previously raw editors only ----
+  // UI-ified from the advanced page (2026-11); previously raw editors only.
   "session.warnCost": { "label": "花费提醒（USD）", "description": "会话累计花费达到该金额时提醒一次；留空不提醒。" },
   "session.maxCost": { "label": "花费上限（USD）", "description": "会话累计花费达到该金额时停止发送模型请求；留空不限。" },
   "branchSummary.reserveTokens": { "label": "分支摘要预留", "description": "离开分支时生成摘要，为输出预留的 token 空间。" },
@@ -534,36 +519,36 @@ export const SETTINGS_ZH: Record<string, { label: string; description?: string; 
   "async.maxJobs": { "label": "后台作业上限", "description": "同时运行的后台作业数量，超出后排队。" },
   "gc.compress": { "label": "压缩冷会话", "description": "用文件系统透明压缩就地压缩旧会话文件。" },
 
-  // ---- base 18.20: tools / find / skills / prompts ----
+  // Added with base 18.20: tools / find / skills / prompts.
   "launch.persist": { "label": "服务跨会话留存", "description": "launch 启动的命名服务在你退出会话后继续跑，下次还能接管；关掉则随会话一起收掉。" },
   "find.verifyModel": { "label": "查找校验模型", "description": "只判断 find 的片段是否真对题；文件名排序和草图仍走判定角色。留空时两者共用判定角色。" },
   "find.hitThreshold": { "label": "查找命中阈值", "description": "片段判定概率达到多少才报出文件，取值 0 到 1；留空用 0.2。换判定模型后按它的校准调这里。" },
   "skills.manualSkills": { "label": "仅手动技能", "description": "选中的技能不进模型目录、不占提示词，但你能自己调用；配置文件里也能直接填通配符。" },
   "systemPromptTemplates": { "label": "系统提示词模板", "description": "按模型选择器匹配 Handlebars 模板文件覆盖默认系统提示；换模型时重新渲染，模板缺失或写错则回落内置。" },
 
-  // ---- base 18.20: browser / providers ----
+  // Added with base 18.20: browser / providers.
   "browser.webkit": { "label": "WebKit 浏览器", "description": "浏览器工具用自研 WebKit 引擎跑页面，页面看到的是普通窗口、没有自动化标记；引擎拉不起来时回落到 Chromium。" },
   "browser.webkitPath": { "label": "WebKit 引擎路径", "description": "手动指定 WebKit 引擎可执行文件的位置；留空用内置下载目录里的那份。" },
   "providers.openaiResponsesWebsockets": { "label": "Responses 走 WebSocket", "description": "支持的 Responses 模型改用 WebSocket 长连接发请求，省掉每次建连开销；兼容性出问题时关掉。" },
 
-  // ---- base 18.20: tasks / isolation ----
+  // Added with base 18.20: tasks / isolation.
   "task.steps": { "label": "任务分步执行", "description": "子代理不再一次接一整段任务，而是拿一组有序步骤：前一步完成才给下一步，最后一步的结果就是任务结果。" },
   "task.autoParallel": { "label": "自动并行子任务", "description": "能把可并行的子任务合成一次并行派发。" },
   "task.workerThreads": { "label": "子代理线程数", "description": "并发子代理最多占用几个工作线程，免得拖慢界面；设 0 全部留在主线程。" },
   "ovnfs.path": { "label": "ovnfs 路径", "description": "指定 ovnfs 可执行文件；留空从 PATH 里找。找到后隔离子代理改用独立 checkout，搜索也走它的守护进程。" },
 
-  // ---- base 18.20: maintenance ----
+  // Added with base 18.20: maintenance.
   "gc.strip": { "label": "剥离回放数据", "description": "清理长期闲置会话里的思考签名、加密推理和原生响应缓存，清完仍能在任意模型上续聊。" },
   "gc.stripAfterDays": { "label": "剥离起始天数", "description": "会话闲置超过这么多天才算可剥离；打开剥离才生效。" },
 
-  // ---- base 18.20: per-window reset consent ----
+  // Added with base 18.20: per-window reset consent.
   "codexResets.autoRedeem5h": { "label": "Codex 自动兑换（5 小时）", "description": "只被 5 小时额度卡住、或最快到期的是 5 小时凭据时，自动花存下的重置救回。" },
   "codexResets.autoRedeemWeekly": { "label": "Codex 自动兑换（每周）", "description": "被每周额度卡住、或最快到期的是每周凭据时，自动花存下的重置救回。" },
   "claudeResets.autoRedeem5h": { "label": "Claude 自动兑换（5 小时）", "description": "Cedar 或 Juniper 重置遇上只用光 5 小时的封锁时，自动花掉救回。" },
   "claudeResets.autoRedeemWeekly": { "label": "Claude 自动兑换（每周）", "description": "遇上每周封锁、或最快到期的凭据覆盖每周上限时，自动花掉救回。" },
   "claudeResets.autoRedeemFable": { "label": "Claude 自动兑换（Fable）", "description": "Fable 的启动重置只按这条走：只为带 Fable 每周上限的封锁花，或在到期前 Fable 有用量时花。" },
 
-  // ---- base 18.20: Spotlight experiment ----
+  // Added with base 18.20: Spotlight experiment.
   "spotlight.experiment.enabled": { "label": "Spotlight 实验", "description": "用 Stencil Spotlight 塑形工具输出、给 find 结果排序，并把每次塑形落进会话。" },
   "spotlight.experiment.holdout": { "label": "留出比例", "description": "按比例随机不塑形，把本会做的裁剪记成对照，用来衡量效果。" },
   "spotlight.experiment.scoreFree": { "label": "无评分比例", "description": "留出之外再抽一部分用无评分规则裁剪，用来区分排序本身带来的收益。" },
@@ -574,7 +559,7 @@ export const SETTINGS_ZH: Record<string, { label: string; description?: string; 
   "spotlight.timeoutMs": { "label": "Spotlight 超时（ms）", "description": "单次工具调用里排序最多花多久，超时就退回无评分规则。" },
   "gc.compressAfterDays": { "label": "压缩起始天数", "description": "会话闲置超过这么多天后才会被压缩，天数越小越早腾出空间。" },
 
-  // ---- base 19.1: new capabilities & settings ----
+  // Added with base 19.1: new capabilities & settings.
   "commit.enabled": { "label": "选择性提交", "description": "启用 commit eval 前导助手和 /commit 命令，仅提交本智能体及子代理写下的代码行。" },
   "todo.midRunNudges": { "label": "轮内待办提醒", "description": "长轮次持续修改代码却未更新状态时，触发提醒模型刷新待办列表的频率策略。" },
   "todo.backend": { "label": "待办后端", "description": "将待办列表镜像同步到的扩展名称；填 Native 时仅保存在当前会话内。" },

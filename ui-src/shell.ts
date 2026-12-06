@@ -40,14 +40,12 @@ const themeMq = matchMedia("(prefers-color-scheme: dark)");
 /** Apply a theme to the DOM and mirror it into the store (no persistence — callers decide). */
 export function applyTheme(mode: ThemeMode): void {
   themeMode = mode;
-  // Resolve concrete theme: system → dark/light based on OS, custom theme IDs stay as-is
   let concreteTheme: string;
   if (mode === "system") {
     concreteTheme = themeMq.matches ? "dark" : "light";
   } else {
     concreteTheme = mode;
   }
-  // Set data-theme to the concrete theme ID (midnight/coral/dark/light/etc.)
   document.documentElement.dataset.theme = concreteTheme;
   setBump({ uiPrefs: { ...useAppStore.getState().uiPrefs, theme: mode } });
 
@@ -77,7 +75,6 @@ export function toggleTheme(): void {
   const effectiveTheme = document.documentElement.dataset.theme || "dark";
   const themeEntry = THEMES[effectiveTheme as ThemeId];
   const isDark = themeEntry ? themeEntry.mode === "dark" : effectiveTheme === "dark";
-  // Toggle to the opposite built-in theme
   saveTheme(isDark ? "light" : "dark");
 }
 
@@ -202,8 +199,6 @@ export function attachResizer(handleId: string, cssVar: string, min: number, inv
       const dx = (ev.clientX - startX) / effZoom();
       const wWin = document.documentElement.clientWidth || window.innerWidth || 1000;
       const railW = document.getElementById("rail")?.offsetWidth ?? 0;
-      // The center card keeps a minimum width of 30% of the app total width
-      // (still compressible down to 30%)
       const minMainW = Math.max(240, Math.floor(wWin * 0.30));
       const otherPanel = invert ? document.getElementById("sidebar") : document.getElementById("right");
       const otherW = (otherPanel && !otherPanel.classList.contains("collapsed")) ? otherPanel.offsetWidth : 0;
@@ -291,8 +286,6 @@ export function bindColResizer(): void {
 }
 
 // ---------- Cmd +/-/0 and native menu zoom ----------
-// Only the top-level shell containers are zoomed: zooming the whole body would
-// double-scale position:fixed menus, misplacing rendered context menus and hit targets.
 const TRAFFIC_CENTER_BIAS = 2.2;
 // Optical nudge: the geometric center of the strip reads too high next to the
 // sidebar toggle glyph, so the lights sit 3pt lower. Must stay in sync with
@@ -316,6 +309,8 @@ function syncTrafficLights(): void {
 }
 
 export function applyZoom(): void {
+  // Only the top-level shell containers are zoomed: zooming the whole body would
+  // double-scale position:fixed menus, misplacing rendered context menus and hit targets.
   const zoomTargets = [
     document.getElementById("rail"),
     document.getElementById("topLeftBar"),
@@ -391,7 +386,6 @@ export function placeMenu(menu: HTMLElement, visualLeft: number, visualTop: numb
 }
 
 // ---------- Message rail tool summary (ported from ui/ringpop.js railToolText) ----------
-// Tool message summary: tool name + command/file, comma-joined
 // Subagent spawn summary for the task row's rail entry: spawn count once known (mirrors the
 // TUI header meta "Task N agents"), else the flat form's agent type [bracketed]
 function taskRailSummary(args: Record<string, unknown>, details?: unknown): string {

@@ -19,7 +19,6 @@
   flex: none;
 }
 
-/* topic directory */
 .btw-list {
   flex: 1;
   min-height: 0;
@@ -88,7 +87,6 @@
   color: var(--dim);
 }
 
-/* conversation header: back + title + liveness + promote */
 .btw-head {
   display: flex;
   align-items: center;

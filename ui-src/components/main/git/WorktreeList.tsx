@@ -1,10 +1,6 @@
 // Left column of the Git page: the project's uncommitted files, split into the
 // staged and unstaged halves `git status` reports. Read-only — staging and
-// discarding live elsewhere — but a row click opens the compare view for that
-// file (HEAD/index vs index/worktree, depending on the half it sits in).
-//
-// The list renders either flat (full paths) or as a directory tree; the toggle
-// sits in the panel's own header, mirroring the commit detail's file list.
+// discarding live elsewhere.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../../../Icon";
@@ -35,7 +31,6 @@ export default function WorktreeList({
   files: readonly GitStatusFile[];
   loading: boolean;
   state: GitOperationState;
-  /** Flat full paths or a directory tree. */
   view: "flat" | "tree";
   onToggleView: () => void;
   /** Path currently open in the compare view (highlighted). */

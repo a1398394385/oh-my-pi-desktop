@@ -90,9 +90,10 @@ function buildExecutionSlider(entry: PoolEntry): ExecutionSlider | undefined {
   };
 }
 
-/** Disk path of the local:// plan file. */
-// normalizeLocalScheme was removed from tools/path-utils in 18.5.0; the
-// 3-line canonicalization lives here now
+/**
+ * Disk path of the local:// plan file. normalizeLocalScheme was removed from
+ * tools/path-utils in 18.5.0; the 3-line canonicalization lives here now.
+ */
 function planFilePathOnDisk(entry: PoolEntry, url: string): string {
   const normalized = url.startsWith("local:") ? url.replace(/^(local:)\/(?!\/)/, "$1//") : url;
   return resolveLocalUrlToPath(normalized, {

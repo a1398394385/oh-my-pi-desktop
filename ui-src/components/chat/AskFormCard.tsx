@@ -13,7 +13,6 @@ import type { AskFormBlock, AskFormField, AskFormSpan, AskFormWire, PendingAppro
 
 type FormValue = string | number | string[];
 
-/** Inline spans of a label/paragraph: code/strong/em keep their emphasis. */
 function Spans({ spans }: { spans: AskFormSpan[] }) {
   return (
     <>
@@ -67,7 +66,6 @@ function initialValues(form: AskFormWire): Record<string, FormValue> {
   return out;
 }
 
-/** Submitted value of one text field: numbers stay numbers for numeric inputs. */
 function textValue(field: Extract<AskFormField, { kind: "text" }>, text: string): FormValue {
   if ((field.type === "number" || field.type === "range") && text.trim() !== "") return Number(text);
   return text;

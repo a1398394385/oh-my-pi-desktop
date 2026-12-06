@@ -183,8 +183,6 @@ export function splitBlocks(
 	const callTokens = new Map<string, number>();
 	const callIntents = new Map<string, string>();
 	for (const { id, message } of source) {
-		// Memo key basis: fingerprint identifies the message, suffix separates
-		// the #t/#x blocks of one assistant message, length detects rewrites.
 		const fp = memo ? messageFingerprint(message) : "";
 		const count = (text: string, suffix = ""): number => {
 			if (!memo) return countTokens(text);
@@ -224,7 +222,6 @@ export function splitBlocks(
 			// carries that decision; a caller without one keeps the byte charge.
 			let signature = "";
 			let text = "";
-			// tool_use bodies ride with their result block, never split into their own.
 			for (const c of message.content) {
 				if (c.type === "thinking") {
 					thinking += c.thinking;

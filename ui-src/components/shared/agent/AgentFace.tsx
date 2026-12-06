@@ -114,8 +114,7 @@ export function AgentFace({
   useEffect(() => {
     if (ref.current) return startFaceMotion(ref.current, state);
   }, [state]);
-  // The identity color drives the body (var --agent-face-body); the eyes are always white.
-  // Both are pinned inline so the face does not depend on CSS defaults.
+  // Pinned inline so the face never depends on CSS defaults.
   const identity = color ?? agentColor(avatarIndex, name);
   const style = {
     "--agent-face-body": identity,

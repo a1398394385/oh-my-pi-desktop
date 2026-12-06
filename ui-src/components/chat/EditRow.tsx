@@ -98,7 +98,6 @@ function StreamDiff({ preview }: { preview: NonNullable<ToolItem["streamDiff"]> 
   );
 }
 
-// Edit row: pencil + "Edit/Write" label + file chip (clickable to open the right-panel diff) + line-count changes + expand arrow
 // Scalar props are captured mutation snapshots (T2; see ToolRow) — the body reads item.*
 export default memo(function EditRow({ item, streamText, streamDiff }: { item: ToolItem; files?: string[]; added?: number; removed?: number; running?: boolean; diffContent?: string; streamText?: string; streamDiff?: ToolItem["streamDiff"] }) {
   const path = filesOf(item)[0] || "";
@@ -158,7 +157,6 @@ function FileChipLane({ item, files }: { item: ToolItem; files: string[] }) {
   );
 }
 
-// In-group row UI of the change group: the full edit label (label text + file + line counts + expand arrow), minus the leading pencil icon
 function ChangeRowUI({ sub, open, onToggle }: { sub: ToolItem; open: boolean; onToggle: () => void }) {
   const files = filesOf(sub);
   const path = files[0] || "";
@@ -201,7 +199,6 @@ function ChangeEntry({ sub }: { sub: ToolItem }) {
 
 // Change group expand state: keyed by the first item object in the group (defined in groupExpand.ts)
 
-// "Changes · N files" title row: merged group of consecutive edit events, click to expand each edit downward
 function ChangeGroup({ subs }: { subs: ToolItem[] }) {
   useGroupExpandVersion(); // group expand state lives on a module-level WeakMap; the groupExpand channel bumps to trigger re-render
   const fileCount = uniqueFiles(subs.flatMap((g) => filesOf(g))).length; // 0 → "multiple files" fallback
@@ -291,12 +288,10 @@ export function renderChange(item: ToolItem) {
 // ---------- Lookup group (consecutive reads merged, same mechanism as the change group) ----------
 // Expand state: a dedicated WeakMap (defined in groupExpand.ts)
 
-// A single read row inside a group: shares ReadRow from parts.tsx (click to expand the read content)
 function ReadEntry({ sub }: { sub: ToolItem }) {
   return <ReadRow item={sub} inGroup />;
 }
 
-// "Read · N files" title row: click to expand each read downward
 function ReadGroup({ subs }: { subs: ToolItem[] }) {
   useGroupExpandVersion(); // group expand state lives on a module-level WeakMap; the groupExpand channel bumps to trigger re-render
   const fileCount = uniqueFiles(subs.flatMap((s) => filesOf(s))).length; // 0 → "multiple files" fallback

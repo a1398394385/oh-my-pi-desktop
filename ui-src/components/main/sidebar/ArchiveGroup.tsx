@@ -1,9 +1,7 @@
-// Archive view group: mirrors the project group's head/kids structure so archived sessions
-// read exactly like the project list (folder icon, name, 0fr<->1fr expand animation, 5-row
-// default limit with "show more"), minus the project-only affordances (drag reorder,
-// new-session ＋, "⋯" remove). Expansion state is shared with the project view (same
-// expandedProjects set + the same set_project_expanded persistence), so a project stays
-// expanded/collapsed across both views.
+// Archive view group: mirrors the project group's head/kids structure so archived sessions read
+// like the project list, minus the project-only affordances (drag reorder, new-session +, "..."
+// remove). Expansion state is shared with the project view (same expandedProjects set + the same
+// set_project_expanded persistence), so a project stays expanded/collapsed across both views.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send, pathBase, type TimerHandle } from "../../../store";

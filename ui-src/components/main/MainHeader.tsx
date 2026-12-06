@@ -34,8 +34,8 @@ export default function MainHeader() {
   const ctxView = useAppStore((s) => s.contextViewer);
   const hubOpen = useAppStore((s) => s.hubOpen);
   const hubGrouping = useAppStore((s) => s.hubGrouping);
-  // The no-session fallback is gone: without a session the #chatTitle span is not rendered
-  // at all (MessagePage's empty state owns that copy), so the branch was unreachable.
+  // Without a session the #chatTitle span is not rendered at all (MessagePage's empty
+  // state owns that copy), so the title chain has no no-session fallback.
   const title = gitManage
     ? t("gitPage.title")
     : hubOpen
@@ -66,7 +66,7 @@ export default function MainHeader() {
   // "⋯" session menu (same items as the sidebar row right-click): null = closed, otherwise the
   // trigger's viewport coords (menu drops downward)
   const [moreMenu, setMoreMenu] = useState<DOMRect | null>(null);
-  // Header inline rename (opened from the ⋯ menu's rename item)
+  // Header inline rename state (opened from the ⋯ menu's rename item)
   const [renaming, setRenaming] = useState(false);
 
   // Context-menu entry for the active session, mirroring the sidebar row data: disk row first
@@ -293,8 +293,6 @@ export default function MainHeader() {
           </button>
         </>
       )}
-      {/* Terminal dock toggle (⌘/Ctrl+J): parked in the top-right corner, left of the
-          right-panel button so the two panel entries stay adjacent */}
       {ctxView && (
         <button
           type="button"
@@ -322,6 +320,8 @@ export default function MainHeader() {
           <Icon name={hubGrouping === "tree" ? "sort" : "orgChart"} size={15} />
         </button>
       )}
+      {/* Terminal dock toggle (⌘/Ctrl+J): parked in the top-right corner, left of the
+          right-panel button so the two panel entries stay adjacent */}
       {!narrow && (
         <button
           type="button"

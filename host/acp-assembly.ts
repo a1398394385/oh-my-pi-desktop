@@ -170,8 +170,8 @@ type AcpExtensionCtx = { sessionManager: { getSessionId(): string } };
  * deliberately rebinds inline factories into child sessions (sdk.ts preparedExtensions
  * → task/structured-subagent.ts preloadedPreparedExtensions → bindExtension), so this
  * closure also fires for a `task` subagent or `/tan` child. `state` holds the OWNER's
- * journal, compaction zone and compressed-id set, and projectView prints that zone
- * unconditionally (acp-projection.ts:226) — projecting a child view through it would
+ * journal, compaction zone and compressed-id set, and projectContext renders that zone
+ * unconditionally — projecting a child view through it would
  * inject the parent's compressed blocks as synthetic user turns, i.e. tell the child it
  * did work it never did. Session identity is the only reliable discriminator (the view
  * itself can't be used: a child may fingerprint-match a parent message), so anything but

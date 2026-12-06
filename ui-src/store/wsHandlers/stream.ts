@@ -1,6 +1,5 @@
 // Session runtime-domain frames: approval cards, event-stream rebuilding, local bash, slash command
-// output, subagent streams, todos/goal/queued, context usage and stats, error landing. Moved over
-// from store/ws.ts onMessage.
+// output, subagent streams, todos/goal/queued, context usage and stats, error landing.
 import { useAppStore } from "../index";
 import { t } from "../../i18n";
 import {
@@ -23,12 +22,11 @@ import { splitQuote } from "../../lib/conversation-quote";
 import { restoreAnnotations } from "../annotations";
 import type { HandlerSlice } from "./types";
 
-// Deduplicate tool-row file lists (used by the tool_update branch of subagent_event)
 function uniqueFiles(files: string[] | null | undefined): string[] {
   return [...new Set(files ?? [])];
 }
 
-// Last in-flight local-bash row (reverse scan, zero allocation — bash_chunk runs per chunk)
+// Reverse scan without allocation — bash_chunk runs once per streamed chunk
 function lastRunningBash(items: SessionItem[]): Extract<SessionItem, { role: "bash" }> | undefined {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
@@ -37,11 +35,10 @@ function lastRunningBash(items: SessionItem[]): Extract<SessionItem, { role: "ba
   return undefined;
 }
 
-// Mirror a running subagent's stream state onto its opened transcript view (the
-// openSessions entry keyed by sessionFile): MessagePage's spinner + "Working Ns" row read
-// entry.streaming / entry.turnStartAt, which only main-session frames would otherwise set —
-// subagent streaming arrives on the parent session's subagent_* frames, so the child view
-// stayed spinner-less. Idempotent: skips when the view already matches.
+// Mirror a running subagent's stream state onto its opened transcript view (openSessions entry
+// keyed by sessionFile): MessagePage's spinner and "Working Ns" row read entry.streaming /
+// entry.turnStartAt, which subagent_* frames (parent-session scoped) would otherwise never set.
+// Idempotent: skips when the view already matches.
 function syncSubViewStream(parentSessionId: string, subagentId: string, streaming: boolean): void {
   const parent = findBySessionId(parentSessionId);
   const sub = parent?.subagents.get(subagentId);
@@ -191,8 +188,8 @@ export const streamHandlers = {
   },
   // Text output of slash commands (e.g. the /computer status echo): echoed in the
   // composer as a one-second flip card, NOT as a transcript row — a consumed command
-  // is an input-level event, and leaving a command card in the message flow pushed the
-  // turn's action bar below it (see items.tsx grouping, since removed).
+  // is an input-level event, and a command card in the message flow pushed the
+  // turn's action bar below it.
   command_output(msg) {
     useAppStore.getState().showCommandFlash(String(msg.sessionId ?? ""), String(msg.text ?? ""), String(msg.command ?? ""));
   },
@@ -289,7 +286,6 @@ export const streamHandlers = {
         agent: msg.agent,
         description: msg.description ?? "",
         status: msg.status,
-        // host-filled derived fields: display name / parent agent / registration time / transcript file
         name: msg.name ?? prev?.name,
         parent: msg.parent ?? prev?.parent,
         registeredAt: msg.registeredAt ?? prev?.registeredAt,
@@ -305,14 +301,13 @@ export const streamHandlers = {
         error: msg.status === "started" ? undefined : (msg.error ?? prev?.error),
       });
     });
-    // Terminal/started status also drives the subagent transcript view's spinner + elapsed row
     syncSubViewStream(msg.sessionId, msg.subagentId, msg.status === "started");
   },
   subagent_progress(msg) {
     updateSession(
       msg.sessionId,
       (s) => {
-        // Aggregated usage frame (already throttled to 500ms by the host): cost/duration/requests/tool count/tokens/context/current step
+        // Aggregated usage frame, already throttled to 500ms by the host
         const prev = s.subagents.get(msg.subagentId);
         if (!prev) return;
         prev.usage = {
@@ -411,9 +406,8 @@ export const streamHandlers = {
       },
     );
   },
-  // Subagent control receipt (18.5 cancel/steer control_subagent): pure wire
-  // acknowledgement — the next lifecycle/progress frame carries the effect; no
-  // UI consumer yet (registered for the exhaustive HandlerMap gate)
+  // Subagent control receipt (18.5 cancel/steer control_subagent): pure wire acknowledgement —
+  // the next lifecycle/progress frame carries the effect; only the error is rendered here
   subagent_controlled(msg) {
     if (!msg.ok && msg.error) useAppStore.getState().toast(msg.error);
   },
@@ -470,8 +464,6 @@ export const streamHandlers = {
     endOneShot();
     useAppStore.getState().toast(msg.message);
   },
-  // Settings-page voice sections: model status snapshot / download progress /
-  // test-mode dictation result
   voice_status(msg) {
     useAppStore.setState({ voiceStatus: { modelId: msg.modelId, modelKey: msg.modelKey, ready: msg.ready, downloading: msg.downloading } });
   },
@@ -577,7 +569,7 @@ export const streamHandlers = {
       rightState: { ...s.rightState, fileTreePending: new Set() }, // file-tree request failed: clear pending so collapse-reexpand retries
       manualSaving: false, // wizard save failed: release the in-flight button (probe self-clears via its reply frame)
     }));
-    // Error landing for settings-center asset/memory read failures (the old version wrote aeStatus / memory inline state)
+    // Error landing for settings-center asset/memory read failures
     if (msg.kind) useAppStore.setState((s) => ({ assetErr: { kind: msg.kind!, message: msg.message, at: Date.now() } }));
     const md = useAppStore.getState().memoryDetail;
     if (md.status === "loading") {

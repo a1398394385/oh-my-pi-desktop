@@ -1,14 +1,10 @@
 // zh copy for the notify domain. Keys are prefixed `notify.` — see ui-src/i18n/README.md.
-// Covers store/wsHandlers layer copy: toasts, desktop notifications, connection
-// banner text and shared duration formatting.
 export const notifyZh = {
-  // WS connection status (store/ws.ts)
   connecting: "连接中…",
   noHost: "无宿主",
   hostStartFailed: "宿主启动失败：{{error}}",
   connected: "已连接",
   disconnected: "已断开",
-  // Remote control (store/ws.ts, ConnBanner.tsx, KickedScreen.tsx — Spec §4.1)
   remoteNeedKey: "缺少访问密钥",
   kickedTitle: "已被其他设备接管",
   kickedStep2: "如果要使用本设备控制，请重新扫描桌面端二维码。",
@@ -17,7 +13,6 @@ export const notifyZh = {
   kickedReclaim: "重新连接",
   remoteKeyTitle: "输入访问密钥",
   remoteKeySubmit: "连接",
-  // Working-state text (store/session.ts)
   working: "正在处理…",
   outputting: "正在输出",
   thinking: "正在思考",
@@ -25,12 +20,10 @@ export const notifyZh = {
   thinkingDone: "{{label}}",
   thinkingTookSeconds: "持续了几秒",
   waiting: "等待后台任务或同伴消息…",
-  // Desktop notifications (store/session.ts, store/wsHandlers/stream.ts)
   approvalTitle: "等待审批",
   errorTitle: "运行出错",
   bgSessionTitle: "后台会话",
   finished: "已完成",
-  // Session lifecycle toasts (store/wsHandlers/session.ts)
   renamed: "已重命名",
   renameFailed: "重命名失败",
   archived: "已归档",
@@ -43,10 +36,8 @@ export const notifyZh = {
   forked: "已分叉出新会话",
   navigateFailed: "跳转失败",
   navigated: "已跳转到所选节点",
-  // Resume-model substitution notice (components/main/ModelFallbackNotice.tsx)
   modelFallbackNotice: "原模型 {{from}} 不可用，已暂用 {{to}}。",
   modelFallbackDismiss: "关闭提示",
-  // Git operation toasts (store/wsHandlers/files.ts)
   changesDiscarded: "已丢弃更改",
   gitOpFailed: "git 操作失败",
   committed: "已提交 {{sha}}",
@@ -54,7 +45,6 @@ export const notifyZh = {
   pushed: "已推送",
   pushFailed: "推送失败",
   branchSwitched: "已切换分支到 {{branch}}",
-  // Settings / config toasts (store/wsHandlers/settings.ts, config.ts)
   savedRestartHint: "已保存，部分网络设置建议重启应用后完全生效",
   profileActivated: "已激活 Profile: {{profile}}",
   pluginInstalled: "已安装插件 {{name}}",
@@ -71,7 +61,6 @@ export const notifyZh = {
   fileDeleted: "文件已删除",
   mcpConnected: "MCP [{{name}}] 连接成功",
   mcpProbeFailed: "MCP [{{name}}] 探测失败: {{error}}",
-  // Duration formatting (store/utils.ts)
   durationSec: "{{n}}秒",
   durationMinSec: "{{n}}分{{m}}秒",
   durationHourMin: "{{n}}小时{{m}}分钟",

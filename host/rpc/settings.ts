@@ -100,7 +100,6 @@ export const settingsHandlers: Record<string, RpcHandler> = {
     } else if (t === "record") {
       if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(hostI18n.t("errors.setting.mustBeObject", { key }));
     }
-    // Per-key extra validation: ask.timeout must be non-negative
     if (key === "ask.timeout" && (typeof value !== "number" || value < 0)) throw new Error(hostI18n.t("errors.setting.askTimeoutNonNegative"));
     // Voice gate: enabling dictation requires the resolved STT model to be
     // fully cached — otherwise the first push-to-talk would stall on a
@@ -124,7 +123,6 @@ export const settingsHandlers: Record<string, RpcHandler> = {
           pushComputerMode(ws, sid, entry); // force-close every live opt-in: the composer button must go dark
         }
     }
-    // Model-related keys: rebuild the scoped catalog and push a models frame
     const isModelKey = ["enabledModels", "enabledProviders", "disabledProviders", "modelRoleStorage", "modelTags", "modelProviderOrder", "cycleOrder"].includes(key);
     if (isModelKey) rebuildScopedModels();
     await H.settings.flush();
@@ -205,7 +203,6 @@ export const settingsHandlers: Record<string, RpcHandler> = {
     pushSettings();
   },
   async set_acp_config(ws, msg) {
-    // Experimental features page: update the acp config section of omp-desktop.json
     const patch = (msg.config && typeof msg.config === "object" ? msg.config : {}) as Record<string, unknown>;
     writeDesktopSection("acp", { ...readDesktopSection("acp"), ...patch });
     pushSettings();

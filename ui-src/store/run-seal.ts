@@ -1,5 +1,5 @@
 // Run sealing: the live turn's process collapses into one loop group at run end. Split out
-// of store/session.ts to keep that hot file under its line ratchet.
+// of store/session.ts to keep that hot file small.
 //
 // Error rows fold into the group like any other event — a failed attempt inside a run is
 // one more thing that happened, not the run's outward result. Same layout as the reload

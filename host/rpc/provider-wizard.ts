@@ -259,8 +259,6 @@ export const wizardHandlers: Record<string, RpcHandler> = {
     await refreshCatalogAndPush(ws);
     ws.send(JSON.stringify({ type: "provider_model_saved", provider, model: row }));
   },
-  // Provider-detail model list metadata snapshot: per model row of a persisted
-  // (config-layer) provider — saved custom metadata plus the catalog match.
   async provider_model_meta(ws, msg) {
     const provider = String(msg.provider ?? "").trim();
     if (!provider) throw new Error(hostI18n.t("errors.wizard.invalidProviderName"));

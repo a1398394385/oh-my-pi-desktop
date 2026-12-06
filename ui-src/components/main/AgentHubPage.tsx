@@ -63,7 +63,6 @@ export default function AgentHub() {
         case "Enter": {
           e.preventDefault();
           e.stopPropagation();
-          // Open the subagent session (or fallback to subagent detail tab) and leave the hub
           const id = st.hubSel;
           if (id) openSubagentSession(id, s?.subagents.get(id));
           return;

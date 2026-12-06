@@ -1,6 +1,4 @@
-// Pure utility functions: ported from the parts of ui/tool-rows.js and ui/sidebar.js that
-// React components consume (after the legacy native frontend was removed, no more imports
-// from the old ui/ modules)
+// Pure string/path helpers shared by the message-stream components and the sidebar.
 import type { ChatItem, ToolItem } from "./chat-types";
 import { t } from "../../i18n";
 
@@ -147,7 +145,6 @@ export function yieldSummary(args: unknown): string {
   return "";
 }
 
-// Duration formatting: seconds / minutes-seconds
 export function fmtDuration(sec: number): string {
   sec = Math.max(1, Math.round(sec));
   if (sec < 60) return t("sidebar.durSec", { n: sec });

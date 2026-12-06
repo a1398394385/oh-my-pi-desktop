@@ -182,7 +182,7 @@
 
 .sticky-user-wrap .msg.user .user-bubble {
   width: 100%;
-  max-width: 100%; /* wider user message card, matching the message area width */
+  max-width: 100%;
   box-sizing: border-box;
 }
 
@@ -479,7 +479,6 @@
 
 .act svg { flex: none; }
 
-/* Thinking row */
 .act.think .th-ic { color: var(--text); display: inline-flex; }
 
 /* TTSR injection row (TtsrRow.tsx): the thinking row's read-only treatment; the rule-name
@@ -624,7 +623,6 @@
 /* Expansion body inside a group: left-aligned with the group's row icons (exempt from .ed-brief's left indent); row pb 5 + mt 9 = 14px spacing (matches the top-level edit-row brief baseline, no more touching/overlap); mb 5 + next row's pt 5 = 10px, consistent with neighboring-row spacing */
 .chg-body .ed-brief { width: auto; align-self: stretch; margin: 9px 0 5px; }
 
-/* the nested expansion body fills the group's content column instead of taking #stream>*'s 100% width */
 /* Terminal output card inside a group: same spacing system as the group's ed-brief (the top-level .cmd-card's -6/12 is designed around the .cmd row's mb 16 collapse) */
 .chg-body .cmd-card { margin: 9px 0 5px; }
 
@@ -640,7 +638,6 @@
 
 .chg-item .ed-name:hover { text-decoration: underline; }
 
-/* Todo row */
 .act.todo { flex-wrap: nowrap; width: 100%; }
 
 .act.todo .td-tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -677,7 +674,6 @@
 
 .act.read .f-ic { flex: none; }
 
-/* File-type small icon */
 .f-ic { display: inline-flex; align-items: center; gap: 4px; }
 
 /* The colored file glyphs read ~1.4px high beside the file name: the icon box centers on the
@@ -686,7 +682,6 @@
    flex row (controls.css). Drop the icon to the text's optical center. */
 .f-ic > .pi-ic { transform: translateY(1px); }
 
-/* Body paragraphs (semibold + inline code) */
 .step-title {
   font-size: var(--ui-fs-md); font-weight: 600; line-height: 1.65;
   margin: 20px 0 6px; color: var(--text);
@@ -856,7 +851,6 @@
 
 .act.mention .m-paths { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: var(--code-fs, 12px); }
 
-/* External links inside tool expansion cards: same color as md-link, underline on hover; cmd+click opens the system browser (see tool-labels.js) */
 /* ask expansion parameters: question + option list (starred = recommended), replacing raw JSON */
 .ask-q + .ask-q { margin-top: 8px; border-top: 1px solid var(--tint-white-120); padding-top: 8px; }
 .ask-opt { color: var(--dim); padding-left: 14px; }
@@ -963,7 +957,6 @@
 
 .rail-tick.pin { background: var(--text); } /* scroll-pinned message's tick: the only lit tick; pointer hover drives widths only */
 
-/* mountain-peak brightening */
 /* .turn-acts stays a full-width box (no flanking gap for WebKit's crossed-selection fill,
    BUG-030); the column cap lives on the inner .turn-acts-in via the shared capped rule in
    center.css (same max-width + margin-auto mechanism as .turn-flow — a mirrored padding

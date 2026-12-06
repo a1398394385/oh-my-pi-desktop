@@ -3,12 +3,11 @@ import { useAppStore } from "./store";
 import { initShell, applyZoom } from "./shell";
 import MainColumn from "./components/main/MainColumn";
 import BottomTerminal from "./components/main/BottomTerminal";
-// App shell: three-column layout (sidebar / main area / right panel) + topbar +
-// welcome-vs-session branching + the dock composer + toast.
-// The DOM structure and class names mirror the existing static skeleton of
-// ui/index.html (zero visual regression during the React migration);
-// shell interactions such as collapse/theme are ported from their ui-src/shell.js
-// counterparts; full capabilities (resizer drag/zoom) are noted in IMPLEMENTATION_PLAN.
+// App shell: three-column layout (sidebar / main area / right panel), the page swap between
+// workspace and stage cards, and the overlays that outrank every page.
+// The DOM structure and class names mirror the static skeleton of ui/index.html, which kept
+// the React migration free of visual regressions; shell interactions (collapse/theme, zoom)
+// live in ui-src/shell.ts.
 import { lazy, Suspense, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { IS_WINDOWS } from "./platform";

@@ -136,9 +136,9 @@
 
 .approval-inp::placeholder { color: var(--faint); font-weight: 400; }
 
+/* submitted content stays readable after freezing */
 .approval-inp:disabled { opacity: 1; -webkit-text-fill-color: var(--text); }
 
-/* submitted content stays readable after freezing */
 .approval-foot {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; padding: 0 4px;
@@ -164,10 +164,9 @@
 .approval-confirm:disabled { opacity: .45; cursor: default; }
 
 /* Ask form foot: cancel + submit button pair on the right (the .ask-* form
-   styles live in main-chat-ask.css, cascaded right after this file) */
+   styles live in chat/ask.css, cascaded later in the same layer) */
 .approval-foot-actions { display: flex; flex: none; gap: 8px; }
 
-/* secondary cancel button (outline style) next to the accent confirm */
 .approval-cancel {
   flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
   background: transparent; color: var(--dim);

@@ -1,10 +1,6 @@
-// Settings page: experimental features (pg-experimental).
-// Section 1: ACP context compaction (master switch + tier-mode switch + threshold inputs)
-// Section 2: project-shared terminal tabs (experimental pref)
-// Section 3: sessions & retrieval (past-session retrieval read_session_context)
-// Section 4: cache warming (desktop port of pi-kimi-keepalive, master switch + configurable
-// probe parameters; omp-desktop.json lives independently per profile)
-// Styling language matches the appearance page: set-page / set-tt / set-group-tt / set-group-desc / set-card / .srow / .tg / .sel / .inp.
+// Settings page: experimental features (pg-experimental) — ACP context compaction, shared
+// terminal tabs, session retrieval, keepalive probes (desktop port of pi-kimi-keepalive; its
+// omp-desktop.json section lives per profile), and rail music capture.
 import { useEffect, useState } from "react";
 import { saveUiPrefs } from "../../../appearance";
 import { useTranslation } from "react-i18next";
@@ -173,10 +169,8 @@ export default function ExperimentalPage() {
     <div className="set-page" id="pg-experimental">
       <div className="set-tt">{t("settingsPage.nav.experimental")}</div>
 
-      {/* Section 1: ACP context compaction */}
       <div className="set-group-tt">{t("settingsPage.exp.acpGroup")}</div>
       <div className="set-card">
-        {/* 1. Master switch */}
         <div className="srow">
           <div className="srow-tx">
             <b className="srow-hd">
@@ -188,10 +182,8 @@ export default function ExperimentalPage() {
           <Toggle on={enabled} disabled={!known} onChange={() => updateAcp({ enabled: !enabled })} />
         </div>
 
-        {/* Detail rows live only while the feature is on (inline expand-down, .exp-rows) */}
         {enabled && (
           <div className="exp-rows">
-            {/* 2. Threshold mode: absolute token lines vs percentages of the model window */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.tierModeTitle")}</b>
@@ -216,7 +208,6 @@ export default function ExperimentalPage() {
               </div>
             </div>
 
-            {/* 3..5. L1/L2/L3 tier lines */}
             {(["l1", "l2", "l3"] as const).map((key, i) => {
               const stored = acpConfig?.[key];
               return (
@@ -248,7 +239,7 @@ export default function ExperimentalPage() {
                 onSubmit={commitMinCompress}
               />
             </div>
-            {/* 6..8. Protected tail: user-message floor + recent turns / tokens exempt from compression */}
+            {/* Protected tail: user-message floor + recent turns / tokens exempt from compression */}
             {(
               [
                 { key: "tailUserMessages", placeholder: "4", suffix: "msg", decimalLimit: 0 },
@@ -277,7 +268,6 @@ export default function ExperimentalPage() {
         )}
       </div>
 
-      {/* Section 2: project-shared terminals (experimental) */}
       <div className="set-group-tt">{t("settingsPage.exp.terminalGroup")}</div>
       <div className="set-card">
         <div className="srow">
@@ -295,7 +285,6 @@ export default function ExperimentalPage() {
         </div>
       </div>
 
-      {/* Section 3: sessions & retrieval */}
       <div className="set-group-tt">{t("settingsPage.exp.sessionGroup")}</div>
       <div className="set-card">
         <div className="srow">
@@ -321,10 +310,8 @@ export default function ExperimentalPage() {
         </div>
       </div>
 
-      {/* Section 4: cache keepalive */}
       <div className="set-group-tt">{t("settingsPage.exp.kaGroup")}</div>
       <div className="set-card">
-        {/* 1. Master switch: whether this app loads the extension */}
         <div className="srow">
           <div className="srow-tx">
             <b className="srow-hd">
@@ -340,10 +327,9 @@ export default function ExperimentalPage() {
           />
         </div>
 
-        {/* Detail rows live only while the feature is on (inline expand-down, .exp-rows) */}
         {kaEnabled && (
           <div className="exp-rows">
-            {/* 2. Keepalive models (multi-select; empty = probe no models) */}
+            {/* Empty selection = probe no models */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaModelsTitle")}</b>
@@ -376,7 +362,6 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 3. Probe mode */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaModeTitle")}</b>
@@ -392,7 +377,6 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 4. Probe while a permission approval is waiting */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaApprovalTitle")}</b>
@@ -404,7 +388,6 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 5. Probe while an ask card is waiting */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaAskTitle")}</b>
@@ -413,7 +396,6 @@ export default function ExperimentalPage() {
               <Toggle on={!!kaConfig?.probeDuringAsk} onChange={() => updateKa({ probeDuringAsk: !kaConfig?.probeDuringAsk })} />
             </div>
 
-            {/* 6. Farewell probes after the session was read */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaReadWarmTitle")}</b>
@@ -426,7 +408,7 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 7. Probe cadence (effective in fixed mode; smart self-manages) */}
+            {/* Effective in fixed mode only; smart probes self-manage */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaIntervalTitle")}</b>
@@ -439,7 +421,6 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 8. Idle stop deadline */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaIdleTitle")}</b>
@@ -452,7 +433,6 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 9. Pause after consecutive misses */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaMissTitle")}</b>
@@ -465,7 +445,6 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 10. Circuit-break after consecutive failures */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaErrTitle")}</b>
@@ -478,7 +457,6 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 11. Per-session spend cap */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaSpendTitle")}</b>
@@ -491,7 +469,6 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 12. Minimum prompt tokens */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaMinPromptTitle")}</b>
@@ -504,7 +481,6 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 13. Probe output cap */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaOutputTitle")}</b>
@@ -517,8 +493,7 @@ export default function ExperimentalPage() {
               />
             </div>
 
-            {/* 14. Context-ring center counter (UI pref, default on; the counter only
-                exists while the keep-alive probes run) */}
+            {/* UI pref, default on; the counter only exists while the keepalive probes run */}
             <div className="srow">
               <div className="srow-tx">
                 <b>{t("settingsPage.exp.kaRingTitle")}</b>
@@ -536,11 +511,9 @@ export default function ExperimentalPage() {
         )}
       </div>
 
-      {/* Section 5: message-rail music reactivity (WASAPI loopback on Windows,
-          ScreenCaptureKit on macOS) */}
+      {/* WASAPI loopback on Windows, ScreenCaptureKit on macOS */}
       <div className="set-group-tt">{t("settingsPage.exp.railMusicGroup")}</div>
       <div className="set-card">
-        {/* 1. Master switch */}
         <div className="srow">
           <div className="srow-tx">
             <b className="srow-hd">{t("settingsPage.exp.railMusicTitle")}</b>
@@ -556,8 +529,7 @@ export default function ExperimentalPage() {
           />
         </div>
 
-        {/* 2. Capture device (empty id = system default output; on macOS the
-            capture always follows the system default, so the list has one entry) */}
+        {/* Empty id = system default output; on macOS capture always follows the system default */}
         <div className={"srow" + (railMusic ? "" : " disabled")}>
           <div className="srow-tx">
             <b>{t("settingsPage.exp.railDeviceTitle")}</b>

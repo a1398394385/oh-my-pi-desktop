@@ -1,6 +1,6 @@
 // File and git domain frames: branch info for the new-session page, git status/diff, git write-op
 // receipts, file page content, directory tree, image viewing, terminal frames pushed straight
-// through. Moved over from store/ws.ts onMessage.
+// through.
 import { useAppStore } from "../index";
 import { emitTerminalFrame } from "../terminal";
 import { t } from "../../i18n";

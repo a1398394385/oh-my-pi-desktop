@@ -1,5 +1,5 @@
-// Main-area session entry tree view: renders the session entry waterfall full-width in the
-// main content area, with fork switching, drawer expansion, and jump navigation.
+// Main-area session entry tree view: renders the entry waterfall full-width in the main content
+// area, with fork switching, drawer expansion, and jump navigation.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAppStore, send } from "../../../store";
 import Icon from "../../../Icon";
@@ -31,7 +31,7 @@ export default function MainSessionTree() {
     el.scrollTop = el.scrollHeight;
   }, [treeReady, s?.sessionId]);
 
-  // Lazily load the entry tree data
+  // Lazily load the entry tree data when the active session has none
   useEffect(() => {
     const st = useAppStore.getState();
     const session = st.activePath ? st.openSessions.get(st.activePath) : undefined;
@@ -98,7 +98,6 @@ export default function MainSessionTree() {
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-bg">
-      {/* Top toolbar: filter pills + refresh + back to chat */}
       <div className="flex items-center justify-between px-4 py-2.5 border-b border-line bg-card/60 backdrop-blur-xs select-none">
         <div className="flex items-center gap-3">
           <span className="text-ui-xs text-faint font-medium">{t("chat.filterMode")}</span>
@@ -136,7 +135,6 @@ export default function MainSessionTree() {
         </div>
       </div>
 
-      {/* Waterfall container */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
         <SessionTreeStream
           roots={roots}

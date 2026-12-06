@@ -1,15 +1,12 @@
-// Right panel Agent-browser live view (the "agent" mode of the merged browser
-// page): agent tab pills + URL row + the CDP screencast still stream mirrored
-// by the host (host/browser-mirror.ts over browser_mirror_* RPCs / browser_*
-// frames). Follow-the-agent tab selection unless the user pins a tab by hand.
-// Session-scoped: only tabs the displayed session created are listed (each tab
-// carries ownerPath; see BrowserTabInfo); BrowserPage filters the list and
-// passes the hidden other-session count for the empty state.
-// Render vehicle note: Tauri v2 has no window-internal child webview,
-// and the Agent's Chromium cannot be iframed cross-process — hence the
-// screencast mirror instead of embedding the real page.
-// Empty state: the displayed session is not browsing (another session's tabs
-// are summarized as hidden) — a manual-mode jump is offered.
+// Right panel Agent-browser live view: tab pills, URL row and the CDP screencast
+// stills mirrored by the host (host/browser-mirror.ts over browser_mirror_* RPCs /
+// browser_* frames). Session-scoped: only tabs the displayed session created are
+// listed (each tab carries ownerPath; BrowserPage filters the list and passes the
+// hidden other-session count for the empty state).
+//
+// Render vehicle note: Tauri v2 has no window-internal child webview and the
+// Agent's Chromium cannot be iframed cross-process — hence the screencast mirror
+// instead of embedding the real page.
 import { useEffect, useRef, useState } from "react";
 import type {
   CompositionEvent as ReactCompositionEvent,
@@ -133,8 +130,8 @@ export function AgentBrowserView({ tabs, others }: { tabs: BrowserTabInfo[]; oth
     useAppStore.getState().setBrowserViewTab(name, true); // explicit pick: pinned
   };
 
-  // ---- Interactive mirror: map viewport events to page CSS coordinates and
-  // post browser_input (the host forwards via the CDP Input domain) ----
+  // Interactive mirror: viewport events map to page CSS coordinates and post
+  // browser_input (the host forwards via the CDP Input domain).
   const buttonName = (b: number): string => (b === 1 ? "middle" : b === 2 ? "right" : "left");
   const sendInput = (payload: Record<string, unknown>): void => {
     if (!frame || !viewTab) return;
@@ -151,9 +148,9 @@ export function AgentBrowserView({ tabs, others }: { tabs: BrowserTabInfo[]; oth
     return { x: fx * (frame.w / scale), y: fy * (frame.h / scale) };
   };
 
-  // ---- Element picker: the host probes the node under the pointer and paints
-  // the highlight into the screencast stills, so the UI only forwards coordinates
-  // and keeps the last probe result for the commit write ----
+  // Element picker: the host probes the node under the pointer and paints the
+  // highlight into the screencast stills, so the UI only forwards coordinates and
+  // keeps the last probe result for the commit write.
   useEffect(() => {
     const off = onBrowserPick((f) => {
       if (f.name !== useAppStore.getState().browserViewTab) return;
@@ -324,7 +321,6 @@ export function AgentBrowserView({ tabs, others }: { tabs: BrowserTabInfo[]; oth
 
   return (
     <>
-      {/* Toolbar: mode pills / agent tab pills / live badge / open external */}
       <div className="bpane-bar">
         <BrowserModePills />
         <div className="bpane-tabs">
@@ -361,12 +357,9 @@ export function AgentBrowserView({ tabs, others }: { tabs: BrowserTabInfo[]; oth
           <Icon name="externalOpen" size={14} />
         </button>
       </div>
-      {/* URL row: current tab's page URL (host poll projection) */}
       <div className="bpane-urlrow" title={current?.url ?? ""}>
         {current ? displayBrowserUrl(current.url) || current.url : t("right.agentNoTab")}
       </div>
-      {/* Viewport: live screencast still (interactive: click/scroll/type are
-          forwarded into the page) / connecting / not-mirrorable states */}
       <div
         className={"bpane-view bpane-liveview" + (frame ? " interactive" : "") + (picking ? " picking" : "")}
         ref={boxRef}

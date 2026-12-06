@@ -1,7 +1,6 @@
 // Settings · MCP page: multi-source full discovery, status dots, iOS toggles, live search.
 // Create and edit open the page-level editor window (.set-edit-*), which replaces the whole
 // page body; the log viewer stays a modal dialog (read-only diagnostics, not an editor).
-// 1:1 React port of the old ui/settings/mcp.js; DOM class names aligned with the pg-mcp skeleton at git 464131d.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send, toast } from "../../../store";
@@ -147,7 +146,7 @@ interface McpPayload {
   headers?: Record<string, string>;
 }
 
-// Collapsible-section JSON text -> string map. Empty text yields {}; invalid JSON / non-string values toast and return null.
+// Empty text yields {}; invalid JSON or non-string values toast and return null.
 function parseJsonKv(text: string, invalidMsg: string): Record<string, string> | null {
   const trimmed = text.trim();
   if (!trimmed) return {};
@@ -209,9 +208,7 @@ function rowKey(s: McpServer): string {
   return `${s.name}\n${s.source?.path || s.cwd || ""}`;
 }
 
-// Server row: a click opens the page-level editor window. Same row language as the skills
-// page (icon box + status dot, title line with transport/ext-source badges, and the
-// command preview line).
+// Server row: a click opens the page-level editor window; row language matches the skills page.
 function ServerRow({ server, scopeAll, onEdit, onViewLog }: {
   server: McpServer;
   scopeAll: boolean;
@@ -374,7 +371,7 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
     ? t("settingsPage.mcp.editorNewSub")
     : t("settingsPage.mcp.editorEditSub", { name: server.name, source: server.source?.providerName || t("settingsPage.mcp.editorConfigFile") });
 
-  // Assemble the server object from form content (for testing); return null + toast when required fields are missing
+  // Used by both the test and save paths; returns null after toasting when a required field is missing
   const buildPayload = (): McpPayload | null => {
     if (transport === "stdio") {
       const c = cmd.trim();
@@ -467,7 +464,6 @@ function McpEditor({ server, defaultScope, onClose, onViewLog }: McpEditorProps)
   // Optional JSON block: stdio sends environment variables, http/sse send request headers
   const envLabel =
     transport === "stdio" ? t("settingsPage.mcp.envOptional") : t("settingsPage.mcp.headersOptional");
-  // Required field marker for the shared form label
   const reqLabel = (text: string) => (
     <>
       {text} <span className="req">*</span>
@@ -634,7 +630,7 @@ export default function McpPage() {
 
   const [mcpScope, setMcpScope] = useState("profile");
   const [mcpSearchQuery, setMcpSearchQuery] = useState("");
-  // Open editor window (replaces the page body): the server being edited (null server = create); null = list
+  // The server being edited; null = list view, { server: null } = create
   const [edit, setEdit] = useState<{ server: McpServer | null } | null>(null);
   const [logModal, setLogModal] = useState<{ name: string; error?: string; log?: string } | null>(null);
   const [spinning, setSpinning] = useState(false);

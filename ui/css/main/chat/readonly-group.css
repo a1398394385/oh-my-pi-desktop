@@ -1,14 +1,10 @@
-/* Read-only merge block (ReadonlyGroup.tsx, level-2 fold): the "Explored …" header row
-   reuses the shared .act row + .ed-arrow language in messages.css (selector lists live
-   there); only the expansion body is defined here. Block flow (not flex) on purpose: flex
-   would disable margin collapsing and double the gaps between inner labels — in block
-   flow the inner .act/.cmd rows collapse exactly like top-level rows. Inner content is
-   inset 21px — the header icon (15px) plus the .act row gap (6px) — so the inner rows'
-   icons line up with the header label text (the "探" of "探索了 …"), not the header icon.
-   Top margin
-   0 (not the group bodies' usual -6): the header-to-first-label gap must equal the general
-   label spacing, not the card-popup 7px attach. Same drop/lift animation language as
-   .chg-body, no vertical line of its own */
+/* Read-only merge block (ReadonlyGroup.tsx, level-2 fold): the "Explored …" header row reuses the
+   shared .act row + .ed-arrow language in messages.css; only the expansion body lives here.
+   Block flow (not flex) on purpose: flex disables margin collapsing and doubles the gaps between
+   inner labels. Inner content is inset 21px — the header icon (15px) plus the .act row gap (6px) —
+   so inner icons line up with the header label text, not the header icon. Top margin 0 (not the
+   group bodies' usual -6): header-to-first-label must equal the general label spacing.
+   Same drop/lift animation language as .chg-body, no vertical line of its own. */
 
 .ro-body { margin: 0 0 12px; padding-left: 21px; max-width: 100%; box-sizing: border-box; }
 
@@ -45,4 +41,4 @@
 }
 
 .ro-body.drop { animation: ed-drop .2s ease-out; }
-/* Collapse: useLift drives the real height to 0 inline (see messages.css .lift note); no .lift class here */
+/* Collapse: useLift drives the real height to 0 inline (see the useLift note on .ed-brief in messages.css); no .lift class here */

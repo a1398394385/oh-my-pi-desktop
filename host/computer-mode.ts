@@ -145,7 +145,6 @@ export function pushComputerMode(
   entry: PoolEntry,
   error?: string,
 ) {
-  // Both attached channels light the composer's screen icon from this frame
   sendSessionState(
     ws,
     entry,

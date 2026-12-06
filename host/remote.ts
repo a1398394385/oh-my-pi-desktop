@@ -22,7 +22,7 @@ export const REMOTE_DEFAULT_PORT = 16800;
 // reload_settings stays OUT: it only re-reads model settings from disk into
 // memory (no persistence) and the UI sends it when opening any session.
 export const REMOTE_WRITE_DENYLIST: ReadonlySet<string> = new Set([
-  // settings.ts (22)
+  // settings.ts (25)
   "set_setting", "set_locale", "set_ui_prefs", "set_external_browser", "set_computer_provider",
   "set_computer_default", "set_advisor_default", "set_approval_mode", "set_acp_enabled", "set_acp_config",
   "set_session_context_enabled", "set_keepalive_enabled", "set_keepalive_config",

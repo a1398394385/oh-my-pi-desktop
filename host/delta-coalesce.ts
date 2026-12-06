@@ -43,7 +43,6 @@ export function createDeltaCoalescer(emit: (payload: UiEvent) => void): { push: 
       }
       const p = pending;
       if (p && sameRun(p, ui)) {
-        // A newer preview batch re-sends the whole diff: replace, never append.
         if (ui.kind === "tool_preview") {
           pending = ui;
           return;

@@ -436,7 +436,6 @@ export function readAcpEnabled(): boolean {
   return readDesktopSection("acp").enabled === true;
 }
 
-/** Write acp.enabled back: read from disk first, then overlay, preserving omp-desktop.json's other keys and other fields inside the acp section. */
 export async function writeAcpEnabled(enabled: boolean): Promise<void> {
   writeDesktopSection("acp", { ...readDesktopSection("acp"), enabled });
 }
@@ -447,7 +446,6 @@ export function readSessionContextEnabled(): boolean {
   return readDesktopSection("sessionContext").enabled === true;
 }
 
-/** Write sessionContext.enabled back: read from disk first, then overlay, preserving omp-desktop.json's other keys and other fields inside the section. */
 export async function writeSessionContextEnabled(enabled: boolean): Promise<void> {
   writeDesktopSection("sessionContext", { ...readDesktopSection("sessionContext"), enabled });
 }
@@ -460,7 +458,6 @@ export function readAutomationAgentEnabled(): boolean {
   return readDesktopSection("automations").agentTools === true;
 }
 
-/** Write automations.agentTools back: read from disk first, then overlay, preserving omp-desktop.json's other keys and other fields inside the section. */
 export async function writeAutomationAgentEnabled(enabled: boolean): Promise<void> {
   writeDesktopSection("automations", { ...readDesktopSection("automations"), agentTools: enabled });
 }
@@ -487,7 +484,6 @@ export function readAutomationDialogTimeouts(): AutomationDialogTimeouts {
   return { askSec: dialogSec(section.askTimeoutSec), approvalSec: dialogSec(section.approvalTimeoutSec) };
 }
 
-/** Write both deadlines back: read from disk first, then overlay, preserving the section's other fields. */
 export async function writeAutomationDialogTimeouts(timeouts: AutomationDialogTimeouts): Promise<void> {
   writeDesktopSection("automations", {
     ...readDesktopSection("automations"),

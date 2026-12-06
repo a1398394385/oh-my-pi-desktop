@@ -1,5 +1,5 @@
-// Session entry tree utility functions and type definitions, shared by the right-panel
-// MainSessionTree and its waterfall renderer.
+// Session entry tree utilities and types, shared by the right-panel MainSessionTree and its
+// waterfall renderer.
 
 // Session entry tree node (get_entry_tree response)
 export interface EntryNode {
@@ -87,7 +87,7 @@ export function passesFilter(node: EntryNode, mode: string): boolean {
   }
 }
 
-// Role → row style class (colors go through style.css tokens)
+// Role → row style class
 export function roleClass(node: EntryNode): string {
   if (node.kind !== "message") return "st-sys";
   if (node.role === "user") return "st-user";
@@ -113,8 +113,7 @@ export function badgeTargetId(roots: EntryNode[], leafId: string | null, filter:
   return leaf && passesFilter(leaf, filter) ? leafId : null;
 }
 
-// Recursively filter children: a child that itself fails the filter recursively promotes
-// its descendants that pass
+// A child that fails the filter promotes its descendants that pass
 export function getFilteredChildren(node: EntryNode, filter: string): EntryNode[] {
   const result: EntryNode[] = [];
   const search = (children: EntryNode[]) => {
@@ -130,7 +129,6 @@ export function getFilteredChildren(node: EntryNode, filter: string): EntryNode[
   return result;
 }
 
-// Waterfall item: a node item or a fork-selection item
 export type StreamItem =
   | {
       type: "node";
@@ -145,7 +143,6 @@ export type StreamItem =
       selectedId: string;
     };
 
-// Compute the single-line waterfall sequence starting from the roots
 export function buildStreamSequence(
   roots: EntryNode[],
   leafId: string | null,
@@ -224,7 +221,6 @@ export function buildStreamSequence(
   return sequence;
 }
 
-// Estimate the step count of a branch along its default/selected path
 export function countBranchSteps(
   node: EntryNode,
   selectedBranches: Map<string, string>,
@@ -249,7 +245,6 @@ export function countBranchSteps(
   return count;
 }
 
-// Waterfall section: each fork point plus the sub-branch node set below it forms one section
 export interface StreamSection {
   fork: Extract<StreamItem, { type: "fork" }> | null;
   nodes: Extract<StreamItem, { type: "node" }>[];

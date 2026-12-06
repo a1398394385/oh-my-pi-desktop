@@ -1,7 +1,6 @@
 // zh copy for the chat domain. Keys are prefixed `chat.` — see ui-src/i18n/README.md.
 // The aggregator nests this object under `chat`, so bare keys here resolve as t("chat.*").
 export const chatZh = {
-  // ---- tool row labels (ToolRow.tsx) ----
   labelTerminal: "终端",
   evalLabel: "求值",
   labelBackground: "后台",
@@ -22,7 +21,6 @@ export const chatZh = {
   labelDebug: "调试",
   labelMemory: "记忆",
   labelDevice: "设备",
-  // ---- ACP context management rows (ToolRow.tsx + the shell rail summary) ----
   labelContextStatus: "上下文状态",
   labelCompressContext: "压缩上下文",
   contextStatusAction: "查看上下文占用",
@@ -38,7 +36,6 @@ export const chatZh = {
   labelDirectory: "目录",
   thinking: "思考",
   toolReplies: "中途回复",
-  // ---- placeholders / empty states ----
   noCommand: "（无命令）",
   noOutput: "（无输出）",
   noParams: "（无参数）",
@@ -47,14 +44,12 @@ export const chatZh = {
   multiSelect: "（多选）",
   noDiffContent: "（无差异内容）",
   noTextContent: "（无文本内容）",
-  // ---- merged-group titles (plurals) ----
   terminalCommands: "{{count}} 条命令",
   deviceCalls: "{{dev}} {{count}} 次调用",
   changeFiles: "{{count}} 个文件",
   changeFilesMultiple: "多个文件",
   readFiles: "{{count}} 个文件",
   readFilesMultiple: "多个文件",
-  // ---- read-only merge block (ReadonlyGroup.tsx roSummaryText) ----
   roExplored: "探索了 ",
   roEditedLead: "编辑了 {{count}} 个文件，同时探索了 ",
   roEditedOnly: "编辑了 {{count}} 个文件",
@@ -62,40 +57,30 @@ export const chatZh = {
   roFiles: "{{count}} 个文件",
   roTasks: "{{count}} 项任务",
   roCmds: "{{count}} 条命令",
-  // ---- TTSR injection notice (TtsrRow.tsx) ----
   ttsrInjected: "注入 {{count}} 条规则",
-  // ---- advisor advice rows (AdvisorCard.tsx) ----
   advisorSevBlocker: "拦截",
   advisorSevConcern: "疑虑",
   advisorSevNit: "小意见",
-  // ---- header advisor toggle (MainHeader.tsx) ----
   advisorOnTitle: "关闭顾问：停止第二模型对每轮的复审",
   advisorOffTitle: "开启顾问：由第二模型安静复审每轮并提示风险",
-  // ---- truncation notices (plurals / interpolation) ----
   truncated: " …(截断,共{{count}}字)",
   outputTruncated: "\n…（输出已截断）",
   readOmitted: "… 内容过长，已省略剩余 {{count}} 行（点击文件名可在右侧查看完整文件）",
-  // ---- edit row (EditRow.tsx) ----
   editLabel: "编辑",
   writeLabel: "写入",
-  // ---- local bash row (BashRow.tsx) ----
   cancelled: "已取消",
   completed: "已完成",
   notInContext: "不进上下文",
-  // ---- streaming status (ChatLoading / WorkLine) ----
   processing: "正在处理…",
   loadingAria: "加载中",
   workingFor: "工作中 ",
   showProcess: "展开处理过程",
   hideProcess: "收起处理过程",
-  // ---- loop group summary (LoopGroup.tsx) ----
   workedFor: "已工作 {{duration}}",
   totalUsage: "总消耗 {{usage}}",
   processLog: "过程记录（Token 与耗时显示在外观设置中开启）",
-  // ---- thinking row (ThinkingRow.tsx) ----
   thinkingNow: "思考中",
   thinkingFallback: "持续了几秒",
-  // ---- context ring card (CtxCard.tsx) ----
   context: "上下文",
   ctxSystemTools: "系统工具",
   ctxMcpTools: "MCP 工具",
@@ -116,7 +101,6 @@ export const chatZh = {
   compacting: "压缩中…",
   noModelAvailable: "暂无可用模型",
   ctxNoData: "上下文用量暂无数据",
-  // ---- cache warming section (CtxCard.tsx) ----
   kaTitle: "缓存保温",
   kaProbesLabel: "运行次数",
   kaHitsMisses: "命中 {{hits}} · 未中 {{misses}}",
@@ -124,13 +108,11 @@ export const chatZh = {
   kaPaused: "已暂停",
   kaSpendLabel: "消耗成本",
   kaSavedLabel: "节省成本",
-  // ---- in-chat find bar (FindBar.tsx) ----
   findPlaceholder: "在会话中查找…",
   findNoResult: "无结果",
   findPrev: "上一个 (⇧↵)",
   findNext: "下一个 (↵)",
   closeEsc: "关闭 (Esc)",
-  // ---- image lightbox (ImageLightbox.tsx) ----
   downloadImage: "下载图片",
   prevImage: "上一张 (←)",
   nextImage: "下一张 (→)",
@@ -138,14 +120,12 @@ export const chatZh = {
   zoomIn: "放大",
   zoomOut: "缩小",
   resetZoom: "恢复原始比例",
-  // ---- main session tree (MainSessionTree.tsx) ----
   noActiveSession: "（无活跃会话）",
   loadingTree: "加载会话树中…",
   noEntriesYet: "会话还没有任何条目。",
   backToChat: "返回对话",
   filterMode: "过滤模式：",
   refreshTree: "刷新条目树",
-  // ---- session tree stream (SessionTreeStream.tsx) ----
   noEntriesForFilter: "当前过滤条件下没有条目。",
   roleSystem: "系统",
   roleUser: "用户",
@@ -164,10 +144,8 @@ export const chatZh = {
   forkSwitch: "分叉点切换 ({{count}} 个分支)",
   switchedToBranch: "已切换至分支 #{{index}}",
   branchSteps: "{{count}} 步",
-  // ---- message rail (MsgRail.tsx) ----
   railError: "错误",
   railCommand: "命令",
-  // ---- turn actions (TurnActs.tsx) ----
   copyReply: "复制这条回复",
   speakReply: "朗读这条回复",
   stopSpeakReply: "停止朗读",
@@ -176,7 +154,6 @@ export const chatZh = {
   copyCode: "复制代码",
   branchFromHere: "从此处分叉出新会话",
   branchAfterSaved: "回复落盘后可分叉",
-  // ---- user message (UserMsg.tsx) ----
   editBackToComposer: "编辑（放回输入框）",
   requeueTop: "放回队列顶端",
   sendNow: "立即发送（当前步骤后注入）",
@@ -193,28 +170,22 @@ export const chatZh = {
   editAfterSaved: "消息落盘后可编辑",
   editWhileStreaming: "回复结束后可编辑",
   editResendFailed: "编辑重发失败：{{error}}",
-  // ---- todo card (TodoCard.tsx) ----
   sessionStatus: "会话状态",
   collapseToCapsule: "收起为胶囊",
   planOutput: "计划产出",
   planOutputHint: "在文件页打开计划文件",
   resizeTodo: "拖动调整卡片大小",
-  // ---- approval card (ApprovalCard.tsx) ----
   awaitingConfirm: "等待确认",
   confirmOptions: "确认选项",
   typeToSubmit: "输入内容后提交…",
   approvalHint: "使用 Tab / 上下键选择，回车确认",
   approvalCollapse: "暂时收起，查看上方输出",
   approvalExpand: "展开问题卡片",
-  // ---- assistant message code block (AssistantMsg.tsx) ----
   disableWordWrap: "关闭自动换行",
   enableWordWrap: "开启自动换行",
-  // ---- shared render parts (parts.tsx) ----
   openLinkFailed: "打开链接失败：{{error}}",
   openInBrowser: "点击在内置浏览器打开 · {{mod}}+点击在默认浏览器打开",
-  // ---- rail tool summary (shell.ts railToolText) ----
   fileSep: "、",
-  // ---- session stats bar (SessionStatsBar.tsx, 各项只显示图标，文字降级为 tooltip) ----
   statsCacheHit: "提示缓存命中率",
   statsCacheBreaksTitle: "本次会话中缓存前缀失效的次数（失效后整段上下文按未缓存输入重新计费）",
   statsInput: "输入 token 数",
@@ -226,41 +197,34 @@ export const chatZh = {
   statsTokenSpeed: "输出速度",
   statsAvgTtft: "平均首字延迟",
   statsCompactions: "本次会话的上下文压缩次数（每次都会重建上下文，不计入缓存失效次数）",
-  // 缓存前缀失效：替换整行显示 3 秒（{{tokens}} 为重新计费的未缓存输入 token）
+  // Cache prefix lost: replaces the whole row for 3s ({{tokens}} = uncached input tokens re-billed)
   statsCacheMiss: "缓存失效：{{tokens}} tokens 重新计费",
   statsCacheMissUsd: "缓存失效：{{tokens}} tokens 重新计费（约 {{usd}}）",
-  // ---- session-tree filter pills (sessionTreeUtil FILTERS) ----
   filterDefault: "默认",
   filterNoTools: "无工具",
   filterUserOnly: "仅用户",
   filterAll: "全部",
-  // ---- lightweight diff viewer (diff/LightweightDiff.tsx) ----
   diffOmitted: "… 内容过长，已省略剩余 {{count}} 行",
-  // ---- chat shell (Chat.tsx) ----
   scrollBottomTitle: "滚动到底部",
   emptyHint: "点左侧任务或「新建任务」开始",
   externalWriteNotice: "此会话正在被其他进程写入（如 CLI），视图可能不同步",
   reload: "重新加载",
   reloadRunning: "生成中不能重载（视图仍在实时更新），先停止生成",
-  // ---- cross-day timestamp (TurnActs fmtClock) ----
   clockDate: "{{m}}月{{d}}日 {{hm}}",
-  // ---- approval card option ids (host-built approval frames; ApprovalCard) ----
   approvalSubmit: "提交",
   approvalCancel: "取消",
   planApprove: "批准并执行",
   planApproveCompact: "批准并压缩上下文",
-  // {{count}} = 当前上下文 token，{{window}} = 模型上下文窗口。
-  // 无用量数据时 host 不下发 optionLabels，此处只渲染基础文案。
+  // {{count}} = live context tokens, {{window}} = the model context window; without
+  // usage the host omits keepContextTokens, so this renders the bare label.
   planApproveKeep: "批准并保留上下文",
   planApproveKeepCounted: "批准并保留上下文（~{{count}} / {{window}}）",
   planRefine: "继续修改计划",
   planSaveQuit: "保存并退出",
   planDisabled: "上下文接近上限",
-  // ---- subagent session mode ----
   subagentReadonlyHint: "子代理会话为只读浏览模式，不可输入消息",
   subagentSlashNotSupported: "子代理会话暂不支持 Slash 命令与终端命令",
   backToParentSession: "‹ 返回主会话",
-  // ---- run file-change card (RunChanges.tsx) ----
   runChanges: "{{count}} 个文件已更改",
   runChangeReview: "审查",
   runChangeOpen: "打开",

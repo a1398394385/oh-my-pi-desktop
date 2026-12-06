@@ -77,7 +77,7 @@
   white-space: nowrap; text-overflow: ellipsis;
 }
 
-/* ---- 18.5 hub extension: card controls, background jobs, cache warming ---- */
+/* 18.5 hub extension: card controls, background jobs, cache warming */
 /* Row action buttons (subagent stop/open, background-job cancel): one shared mini icon button */
 .hub-row-acts { margin-left: auto; flex: none; display: inline-flex; gap: 2px; }
 
@@ -95,7 +95,7 @@
   .hub-row:hover, .hub-row.on { box-shadow: inset 0 0 0 .33px var(--line); }
 }
 
-/* ---------- Tile face (ZCode workflow-face engine; OMP species face) ----------
+/* Tile face (ZCode workflow-face engine; OMP species face)
    One violet-night body for every agent (the face is the brand); identity color rides the
    π brow and the pupils via --agent-face-eye, set inline by AgentFace. Motion reduction is
    the app's global contract (global/animations.css kills every animation under reduce/off,

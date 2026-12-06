@@ -22,8 +22,6 @@ function stamp(ms: number): string {
 
 // Steer bubbles awaiting consumption carry edit / requeue-to-top in their own action row
 // (same row and spacing as copy); the queue card owns the followUp actions.
-// The fork button that used to appear on hover of historical user messages with an entryId
-// has been removed: forking now hangs at the end of a turn's output (see TurnActs.jsx).
 // pending is a captured mutation snapshot (T2): applySteerConsumed flips it in place
 export default memo(function UserMsg({ item, fk, branch }: { item: UserItem; fk?: string; pending?: UserItem["pending"]; branch?: ReactNode }) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);

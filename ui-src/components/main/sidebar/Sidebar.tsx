@@ -1,10 +1,7 @@
 // Left sidebar: new-task entry + view switch (recent/projects) + session list (tasklist) +
-// bottom account/settings.
-// Migrated from ui/sidebar.js (800 lines): renderList/taskRow/archive section/project drag
-// reorder/context menu/confirm dialog/add-project popover/⌘N. Contract: render data subscribed
-// via useAppStore selectors (diskProjects/pinnedSessions/viewMode/manage mode etc.), events
-// write state with fresh references plus _v bump;
-// DOM structure and class names cross-checked against ui/index.html + sidebar.js.
+// bottom account/settings. Store contract: render data comes from useAppStore selectors, event
+// handlers write state with fresh references plus the _v bump; class names stay identical to
+// the ported ui/index.html + sidebar.js markup.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,7 +27,6 @@ import WorktreeRemoveDialog from "./WorktreeRemoveDialog";
 import { computeSidebarSessionShortcuts, computeArchiveGroups, sessionLabel, copyText, SUCCESS_FLASH_MS } from "./util";
 import { headerbarDoubleClickOnly } from "../../../lib/titlebar-drag";
 
-// Content of the delete/remove confirm dialog
 interface ConfirmSpec {
   title: string;
   message: string;
@@ -39,7 +35,6 @@ interface ConfirmSpec {
   onConfirm: () => void;
 }
 
-// Session row context menu (entry + viewport coords + row key)
 interface SessCtxSpec {
   entry: SessionInfo;
   x: number;
@@ -47,8 +42,6 @@ interface SessCtxSpec {
   key: string;
 }
 
-// Project drag geometry: base is a snapshot of every project group head + child list's
-// footprint taken at pointer-down
 interface ProjDragGroup {
   cwd: string;
   top: number;
@@ -56,7 +49,7 @@ interface ProjDragGroup {
   slot: number; // h + the sibling gap: how far a displaced row must travel
 }
 
-// Drag candidate (pressed but under the 5px threshold); groups non-null means dragging has begun
+// Pressed but still under the 5px threshold; a non-null groups marks the transition to a drag
 interface ProjDragPending {
   cwd: string;
   pointerId: number;
@@ -82,15 +75,15 @@ interface ProjDragActive extends Omit<ProjDragPending, "groups"> {
 
 type ProjDrag = ProjDragPending | ProjDragActive;
 
-// Snapshot of expansion/limits taken before entering manage mode (records only the projects existing at entry)
+// Snapshot of expansion/limits taken before entering manage mode (only projects existing at entry)
 interface ManageSnap {
   cwd: string;
   wasExpanded: boolean;
   limit: number | null;
 }
 
-// Click "new" (including clicking again while already on the welcome page): explicitly return
-// to the profile defaults — clear the manual-pick mark + force recalibration
+// Clicking "new" (also while already on the welcome page) returns to the profile defaults:
+// clear the manual-pick mark and force recalibration
 function newTaskAction() {
   if (useAppStore.getState().isCreatingNew) {
     useAppStore.setState({ newSessionDirty: false }); // silent write (same old S assignment without bump)
@@ -101,8 +94,8 @@ function newTaskAction() {
   showWelcomeScreen(activeOpen()?.cwd);
 }
 
-// Narrow-only page header (ZCode's task-home card): the profile name as the title, with
-// theme/zoom controls in the top-right corner. Desktop keeps the rail layout.
+// Narrow-only page header (ZCode's task-home card): profile name as title, theme/zoom at the
+// top-right. Desktop keeps the rail layout.
 function MobileSideHead() {
   const { t } = useTranslation();
   const zoom = useAppStore((s) => s.zoomLevel);
@@ -122,7 +115,6 @@ function MobileSideHead() {
 
 export default function Sidebar({ collapsed }: { collapsed: boolean }) {
   const { t } = useTranslation();
-  // Render data subscribed via selectors
   const diskProjects = useAppStore((s) => s.diskProjects);
   const pinnedSessions = useAppStore((s) => s.pinnedSessions);
   const viewMode = useAppStore((s) => s.viewMode);
@@ -135,11 +127,10 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
   const removedProjects = useAppStore((s) => s.removedProjects);
   const expandedProjects = useAppStore((s) => s.expandedProjects);
   const projectLimits = useAppStore((s) => s.projectLimits);
-  // Running-session key (T5): a stable string of the running session paths, so the
-  // shortcut useMemo below recomputes only when a session's running state flips — the
-  // former whole-Map subscription re-ran the filter chain on every session write.
-  // computeSidebarSessionShortcuts still reads the live Map during render (same pattern
-  // as getAvailableProjects above).
+  // Running-session key: a stable string of the running session paths, so the shortcut useMemo
+  // below recomputes only when a session's running state flips — a whole-Map subscription re-ran
+  // the filter chain on every session write. computeSidebarSessionShortcuts still reads the live
+  // Map during render (same pattern as getAvailableProjects above).
   const runningKey = useAppStore((s) => {
     let key = "";
     for (const [p, o] of s.openSessions) {
@@ -157,21 +148,21 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
   void allProjects;
   void repoGroups;
   void removedProjects;
-  // Popover/local interaction state (formerly scattered across body-appended temp DOM and module vars)
-  const [confirmDlg, setConfirmDlg] = useState<ConfirmSpec | null>(null); // { title, message, confirmText, danger, onConfirm }
-  const [sessCtx, setSessCtx] = useState<SessCtxSpec | null>(null); // { entry, x, y } session row context menu
-  const [projMenu, setProjMenu] = useState<{ cwd: string; rect: DOMRect } | null>(null); // { cwd, rect } project row "⋯" menu
+  // Popover/local interaction state (formerly body-appended temp DOM and module vars)
+  const [confirmDlg, setConfirmDlg] = useState<ConfirmSpec | null>(null);
+  const [sessCtx, setSessCtx] = useState<SessCtxSpec | null>(null);
+  const [projMenu, setProjMenu] = useState<{ cwd: string; rect: DOMRect } | null>(null);
   const [projCopied, setProjCopied] = useState(false); // project-menu copy flash (menu stays open for it)
-  const [projAdd, setProjAdd] = useState<{ rect: DOMRect } | null>(null); // { rect } manual add-project popover anchor
-  const [wtRemove, setWtRemove] = useState<{ path: string } | null>(null); // worktree-remove confirm dialog target
-  const [renaming, setRenaming] = useState<RenamingState | null>(null); // { key, path }: inline rename state (key distinguishes copies of the same session in pinned/recent/project groups)
-  const [drag, setDrag] = useState<ProjDragActive | null>(null); // { cwd, selfH, headH, k0, base:[{cwd,top,h,slot}], idx, x, y, left, w, grabY }
+  const [projAdd, setProjAdd] = useState<{ rect: DOMRect } | null>(null);
+  const [wtRemove, setWtRemove] = useState<{ path: string } | null>(null);
+  const [renaming, setRenaming] = useState<RenamingState | null>(null);
+  const [drag, setDrag] = useState<ProjDragActive | null>(null);
   const [pinnedOpen, setPinnedOpen] = useState(true); // pinned-section fold; session-view-local, not persisted
   const dragRef = useRef<ProjDrag | null>(null); // latest drag state during pointer events; keeps high-frequency pointermove from reading a stale closure
   const suppressProjClickRef = useRef(false); // swallow the click produced by the same pointerup after a drag ends
   const listRef = useRef<HTMLDivElement>(null);
   const selBeforeCtxRef = useRef<string | null>(null); // selection before right-click (for WebKit word-selection undo)
-  const manageSnap = useRef<ManageSnap[] | null>(null); // Snapshot of project expansion and limits before entering manage mode
+  const manageSnap = useRef<ManageSnap[] | null>(null);
 
   const closeProjPopups = () => {
     setProjMenu(null);
@@ -179,12 +170,12 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
     setSessCtx(null);
   };
 
-  // ⌘N new task (document keydown in the old initSidebar)
+  // ⌘N new task
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
         e.preventDefault();
-        // ⌘N yields while the settings page is open (old settingsOpen check ported; reads latest state during the event)
+        // ⌘N yields while the settings page is open (reads latest state during the event)
         if (useAppStore.getState().settingsOpen) return;
         newTaskAction();
       }
@@ -193,7 +184,7 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  // —— Delete-session confirm (shared by the manage-mode inline button / archive hard-delete) ——
+  // Delete-session confirm, shared by the manage-mode inline button and the archive hard-delete
   const askDeleteSession = (s: SessionInfo) => {
     const sTitle = sessionLabel(s) || s.id || t("sidebar.untitledSession");
     // Automations delivering into this session are deleted with it (host side), so the
@@ -226,7 +217,7 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
     });
   };
 
-  // —— Remove-project confirm (shared by the group-head "remove" button and the "⋯" menu) ——
+  // Remove-project confirm, shared by the group-head "remove" button and the "⋯" menu
   const askRemoveProject = (cwd: string, extraCwds?: string[]) => {
     const projName = pathBase(cwd) || cwd;
     setConfirmDlg({
@@ -240,8 +231,8 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
     });
   };
 
-  // —— Session row context menu: record the pre-right-click selection, then undo the word
-  // selection this right-click produced after the menu opens (WebKit) ——
+  // Session row context menu: record the pre-right-click selection, then undo the word selection
+  // this right-click produced after the menu opens (WebKit)
   const onSessContext = (e: ReactMouseEvent, entry: SessionInfo, key: string) => {
     e.preventDefault();
     e.stopPropagation();
@@ -253,10 +244,9 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
     });
   };
 
-  // —— Project drag reorder (Pointer Events, self-drawn; cross-checked against ZCode's drag
-  // overlay and yield animation) ——
-  // Pointer-down first records a candidate; dragging begins only past 5px; plain clicks still
-  // just expand/collapse.
+  // Project drag reorder (Pointer Events, self-drawn; cross-checked against ZCode's drag overlay
+  // and yield animation): pointer-down only records a candidate — a drag needs more than 5px of
+  // travel, so plain clicks still expand/collapse.
   const onPointerDownHead = (e: ReactPointerEvent, cwd: string) => {
     // Narrow (remote phones): project drag reorder is off — no candidate is recorded, so
     // move/up/cancel fall through and the card head stays a plain expand/collapse tap.
@@ -425,30 +415,27 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
     return true;
   };
 
-  // —— List data ——
   const manage = isProjectManageMode;
-  // Pinned list: aggregated across projects, above the project list; pinned entries no longer
-  // on disk are ignored automatically
+  // Pinned list: aggregated across projects, above the project list
   const pinnedRows = diskProjects
     .flatMap((p) => p.sessions)
     .filter((s) => pinnedSessions.has(s.path))
     .sort((a, b) => Date.parse(b.modified) - Date.parse(a.modified));
-  // Visible projects = all project list - removed; history-only projects merged as fallback (old-host compatibility)
+  // Visible projects = all project list - removed; history-only projects are merged in as a
+  // fallback for old hosts
   const visible = getAvailableProjects();
-  // Recent view: all sessions by modified time descending, at most 50
   const flat = diskProjects
     .flatMap((p) => p.sessions.map((s) => ({ ...s, repo: pathBase(p.cwd) })))
     .sort((a, b) => Date.parse(b.modified) - Date.parse(a.modified))
     .slice(0, 50);
-  // Recent view "active tasks": every session the host still holds in memory (newest entry
-  // first). Disk time is absent on purpose — the pool snapshot has no activity timestamp.
+  // Recent view "active tasks": every session the host still holds in memory (newest first).
+  // Disk time is absent on purpose — the pool snapshot carries no activity timestamp.
   const poolRows: SessionInfo[] = [...poolSessions]
     .reverse()
     .map((s) => ({ id: s.id, path: s.path, cwd: s.cwd, title: s.title, firstMessage: s.firstMessage }));
 
-  // Compute ⌘1~0 shortcut mapping (running first, unread fills in, order matches the list).
-  // openSessions is read live from the store (its reference changes on every session write);
-  // the dep that matters is runningKey — see the subscription comment above (T5).
+  // ⌘1~9 shortcut mapping (running first, unread fills in, order matches the list). openSessions
+  // is read live from the store; the dep that matters is runningKey — see above.
   const shortcuts = useMemo(() => {
     return computeSidebarSessionShortcuts({
       viewMode: effView,
@@ -485,8 +472,8 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
     />
   );
 
-  // "Projects" heading row + buttons: Tauri opens the system directory picker; plain browser
-  // dev falls back to the manual-input popover
+  // "Projects" heading row + buttons: Tauri opens the system directory picker, plain browser dev
+  // falls back to the manual-input popover
   const onSecAdd = (e: ReactMouseEvent) => {
     e.stopPropagation();
     if (projAdd) {
@@ -505,23 +492,21 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
       setProjAdd({ rect });
     }
   };
-  // Trash: enters/exits manage mode; on entry all projects expand with no row limit.
-  // On exit, restore the expansion/limit state from before entry (previously collapsed
-  // re-collapse, expanded stay) — the snapshot only records projects existing at entry;
-  // ones newly expanded during manage mode are not rolled back
+  // Trash: enters/exits manage mode; on entry all projects expand with no row limit. On exit,
+  // the pre-entry expansion/limit state is restored from the snapshot (previously collapsed ones
+  // collapse again, expanded stay) — projects newly expanded during manage mode are not rolled back
   const onSecTrash = (e: ReactMouseEvent) => {
     e.stopPropagation();
     const st = useAppStore.getState();
     const nextManage = !st.isProjectManageMode;
-    // Expanded-set/limit containers swapped to fresh references and setBump'd together with the
-    // manage flag (equivalent of the old mutate + notify at the end)
+    // Fresh references for the expanded set and limits, bumped together with the manage flag
     const nextExpanded = new Set(st.expandedProjects);
     const nextLimits = new Map(st.projectLimits);
     if (nextManage) {
       manageSnap.current = visible.map((pr) => ({
         cwd: pr.cwd,
         wasExpanded: st.expandedProjects.has(pr.cwd),
-        limit: st.projectLimits.get(pr.cwd) ?? null, // get yields undefined when absent; normalized to null (same as the old has()?get():null)
+        limit: st.projectLimits.get(pr.cwd) ?? null,
       }));
       for (const pr of visible) {
         nextExpanded.add(pr.cwd);
@@ -547,7 +532,7 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
       {narrow && <MobileSideHead />}
       {narrow ? (
         <div className="pt-[6px] px-[10px] flex flex-col gap-[6px] flex-none">
-          {/* Narrow: new task / automations / search collapsed into one row of three buttons */}
+          {/* Narrow: new task / automations / search in one row */}
           <div className="ms-row">
             <button className="ms-nav" id="navNew" onClick={newTaskAction}>
               <Icon name="messagePlus" size={17} />
@@ -702,7 +687,7 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
         )}
       </div>
 
-      {/* —— Popovers (portaled to body) —— */}
+      {/* Popovers (portaled to body) */}
       {confirmDlg && (
         <ConfirmDialog {...confirmDlg} onClose={() => setConfirmDlg(null)} />
       )}

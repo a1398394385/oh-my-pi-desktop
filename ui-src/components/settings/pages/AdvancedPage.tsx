@@ -7,14 +7,13 @@ import { ADV_PREFIX_ZH } from "../../../i18n/locales/settings-zh-CN";
 import { ADV_PREFIX_EN } from "../../../i18n/locales/settings-en";
 import { PAGE_PLACEMENT, SPECIAL_KEY_PAGES, HIDDEN_KEYS } from "../placement";
 
-// Section shape produced by the advanced page: explicit keys only (no from expansion), titleZh already resolved via the prefix map/fallback
+// Sections emitted here carry explicit keys only (no `from` expansion).
 interface AdvSection {
   titleZh: string;
   keys: string[];
 }
 
-// schema is the base settingsSchema (store.js adds no type; narrowed per how it's read:
-// only the existence of each key's ui metadata matters)
+// Narrowed view of the store's typed settingsSchema: only each key's ui metadata matters.
 type SchemaMap = Record<string, { ui?: unknown }>;
 
 // TUI-only prefixes: every consumer of these keys lives in the base's TUI layer
@@ -39,11 +38,11 @@ function buildSections(schema: SchemaMap | null | undefined, advPrefix: Record<s
   const order: string[] = [];
   const groups = new Map<string, string[]>();
   for (const k of Object.keys(schema)) {
-    if (HIDDEN_KEYS[k]) continue; // hidden keys never render anywhere
-    if (schema[k].ui || placed.has(k)) continue; // collect only ui-less keys not explicitly placed
+    if (HIDDEN_KEYS[k]) continue;
+    if (schema[k].ui || placed.has(k)) continue;
     const dot = k.indexOf(".");
     const prefix = dot === -1 ? "" : k.slice(0, dot);
-    if (TUI_ONLY_PREFIXES[prefix]) continue; // TUI-only: no effect under the desktop host
+    if (TUI_ONLY_PREFIXES[prefix]) continue;
     if (!groups.has(prefix)) {
       groups.set(prefix, []);
       order.push(prefix);

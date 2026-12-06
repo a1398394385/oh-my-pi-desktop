@@ -32,7 +32,7 @@ export default function ComputerPage() {
   const { t } = useTranslation();
   const hs = useAppStore((s) => s.hostSettings);
   const displaysFrame = useAppStore((s) => s.computerDisplays);
-  const [on, setOn] = useState(!!hs?.computerEnabled); // boolean initial value, type inferable
+  const [on, setOn] = useState(!!hs?.computerEnabled);
   // browser.enabled reads straight off the values map (no dedicated frame field,
   // unlike computerEnabled); undefined until the settings reply lands
   const [browserOn, setBrowserOn] = useState<boolean | null>(null);
@@ -44,7 +44,6 @@ export default function ComputerPage() {
   const [externalOn, setExternalOn] = useState(false);
   const [defaultOn, setDefaultOn] = useState(false);
   const [spin, setSpin] = useState(false);
-  // Sync the toggle state after the settings reply
   useEffect(() => {
     setOn(!!useAppStore.getState().hostSettings?.computerEnabled);
     setDefaultOn(useAppStore.getState().hostSettings?.computerDefaultEnabled === true);
@@ -55,7 +54,6 @@ export default function ComputerPage() {
     setBrowserOn(typeof en === "boolean" ? en : null);
     setExternalOn(useAppStore.getState().hostSettings?.externalBrowserEnabled === true);
   }, [hs]);
-  // Detect displays on first entry (refresh re-requests)
   useEffect(() => {
     if (!useAppStore.getState().computerDisplays) send({ type: "list_displays" });
   }, []);

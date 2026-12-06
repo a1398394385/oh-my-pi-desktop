@@ -1,9 +1,8 @@
 // UI slice: shell collapse/zoom, the new-session page (newSession*), composer draft and sigil
 // completion state, toast/composer signals, animation toggles, ringpop transients, UI prefs
 // (merged from localStorage).
-// Moved over from store.ts (P3 wave 2); changes always go through setState swapping values/
-// references (subscribers notice automatically); silent writes (draftHasContent etc., which the
-// old version did not notify) only set, no bump.
+// Changes always go through setState swapping values/references (subscribers notice
+// automatically); silent writes (draftHasContent etc.) only set, no bump.
 import type { StateCreator } from "zustand";
 import type { AppStore } from "./index";
 import { useAppStore } from "./index";
@@ -22,7 +21,7 @@ type TimerHandle = ReturnType<typeof setTimeout>;
 
 export interface UiSlice {
   zoomLevel: number;
-  isCommandPressed: boolean; // whether Command/Ctrl is currently held (shortcut hints)
+  isCommandPressed: boolean;
   sidebarCollapsed: boolean;
   rightCollapsed: boolean;
   isCreatingNew: boolean;
@@ -48,7 +47,7 @@ export interface UiSlice {
   gitPageReload: { seq: number; status: boolean } | null;
   newSessionProject: string;
   newSessionBranch: string;
-  newSessionBranches: string[]; // landed from the git_branches frame's branches (branch picker on the new-session page; list of branch names)
+  newSessionBranches: string[]; // landed from the git_branches frame (branch picker on the new-session page)
   newSessionRemotes: string[]; // remote-tracking branches from the same frame ("origin/xxx" form, listed under a separator)
   newSessionDetached: boolean; // HEAD is not on a branch; newSessionBranch then carries the short oid
   newSessionIsGit: boolean;
@@ -81,8 +80,8 @@ export interface UiSlice {
   animateGdKids: boolean;
   animateThinkBody: boolean;
   animateSubKids?: boolean; // subagent detail entrance-animation flag (attached at runtime, SubagentPage only)
-  toastMsg: string | null; // current toast text (null = hidden)
-  toastErr: boolean; // true = error toast (red icon + --err tinted border)
+  toastMsg: string | null;
+  toastErr: boolean;
   unloadedPaths: Set<string>; // sessions showing the pool-eviction notice on their sidebar row (cleared after 1s)
   commandFlash: { sessionId: string; command: string; text: string; seq: number; phase: "in" | "out" } | null; // one-second composer echo of a consumed slash command (replaces the transcript command card); phase "out" plays the flip-out before it unmounts
   composerSetSignal: { text: string; images: unknown[] | null; seq: number; guard?: boolean } | null; // signal to fill the composer externally (fork backfill / queued-message editing); guard = async backfill, give up overwriting when the draft is non-empty
@@ -90,7 +89,7 @@ export interface UiSlice {
   menuSignal: { name: string; seq: number } | null; // signal to open the composer menu externally (shortcut Alt+M)
   cyclePreview: { entries: { role: string; model: string }[]; activeRole: string; activeModel: string } | null; // ctrl+p quick-switch preview: the cycleOrder role list + the slot just switched to (drives the model menu's transient preview mode; manual menu opens always null it)
   thinkMenuAuto: boolean; // shift+tab auto-opened the think menu (normal content; auto-collapses on 0.8s pause / Shift release — manual opens always clear it)
-  draftHasContent: boolean; // whether the composer has a draft (synced on every Composer render, used for the Esc double-confirm)
+  draftHasContent: boolean; // synced on every Composer render; the Esc double-confirm reads it
   /** Composer-side editing of a historical user message (Composer.tsx): the message text is
       loaded into the input box and the next submit sends edit_resend instead of a prompt.
       null = not editing. Cleared on send/cancel, session switch (activateSession /
@@ -139,7 +138,7 @@ export interface UiSlice {
   // hubRightWasCollapsed are per-session projections owned by the right-panel slots
   // (saveRightSlot / restoreRightSlot), so each session remembers its own hub state.
   hubOpen: boolean;
-  hubSel: string | null; // selected subagentId
+  hubSel: string | null;
   /** Status tab filter for the roster (flat list, "all" or a display-group key). */
   hubStatus: string;
   /** Right-sidebar deck (subagent tab) roster density: standard cards carry task and
@@ -235,7 +234,6 @@ if (storedUiPrefs.lang !== "zh-CN" && storedUiPrefs.lang !== "en") {
   try { localStorage.setItem("omp-ui-settings", JSON.stringify(uiPrefsInit)); } catch {}
 }
 
-// toast: the App-level Toast component consumes toastMsg (auto-hides after 2.2s)
 let toastTimer: TimerHandle | undefined;
 // Composer command echo (see showCommandFlash): a newer frame restarts both the timer and the flip animation (seq key)
 let commandFlashTimer: TimerHandle | undefined;

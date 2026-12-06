@@ -31,11 +31,6 @@ export interface BgJobRow {
 	widget: JobWidgetView | null;
 }
 
-// Background job rows for the bg_jobs frame: snapshot list (running + recent, already
-// owner-scoped by the base) enriched per id with inspection data. Deduped by id in
-// case a row transitions between lists. `type`/`label` come off the snapshot item
-// itself: process-less jobs (eval cells, task rows) have no command, so the label is
-// their only title.
 /** What bg_jobs reads off a session: the pooled AgentSession, or another agent's
  *  AgentSessionHandle — 18.20's registry hands out handles, not the class. */
 export type BgJobHost = Pick<
@@ -43,6 +38,11 @@ export type BgJobHost = Pick<
 	"getAsyncJobSnapshot" | "getRunningJobWidgets" | "inspectAsyncJob" | "cancelAsyncJob"
 >;
 
+// Background job rows for the bg_jobs frame: snapshot list (running + recent, already
+// owner-scoped by the base) enriched per id with inspection data. Deduped by id in
+// case a row transitions between lists. `type`/`label` come off the snapshot item
+// itself: process-less jobs (eval cells, task rows) have no command, so the label is
+// their only title.
 export function bgJobsPayload(session: Partial<BgJobHost>): BgJobRow[] {
 	const snapshot = session.getAsyncJobSnapshot?.();
 	if (!snapshot) return [];

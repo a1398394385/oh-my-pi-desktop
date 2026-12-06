@@ -81,7 +81,6 @@ export const rightZh = {
   loadFailedTitle: "页面无法加载",
   loadFailedSub: "网站可能拒绝了嵌入请求，或网络不可用。可重试，或在外部浏览器打开。",
   openExternalShort: "外部打开",
-  // ---- Agent 内置浏览器实时视图（右栏浏览器页，host/browser-mirror.ts） ----
   modeManual: "手动浏览",
   modeManualShort: "手动",
   agentLive: "实时",
@@ -113,17 +112,14 @@ export const rightZh = {
   subTools: "{{n}} 次工具",
   subStarted: "{{time}} 启动",
   subElapsed: "耗时 {{duration}}",
-  // ---- 子代理状态胶囊（Hub 名册行 + 子代理标签页卡片） ----
   subStRunning: "运行中",
   subStCompleted: "已完成",
   subStFailed: "失败",
   subStAborted: "已中止",
-  // ---- Agent Hub（中部卡片，空输入框双击 ← 打开；右栏联动详情） ----
   hubTitle: "Agent Hub",
   hubStatusAll: "全部",
   hubAgentTime: "agent time",
   hubNoUsage: "usage —",
-  // Pulse header labels: one caption above each aggregate value (deck layout).
   hubStatTokens: "Tokens",
   hubStatCost: "费用",
   hubStatTools: "工具调用",
@@ -147,14 +143,11 @@ export const rightZh = {
   hubTabCommand: "指挥",
   hubActiveAgo: "{{age}}前活跃",
   hubTask: "任务",
-  // Dossier tabs (right-sidebar detail): the same shell for the hub's linked page and the
-  // subagent tab's detail.
   dossierOverview: "概览",
   dossierChat: "对话",
   dossierTask: "任务",
   hubTilesRequests: "请求",
   hubTilesContext: "上下文",
-  // Agent sheet (deck inspector) + swarm summary
   adSheetRuntime: "运行时间",
   adSheetOpenChat: "打开对话",
   adSheetStop: "停止",
@@ -200,19 +193,17 @@ export const rightZh = {
   hubReadonlyLoc: "Read-only · 0 LoC",
   hubOutputLabel: "Output",
   procExited: "[进程已退出，退出码 {{code}}。可关闭后重开终端 tab]",
-  // ---- capabilities status labels (kept for a future session-status surface; no consumer today) ----
+  // No consumer today; kept for a future session-status surface.
   capsStReady: "就绪",
   capsStError: "错误",
   capsStRunning: "运行中",
   capsStPaused: "已暂停",
   capsStQuota: "配额耗尽",
   capsStNoModel: "无模型",
-  // ---- recently-closed relative time (RightPanel closedAgo) ----
   closedNow: "刚刚",
   closedMin: "{{n}} 分钟前",
   closedHour: "{{n}} 小时前",
   closedDay: "{{n}} 天前",
-  // ---- /btw side conversations (right panel BtwPage) ----
   tabBtw: "侧边聊天",
   btwNoTopics: "还没有侧边聊天话题",
   btwPromote: "升格为新会话",

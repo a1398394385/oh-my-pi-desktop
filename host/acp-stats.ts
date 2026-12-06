@@ -247,7 +247,6 @@ export function parseAcpStatsJournal(text: string, price?: UsagePricer): AcpComp
     );
   }
 
-  // Steady-state prefix retention across non-boundary, same-model settled turns.
   const validUsage = usage.filter((u) => u.valid);
   const steadyByPos = new Map<number, number>();
   for (let i = 1; i < validUsage.length; i++) {
@@ -273,8 +272,7 @@ export function parseAcpStatsJournal(text: string, price?: UsagePricer): AcpComp
     const createdAt = num(meta.createdAt);
     if (createdAt <= 0) continue;
     const nextSummaryPos = idx + 1 < summaries.length ? summaries[idx + 1].pos : Number.POSITIVE_INFINITY;
-    // cursor() scans backwards from the journal position: the calls that produced
-    // this block are the last ones before it.
+    // The compressing calls precede the block they wrote, so scan backwards from its position.
     const lastWith = (tool: string): UsageSample | undefined => {
       for (let i = usage.length - 1; i >= 0; i--) {
         const u = usage[i];
@@ -308,7 +306,6 @@ export function parseAcpStatsJournal(text: string, price?: UsagePricer): AcpComp
           : 0;
     const savedTokens = compressedTokens * requestsAfter;
 
-    // Working-set page faults: distinct newly folded read paths re-read within 3 settled turns after the fold.
     const supersededIds = new Set<string>();
     const supersedes = Array.isArray(meta.supersedes) ? meta.supersedes : [];
     for (const oldId of supersedes) {
@@ -339,7 +336,6 @@ export function parseAcpStatsJournal(text: string, price?: UsagePricer): AcpComp
       }
     }
 
-    // Measured net ROI: compare prompt_tokens around the fold and price rebuild tax + tool overhead.
     const firstValidAfter = validUsage.find((u) => u.pos > summary.pos);
     let promptDropTokens: number | null = null;
     let netSavedCost: number | null = null;
@@ -373,7 +369,6 @@ export function parseAcpStatsJournal(text: string, price?: UsagePricer): AcpComp
       netSavedCost = promptDropTokens * sameModelRequestsAfter * crPrice - capex;
     }
 
-    // Segment steady-state prefix retention after this fold until the next fold.
     const segRates: number[] = [];
     for (const u of validUsage) {
       if (u.pos <= summary.pos) continue;

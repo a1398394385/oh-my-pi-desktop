@@ -1,12 +1,10 @@
 // en counterpart of notify.zh.ts — keep keys in sync.
 export const notifyEn = {
-  // WS connection status (store/ws.ts)
   connecting: "Connecting…",
   noHost: "No host",
   hostStartFailed: "Host failed to start: {{error}}",
   connected: "Connected",
   disconnected: "Disconnected",
-  // Remote control (store/ws.ts, ConnBanner.tsx, KickedScreen.tsx — Spec §4.1)
   remoteNeedKey: "Missing access key",
   kickedTitle: "Taken over by another device",
   kickedStep2: "To control from this device, rescan the desktop QR code.",
@@ -15,7 +13,6 @@ export const notifyEn = {
   kickedReclaim: "Reconnect",
   remoteKeyTitle: "Enter access key",
   remoteKeySubmit: "Connect",
-  // Working-state text (store/session.ts)
   working: "Working…",
   outputting: "Writing",
   thinking: "Thinking",
@@ -23,12 +20,10 @@ export const notifyEn = {
   thinkingDone: "{{label}}",
   thinkingTookSeconds: "took a few seconds",
   waiting: "Waiting for background work or a peer…",
-  // Desktop notifications (store/session.ts, store/wsHandlers/stream.ts)
   approvalTitle: "Awaiting approval",
   errorTitle: "Run failed",
   bgSessionTitle: "Background session",
   finished: "Finished",
-  // Session lifecycle toasts (store/wsHandlers/session.ts)
   renamed: "Renamed",
   renameFailed: "Rename failed",
   archived: "Archived",
@@ -41,10 +36,8 @@ export const notifyEn = {
   forked: "Forked to a new session",
   navigateFailed: "Navigation failed",
   navigated: "Navigated to the selected node",
-  // Resume-model substitution notice (components/main/ModelFallbackNotice.tsx)
   modelFallbackNotice: "The model this session was saved with, {{from}}, is unavailable — continuing on {{to}}.",
   modelFallbackDismiss: "Dismiss",
-  // Git operation toasts (store/wsHandlers/files.ts)
   changesDiscarded: "Changes discarded",
   gitOpFailed: "git operation failed",
   committed: "Committed {{sha}}",
@@ -52,7 +45,6 @@ export const notifyEn = {
   pushed: "Pushed",
   pushFailed: "Push failed",
   branchSwitched: "Switched to branch {{branch}}",
-  // Settings / config toasts (store/wsHandlers/settings.ts, config.ts)
   savedRestartHint: "Saved. Restart the app for some network settings to take full effect",
   profileActivated: "Profile activated: {{profile}}",
   pluginInstalled: "Plugin installed: {{name}}",
@@ -69,7 +61,6 @@ export const notifyEn = {
   fileDeleted: "File deleted",
   mcpConnected: "MCP [{{name}}] connected",
   mcpProbeFailed: "MCP [{{name}}] probe failed: {{error}}",
-  // Duration formatting (store/utils.ts)
   durationSec: "{{n}}s",
   durationMinSec: "{{n}}m {{m}}s",
   durationHourMin: "{{n}}h {{m}}m",

@@ -3,13 +3,13 @@
   to { opacity: 1; transform: scale(1); }
 }
 
-/* Expansion body reveals top-down when inserted (only on the click-through expand, triggered via the .drop class) */
+/* Only the click-through expand (the .drop class) reveals the body top-down. */
 @keyframes ed-drop {
   from { clip-path: inset(0 0 100% 0); opacity: .25; }
   to { clip-path: inset(0 0 0 0); opacity: 1; }
 }
 
-/* Collapse: the reverse of ed-drop (gather upward from the bottom + fade out); JS removes the node after the animation.
+/* JS removes the node once this collapse finishes.
    Same ease-out easing as expand: front-load the motion to avoid the sluggish feel of a stalled opening */
 @keyframes ed-lift {
   from { clip-path: inset(0 0 0 0); opacity: 1; }
@@ -23,21 +23,21 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Unified popover/expand entrance animation: fade in + slide along the pop direction ──────────────────
-   Shared by all menu popovers and expansion bodies. --pop-from sets the initial offset:
+/* ── Unified popover/expand entrance animation, shared by menu popovers and expansion bodies ──────────────
+   --pop-from sets the initial offset:
    downward -6px (dropdown/context menus) | upward 6px (composer pills) | list expand -4px */
 @keyframes popIn {
   from { opacity: 0; transform: translateY(var(--pop-from, -6px)); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* Page-switch entrance: staggered float up + deblur; auto-replays when hidden toggles display */
+/* Page-switch entrance; auto-replays when a hidden ancestor toggles back to display */
 @keyframes setRise {
   from { opacity: 0; transform: translateY(10px); filter: blur(3px); }
   to   { opacity: 1; transform: none; filter: none; }
 }
 
-/* Hit-message flash emphasis: background highlight fading out (accent-derived, same origin as the .inp focus glow) */
+/* Hit-message flash emphasis (accent-derived, same origin as the .inp focus glow) */
 @keyframes findflash {
   0% { background: var(--tint-accent-220); box-shadow: 0 0 0 4px var(--tint-accent-100); }
   100% { background: transparent; box-shadow: none; }
@@ -63,9 +63,8 @@
   to   { background-position: -200% 0; }
 }
 
-/* Welcome title intro: one diagonal light band crossing the text once, easing out. The title
-   paints two layers (shine over the brand gradient), so both positions are animated and the
-   gradient layer stays pinned. */
+/* Welcome title intro. The title paints two layers (shine over the brand gradient), so both
+   positions are animated and the gradient layer stays pinned. */
 @keyframes welcomeSweep {
   0%   { background-position: 150% 0, 0 0; }
   100% { background-position: -100% 0, 0 0; }
@@ -89,6 +88,8 @@
   100% { background-position: -100% 0, 0 0; }
 }
 
+@keyframes spin { to { transform: rotate(360deg); } }
+
 /* Global motion fallback, three-way semantics driven by applyMotion (shell.ts):
    - data-motion="on"  forces FULL motion, overriding an OS-level reduce (the media rules below
      all carry html:not([data-motion="on"]) so this mode wins over the system switch)
@@ -103,8 +104,6 @@
    NOTE: use `animation/transition: none`, NOT a 0.01ms duration override — any nonzero duration
    weaponizes the initial transition-property:all and Chrome/WebKit can pin the property mid-flight,
    freezing JS-positioned fixed overlays (ring-pop) at stale coordinates. */
-@keyframes spin { to { transform: rotate(360deg); } }
-
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion="on"]) :not(.bs-spin):not(.pend-ico):not(.bpane-spin):not(.btw-dot.running):not(.send.rec):not(.traces-spin):not(.spin):not(.task-indicator.loading svg):not(.save-btn.busy svg),
   html:not([data-motion="on"]) *::before,

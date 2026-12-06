@@ -1,6 +1,6 @@
 // Session lifecycle-domain frames: list/archive splitting, creation and activation, title sync,
 // external writes, model and thinking level, rename/archive/stop/compact receipts, fork and
-// entry-tree navigation. Moved over from store/ws.ts onMessage.
+// entry-tree navigation.
 import { useAppStore, type AppStore } from "../index";
 import { REMOTE } from "../ws";
 import { activateSession, clearBranchingMarks, activeOpen, consumeBackgroundLoad, dispatchPrompt, landPoolSessions, settleAbortedRunLater, updateSession } from "../session";
@@ -345,7 +345,6 @@ export const sessionHandlers = {
     }
   },
   session_title_changed(msg) {
-    // 1. Update the title of the matching opened session (the currently active session updates too if it is this one)
     updateSession(
       msg.sessionId,
       (s) => {
@@ -353,8 +352,8 @@ export const sessionHandlers = {
       },
       false,
     );
-    // 2. Update the session's title in the on-disk project list (keeps titles referenced by the sidebar in sync)
-    // Disk rows carry the disk session id while this frame carries the pool UUID, and the two never
+    // The on-disk project list must follow too (the sidebar renders those rows): disk rows carry
+    // the disk session id while this frame carries the pool UUID, and the two never
     // coincide (host session-lifecycle.ts): match by path. The frame carries the entry path so a
     // channel that never attached the session (remote watching the desktop and vice versa) has
     // nothing to resolve; the open slot is only a fallback for a frame without it.

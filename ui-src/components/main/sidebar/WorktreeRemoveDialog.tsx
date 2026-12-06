@@ -1,7 +1,6 @@
-// Worktree-remove dialog (session-row context menu → "Remove Worktree"):
-// queries worktree_status first — clean → removes right away (the menu click
-// already is the confirmation); dirty → shows branch/path + counts and waits
-// for an explicit force confirm; gone/not-a-worktree → toast and close.
+// Worktree-remove dialog: worktree_status first — clean removes right away (the menu click
+// already is the confirmation), dirty shows branch/path + counts and waits for an explicit
+// force confirm, gone/not-a-worktree closes.
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "../../ui/dialog";

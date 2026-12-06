@@ -81,7 +81,6 @@ export const rightEn = {
   loadFailedTitle: "Page Failed to Load",
   loadFailedSub: "The site may refuse embedding, or the network is unavailable. Retry, or open in an external browser.",
   openExternalShort: "Open Externally",
-  // ---- Agent built-in browser live view (right-panel browser page, host/browser-mirror.ts) ----
   modeManual: "Manual",
   modeManualShort: "Manual",
   agentLive: "LIVE",
@@ -114,17 +113,14 @@ export const rightEn = {
   subTools: "{{n}} tools",
   subStarted: "started {{time}}",
   subElapsed: "elapsed {{duration}}",
-  // ---- subagent status capsule (hub roster rows + subagent tab cards) ----
   subStRunning: "Running",
   subStCompleted: "Completed",
   subStFailed: "Failed",
   subStAborted: "Aborted",
-  // ---- Agent Hub (middle card; double-tap ← in an empty composer opens it; right sidebar links) ----
   hubTitle: "Agent Hub",
   hubStatusAll: "All",
   hubAgentTime: "agent time",
   hubNoUsage: "usage —",
-  // Pulse header labels: one caption above each aggregate value (deck layout).
   hubStatTokens: "Tokens",
   hubStatCost: "Cost",
   hubStatTools: "Tools",
@@ -148,14 +144,11 @@ export const rightEn = {
   hubTabCommand: "Command",
   hubActiveAgo: "active {{age}} ago",
   hubTask: "Task",
-  // Dossier tabs (right-sidebar detail): the same shell for the hub's linked page and the
-  // subagent tab's detail.
   dossierOverview: "Overview",
   dossierChat: "Chat",
   dossierTask: "Task",
   hubTilesRequests: "Requests",
   hubTilesContext: "Context",
-  // Agent sheet (deck inspector) + swarm summary
   adSheetRuntime: "Runtime",
   adSheetOpenChat: "Open chat",
   adSheetStop: "Stop",
@@ -201,19 +194,17 @@ export const rightEn = {
   hubReadonlyLoc: "Read-only · 0 LoC",
   hubOutputLabel: "Output",
   procExited: "[Process exited with code {{code}}. Close and reopen the terminal tab]",
-  // ---- capabilities status labels (kept for a future session-status surface; no consumer today) ----
+  // No consumer today; kept for a future session-status surface.
   capsStReady: "Ready",
   capsStError: "Error",
   capsStRunning: "Running",
   capsStPaused: "Paused",
   capsStQuota: "Quota exhausted",
   capsStNoModel: "No model",
-  // ---- recently-closed relative time ----
   closedNow: "just now",
   closedMin: "{{n}} min ago",
   closedHour: "{{n}} hr ago",
   closedDay: "{{n}} d ago",
-  // ---- /btw side conversations (right panel BtwPage) ----
   tabBtw: "Side Chat",
   btwNoTopics: "No side-chat topics yet",
   btwPromote: "Promote to a new session",

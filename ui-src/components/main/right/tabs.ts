@@ -1,14 +1,13 @@
-// Right panel tab management: an ordered list of open tabs + the active one; after closing
-// all, the active item is null (start page).
-// Split out of RightPanel.jsx (page components also need openRightTab; a separate module
-// avoids a circular dependency with the panel component).
-// The tab list and recently-closed live in the store (rightTabs / rightRecentClosed); operations
-// write fresh references, field subscriptions notify automatically (no _v bump needed).
+// Right panel tab management: an ordered list of open tabs + the active one; with every tab closed
+// the active item is null (start page). Split out of the panel component because page components
+// need openRightTab too, and a separate module avoids a circular dependency.
+// The tab list and recently-closed live in the store (rightTabs / rightRecentClosed): operations
+// write fresh references and field subscriptions notify, so no _v bump is needed.
 import { useAppStore, setBump, type AppStore } from "../../../store";
 
-// Right panel tab metadata (icon names from the ui/icons registry; labels hold i18n keys
-// resolved via t() at render; module constants aren't recomputed on language switch, so
-// translations must not be cached at the definition site)
+// Icon names come from the ui/icons registry; labels hold i18n keys resolved via t() at render,
+// because module constants are not recomputed on a language switch and a resolved string here
+// would freeze the initial locale.
 interface TabMeta {
   label: string;
   icon: string;
@@ -32,7 +31,6 @@ export const TAB_META: Record<string, TabMeta> = {
 const TERMINAL_PREFIX = "terminal:";
 export const isTerminalTab = (name: string): boolean => name.startsWith(TERMINAL_PREFIX);
 export const terminalTabId = (name: string): string => name.slice(TERMINAL_PREFIX.length);
-/** Base metadata key: `terminal:<id>` -> `terminal`, every other tab is its own kind. */
 export const tabKind = (name: string): string => (isTerminalTab(name) ? "terminal" : name);
 export const tabMeta = (name: string): TabMeta | undefined => TAB_META[tabKind(name)];
 let terminalSeq = (() => {
@@ -80,14 +78,12 @@ const tabCloseHooks: Record<string, (name: string) => void> = {};
 export function registerTabCloseHook(name: string, fn: (name: string) => void): void {
   tabCloseHooks[name] = fn;
 }
-// Cap on recently-closed entries (new → old)
 const RECENT_MAX = 5;
 
 export function openRightTab(name: string): void {
   if (name === "sessiontree") return;
   useAppStore.setState((st) => ({
     rightTabs: st.rightTabs.includes(name) ? st.rightTabs : [...st.rightTabs, name],
-    // Remove from "recently closed" on reopen/open, keeping opened items out of the list
     rightRecentClosed: st.rightRecentClosed.some((x) => x.name === name)
       ? st.rightRecentClosed.filter((x) => x.name !== name)
       : st.rightRecentClosed,
@@ -113,7 +109,7 @@ export function toggleRightTab(name: string): void {
   if (!st.rightCollapsed && st.rightTab === name) {
     setBump({ rightCollapsed: true });
   } else {
-    expandRightPanel(name); // not open → add to the tab list and activate
+    expandRightPanel(name);
   }
 }
 
@@ -124,29 +120,24 @@ export function closeRightTab(name: string): void {
   tabCloseHooks[tabKind(name)]?.(name); // destroy the page's host resources (PTY etc.) before removing from the list
   const tabs = st.rightTabs.slice();
   tabs.splice(i, 1);
-  // Record into recently closed (dedup to top, cap 5)
   const recent = st.rightRecentClosed.filter((x) => x.name !== name);
   recent.unshift({ name, at: Date.now() });
   if (recent.length > RECENT_MAX) recent.length = RECENT_MAX;
   useAppStore.setState({
     rightTabs: tabs,
     rightRecentClosed: recent,
-    // Closing the current tab: the active item falls back to a neighboring tab; otherwise
-    // unchanged (tab-list changes notify via field subscription)
     rightTab: st.rightTab === name ? tabs[Math.min(i, tabs.length - 1)] ?? null : st.rightTab,
     // Closing the last tab collapses the whole panel; every reopen path re-expands it
     ...(tabs.length === 0 ? { rightCollapsed: true } : {}),
   });
 }
 
-// Overview popover "recently closed" click-to-reopen: removed from the recent list then opened
-// the regular way (removal inlined in openRightTab)
+// Reopen goes through openRightTab, which drops the entry from the recent list
 export function reopenRightTab(name: string): void {
   openRightTab(name);
 }
 
-// Tab head drag reorder (native HTML5 DnD): move name before `before`; null `before` means
-// move to the end
+// Move `name` before `before`; a null `before` means move to the end
 export function moveRightTab(name: string, before: string | null): void {
   const tabs = useAppStore.getState().rightTabs;
   const from = tabs.indexOf(name);

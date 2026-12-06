@@ -1,9 +1,7 @@
-// Global confirm dialog (ported from ui/sidebar.js showConfirmDialog): Radix Dialog behavior
-// layer (Esc / mask-click close / focus trap / Enter activates the focused button) + the same
-// .confirm-box visuals (the popover card language of the base DialogContent); confirm-title/
-// desc/actions with the confirm-btn button class and the .danger variant kept verbatim. Button
-// closes uniformly go DialogClose → onOpenChange(false) → onClose; the confirm button carries
-// only the business onConfirm; autoFocus focuses on open so Enter confirms.
+// Confirm dialog on the Radix Dialog primitives: they supply Esc / mask-click close / focus
+// trap, while .confirm-box keeps the app's popover-card visuals. Every button closes through
+// DialogClose → onOpenChange(false) → onClose, so the confirm button carries only the business
+// onConfirm; autoFocus is what makes Enter confirm.
 import { useTranslation } from "react-i18next";
 import {
   Dialog,

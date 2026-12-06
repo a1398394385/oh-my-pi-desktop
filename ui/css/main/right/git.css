@@ -28,8 +28,6 @@
   font-size: var(--ui-fs-xs);
 }
 
-/* --- B3 Git Diff write actions + file-view image preview (right.js) --- */
-/* toolbar: commit message input (.inp language, small + flex fill) + commit/push (.save-btn small) */
 .gd-commit-inp {
   flex: 1; min-width: 0; width: auto;
   padding: 4px 9px; font-size: var(--ui-fs-xs);

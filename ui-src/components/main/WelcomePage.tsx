@@ -1,13 +1,6 @@
-// Welcome page (new task): expand-out cards + project/branch pickers + input (Composer
-// mounted inside the outer card).
-// Migrated from ui/welcome.js (324 lines). Visibility routed by App per isCreatingNew
-// (replacing the old physical composer relocation).
-// Contract: project data getAvailableProjects(), branch data newSessionBranches, time-of-day
-// greeting.
-// Menu visibility is local state: projMenu/branchMenu hold pop coordinates (pop upward,
-// bottom edge 4px above the capsule's top, mirroring the old offsetLeft /
-// clientHeight-offsetTop positioning); the two menus are mutually exclusive,
-// closed by window click / blur (the global close semantics of the old shell.js closeAllMenus).
+// Welcome page (new task): overlapping cards + project/branch pickers + the composer.
+// Visibility is routed by App per isCreatingNew; the two menus are mutually exclusive local state
+// holding pop coordinates, closed by window click / blur.
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useAppStore, setWelcomeProject, pathBase } from "../../store";
 import { t } from "../../i18n";
@@ -28,7 +21,6 @@ function greeting() {
 }
 
 export default function Welcome() {
-  // Three new-session fields (git_branches frames land fresh references; field subscriptions notice)
   const newSessionProject = useAppStore((s) => s.newSessionProject);
   const newSessionIsGit = useAppStore((s) => s.newSessionIsGit);
   const newSessionBranch = useAppStore((s) => s.newSessionBranch);
@@ -39,8 +31,6 @@ export default function Welcome() {
   // (composer/send.ts creates the copy and re-points the session cwd at it).
   const newSessionWorktree = useAppStore((s) => s.newSessionWorktree);
   const worktreeSessionCreating = useAppStore((s) => s.worktreeSessionCreating);
-  // null = closed; when open, holds the trigger button's viewport coords; the menu portals to
-  // body then positions itself
   const [projMenu, setProjMenu] = useState<DOMRect | null>(null);
   const [branchMenu, setBranchMenu] = useState<DOMRect | null>(null);
   const [wtMenu, setWtMenu] = useState<DOMRect | null>(null);
@@ -65,8 +55,7 @@ export default function Welcome() {
     };
   }, [menuOpen]);
 
-  // Click while open = close; before exclusively opening the other menu, close all current
-  // ones (mirrors the old closeAllMenus precondition)
+  // Click while open = close; opening another menu closes the rest first
   const toggleProjMenu = (e: MouseEvent) => {
     e.stopPropagation();
     if (projMenu) return setProjMenu(null);
@@ -96,8 +85,8 @@ export default function Welcome() {
     setWtMenu(e.currentTarget.getBoundingClientRect());
   };
 
-  // Remote workspace stubs display their host:path label instead of the stub dir basename;
-// the app-owned default workspace shows its fixed label (its dir name is internal).
+  // Remote stubs display their host:path; the app-owned default workspace shows its fixed label
+  // instead of its internal dir name.
   const defaultWorkspace = useAppStore((s) => s.defaultWorkspace);
   const projIsDefault = Boolean(defaultWorkspace) && newSessionProject === defaultWorkspace;
   const projEntry = useAppStore((s) => s.diskProjects).find((p) => p.cwd === newSessionProject);
@@ -142,7 +131,6 @@ export default function Welcome() {
                 >
                   <Icon name="xmark" size={12} />
                 </span>
-                {/* Folder icon at the same visual size as the picker rows' icons */}
                 <span className="wb-ic-folder"><Icon name={projIsDefault ? "comment" : projIsRemote ? "server" : repoGroup ? "folderGit2" : "folder"} size={15} /></span>
                 <span id="wbProjectName">{projName}</span>
                 <span className="caret caret-svg"><Icon name="caret" /></span>
@@ -194,13 +182,11 @@ export default function Welcome() {
                   <span className="caret caret-svg"><Icon name="caret" /></span>
                 </button>
               )}
-              {/* Managed-worktree toggle, pinned to the capsule row's right end. Only
-                  for local git projects (a remote viewer must not write the host's
-                  disk; the host denylist is the second gate). Unborn HEAD = no
-                  commits yet: the copy would have no start point, so the toggle
-                  renders unavailable instead of failing at send time. While the
-                  copy is being created the switch swaps for an explicit waiting
-                  state (the send pipeline guards against a second claim). */}
+              {/* Managed-worktree toggle at the capsule row's right end. Local git projects only:
+                  a remote viewer must not write the host's disk (the host denylist is the second
+                  gate). Unborn HEAD has no commit to copy from, so the toggle renders unavailable
+                  instead of failing at send time; while the copy is being created the switch
+                  swaps for a waiting state (send guards against a second claim). */}
               {newSessionIsGit && !REMOTE && (
                 <div className="wb-wt-toggle">
                   <span className="wb-wt-label">{t("worktree.toggle.label")}</span>

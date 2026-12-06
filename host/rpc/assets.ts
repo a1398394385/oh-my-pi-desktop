@@ -88,7 +88,6 @@ export const assetsHandlers: Record<string, RpcHandler> = {
     ws.send(JSON.stringify({ type: "asset_file_saved", kind, path: file }));
   },
   async asset_file_create(ws, msg) {
-    // Place by scope and asset kind: agent=agents/<name>.md, skill=skills/<name>/SKILL.md, mcp=that scope's mcp.json (idempotent), hook=hooks/<phase>/<tool|event>.ts (from an event-aware template)
     const kind = String(msg.kind ?? "agent") as AssetKind;
     if (kind === "mcp") {
       const file = mcpCandidates(assetOmpDir(kind, msg.scope, msg.cwd))[0];
@@ -216,7 +215,6 @@ export const assetsHandlers: Record<string, RpcHandler> = {
     if (!fs.existsSync(file)) throw new Error(hostI18n.t("errors.asset.skillFileNotFound", { file }));
     const skillDir = path.dirname(file);
     const parentDir = path.dirname(skillDir);
-    // For a regular <skillName>/SKILL.md, safely delete the whole skill directory
     if (path.basename(file).toLowerCase() === "skill.md" && parentDir && parentDir !== skillDir) {
       await rm(skillDir, { recursive: true, force: true });
     } else {
@@ -343,7 +341,8 @@ export const assetsHandlers: Record<string, RpcHandler> = {
     const files = scopeMcpFiles(scope);
     const targetPath = files[0];
     const sourcePath = msg.sourcePath ? String(msg.sourcePath) : undefined;
-    // Read-only rows (plugin packages, other tools' configs) are never deleted from
+    // Read-only rows (plugin packages, other tools' configs) must stay untouched:
+    // anything outside the scope's own mcp.json is rejected.
     if (sourcePath && !files.some((p) => path.resolve(p) === path.resolve(sourcePath))) {
       throw new Error(hostI18n.t("errors.mcp.readOnlySource"));
     }

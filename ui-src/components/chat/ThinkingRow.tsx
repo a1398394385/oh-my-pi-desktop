@@ -1,11 +1,9 @@
-// Thinking row: the thinking label always shows under any setting (uiPrefs.showThinking
-// only decides the default expand state when streaming starts; the expand state is recorded
-// on item.expanded and written by the store). Click the label row to expand/collapse
-// think-body. Folding mid-stream is allowed: the scroll latch handles the height fight,
-// and a user-folded block stays folded as new content arrives.
-// Migrated from renderThink in ui/tool-labels.js; the original's viewport anchoring on
-// expansion holds naturally under React — DOM node reuse + an unchanged scrollTop means
-// "the clicked row does not move", and when glued to the bottom Chat's scroll effect pins it.
+// Thinking row: the thinking label always shows under any setting (uiPrefs.showThinking only
+// decides the default expand state when streaming starts; the expand state itself is recorded on
+// item.expanded and written by the store). Click the label row to expand/collapse think-body.
+// Folding mid-stream is allowed: the scroll latch handles the height fight, and a user-folded
+// block stays folded as new content arrives. React's node reuse keeps the clicked row in place
+// (unchanged scrollTop), and when glued to the bottom Chat's scroll effect pins it.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import Icon from "../../Icon";
 import { useLift, patchActiveItem } from "./parts";
@@ -70,7 +68,6 @@ export default function ThinkingRow({ item, fk }: { item: ThinkRowItem; fk?: str
         onClick={expandable ? toggle : undefined}
       >
         <Icon name="think" size={15} className="th-ic" />
-        {/* Live label while the thought streams ("thinking…"), replaced by the duration label once it ends */}
         <span className="lbl">{item.streaming ? t("chat.thinkingNow") : item.text || t("chat.thinkingFallback")}</span>
         {expandable && (
           <span className={"ed-arrow" + (open ? " open" : "")}>

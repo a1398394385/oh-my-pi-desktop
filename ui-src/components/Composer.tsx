@@ -88,10 +88,9 @@ const BAR_STAGES = 7;
 // ?preview=1 ui:dev sample page; a ?ws= dev direct-connect is a local channel
 // instead (predicate shared via ui-src/remote.ts). The mic/STT path
 // needs a secure context, so remote never renders the voice button and
-// voiceMode reads as false.
+// voiceInput reads as false.
 
-// Build the attachment payload sent along with the prompt (caller clears
-// pendingFiles after sending)
+// The caller clears pendingFiles after sending
 function buildAttachPayload(): PromptAttachment[] {
   return useAppStore
     .getState()
@@ -109,8 +108,6 @@ type MenuName = "mode" | "model";
 // @ card strip: files first, then existing sessions
 const MENTION_TABS: readonly PaletteTabName[] = ["file", "session"];
 
-// Typeahead option wrapper: data carries the raw candidate (FileItem /
-// CommandItem), key takes path / name
 class PalOption extends MenuOption {
   data: PaletteItem;
   constructor(data: PaletteItem) {
@@ -193,16 +190,17 @@ export default function Composer({ inWelcome, blocking = false }: ComposerProps)
   // onQueryChange
   useAppStore((st) => st.modelNames);
 
-  const rootRef = useRef<HTMLDivElement>(null); // #composer
-  const [ctxRingEl, setCtxRingEl] = useState<HTMLSpanElement | null>(null); // #ctxRing element (callback ref; hover attaches even when the ring renders later)
-  const lexRef = useRef<ComposerHandle | null>(null); // editor handle (focus/setText/clear)
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Callback ref: the hover card's anchor must attach even when the ring renders later
+  const [ctxRingEl, setCtxRingEl] = useState<HTMLSpanElement | null>(null);
+  const lexRef = useRef<ComposerHandle | null>(null);
   const cbarRef = useRef<HTMLDivElement>(null);
-  const pickerRef = useRef<HTMLInputElement>(null); // filePicker
+  const pickerRef = useRef<HTMLInputElement>(null);
   const modeBtnRef = useRef<HTMLButtonElement>(null);
   const modelBtnRef = useRef<HTMLButtonElement>(null);
-  const [openMenu, setOpenMenu] = useState<MenuName | null>(null); // "mode" | "model" | null (mutually exclusive)
+  const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
   const [stopPending, setStopPending] = useState(false); // stop-button double-click guard (reset on turn_end)
-  const [sendHover, setSendHover] = useState(false); // pointer over the send button (empty draft -> mic icon)
+  const [sendHover, setSendHover] = useState(false);
   const barStageRef = useRef(0); // last collapse stage (close open menus when it changes)
   // Push-to-talk on the send button: the press arms a 180ms timer — released
   // before it, the release click runs the normal send/stop form; held past it,
@@ -251,13 +249,12 @@ export default function Composer({ inWelcome, blocking = false }: ComposerProps)
   const onTextChange = useCallback((t: string) => setText(t), []);
 
   // ---- sigil completion panel (TypeaheadMenuPlugin controlled state) ----
-  const [taKind, setTaKind] = useState<"file" | "command" | "commandArgs" | "skill" | null>(null); // trigger kind (while open)
-  const [taCommand, setTaCommand] = useState(""); // typed command name (commandArgs triggers; empty otherwise)
+  const [taKind, setTaKind] = useState<"file" | "command" | "commandArgs" | "skill" | null>(null);
+  const [taCommand, setTaCommand] = useState("");
   const [taQuery, setTaQuery] = useState("");
-  const [taReqId, setTaReqId] = useState(0); // @ candidate request sequence (paired with mentionResult.reqId)
+  const [taReqId, setTaReqId] = useState(0);
   const [taOpen, setTaOpen] = useState(false); // panel open/close (for yielding to keyboard commands)
   const [commandCategory, setCommandCategory] = useState<CommandCategory>("recent");
-  // @ card tab: files (default) or existing sessions
   const [mentionTab, setMentionTab] = useState<"file" | "session">("file");
   const mentionTabRef = useRef<"file" | "session">("file");
   useEffect(() => {
@@ -279,7 +276,7 @@ export default function Composer({ inWelcome, blocking = false }: ComposerProps)
     lastKeyRef.current = null;
     bumpClose();
   }, []);
-  const mentionTimer = useRef<ReturnType<typeof setTimeout> | null>(null); // @ candidate 150ms debounce
+  const mentionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // kind/quoted of the most recent trigger (written by triggerFn, read by
   // onQueryChange/onSelectOption); command carries the typed slash-command
   // name for commandArgs triggers
@@ -330,7 +327,7 @@ export default function Composer({ inWelcome, blocking = false }: ComposerProps)
   // over and the input box becomes the editor; submit goes out as edit_resend instead of
   // a prompt, and the slot's own draft is parked (see draft.ts) until the edit ends ----
   const editingEntry = useAppStore((st) => st.editingEntry);
-  const editParkedRef = useRef<string | null>(null); // draftKey whose draft is parked for the live edit
+  const editParkedRef = useRef<string | null>(null);
   const editNotesParkedRef = useRef<{ key: string; notes: PendingAnnotation[] } | null>(null);
   useEffect(() => {
     if (!editingEntry) {
@@ -901,7 +898,6 @@ export default function Composer({ inWelcome, blocking = false }: ComposerProps)
     if (!picked) return;
     addIncomingPaths(Array.isArray(picked) ? picked.map(String) : [String(picked)]);
   };
-  // Attachment picking (ported from the old filePicker change)
   const onPick = async (e: ChangeEvent<HTMLInputElement>) => {
     const picked = [...(e.target.files ?? [])];
     e.target.value = ""; // allow picking the same file again

@@ -73,7 +73,6 @@ function notifyUi(): void {
   }
 }
 
-/** Append a run to the ledger and trim that automation's history in place. */
 function pushRun(state: AutomationsFile, run: AutomationRun): void {
   const list = state.runs[run.automationId] ?? (state.runs[run.automationId] = []);
   list.push(run);

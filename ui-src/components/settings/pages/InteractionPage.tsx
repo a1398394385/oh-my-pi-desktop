@@ -1,8 +1,6 @@
 // Settings page: interaction (pg-interaction). Schema rows cover the agent-side groups; the
 // desktop alerts section is app-level (uiPrefs) and drives the Rust shell's system
-// notification + alert sound, including the macOS notification-authorization row. The
-// session-behavior rows (ask timeout / title refresh / auto-archive) moved here from the
-// general page.
+// notification + alert sound, including the macOS notification-authorization row.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send, toast } from "../../../store";
@@ -140,12 +138,11 @@ function AskTimeoutRow() {
   );
 }
 
-// Session-behavior rows moved here from the general page: title refresh
-// (host/titles.ts) and auto-archive (host/auto-archive.ts). Both are app-level
-// settings the host reports in the settings frame, not schema rows.
-// Base title keys that still apply inside the desktop (first naming + its
-// icons); the refresh keys stay hidden (placement.ts HIDDEN_KEYS) because the
-// session overlay pins them off.
+// Session behavior: title refresh (host/titles.ts) and auto-archive
+// (host/auto-archive.ts) are app-level settings the host reports in the settings
+// frame, not schema rows. Base title keys that still apply inside the desktop
+// (first naming + its icons); the refresh keys stay hidden (placement.ts
+// HIDDEN_KEYS) because the session overlay pins them off.
 const TITLE_SCHEMA_SECTION: Section = { keys: ["title.generator", "title.icons"] };
 
 function SessionBehaviorSections() {

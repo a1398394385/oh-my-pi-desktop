@@ -1,15 +1,6 @@
-// Middle-column Git manager page (project row "more" → the Git entry) as two
-// columns: the commit graph over the branch/tag lists on the left, a side panel
-// on the right that switches between the project's uncommitted files and the
-// selected commit's detail. Nothing is selected when the page opens, so the side
-// panel starts on the working changes; picking a commit switches it over.
-//
-// Opening the page collapses both shell side columns so the two Git columns get
-// the full width; leaving restores whatever the shell had before (a manual
-// toggle made while the page was open is kept).
-//
-// Clicking a changed file anywhere opens the compare view over the graph column;
-// the side panel stays on the list the file came from.
+// Middle-column Git manager page: the commit graph over the branch/tag lists on
+// the left, a side panel on the right that switches between the project's
+// uncommitted files and the selected commit's detail.
 //
 // Host side: host/rpc/git-graph.ts (graph/detail), host/rpc/git-compare.ts
 // (both versions of a file); transport + page memo: store/git-graph.ts.
@@ -46,7 +37,6 @@ export default function GitPage() {
   const [fileView, setFileView] = useState<"flat" | "tree">("flat");
   /** Layout of the working-changes list (independent of the commit file list). */
   const [worktreeView, setWorktreeView] = useState<"flat" | "tree">("flat");
-  /** Which list the right side panel shows. */
   const [sideMode, setSideMode] = useState<"worktree" | "commit">("worktree");
   /** Open compare view; null = the graph column. */
   const [pair, setPair] = useState<CompareTarget | null>(null);

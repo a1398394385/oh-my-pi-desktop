@@ -112,7 +112,6 @@ export type AutomationScheduleInput =
 /** Translator signature accepted by the describe helpers (react-i18next's t). */
 type TFn = TFunction;
 
-/** Two-digit zero pad. */
 function p2(n: number): string {
   return String(n).padStart(2, "0");
 }
@@ -196,7 +195,6 @@ export function describeCronExpr(expr: string): string {
   return expr;
 }
 
-/** Row summary for an automation: dispatches on the scheduling source. */
 export function describeAutomation(a: Automation, t: TFn): string {
   if (a.scheduleRule) return describeSchedule(a.scheduleRule, t);
   if (a.cronExpr) return describeCronExpr(a.cronExpr);

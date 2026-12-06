@@ -15,13 +15,12 @@ export type MobileCol = "left" | "main" | "right";
 // visual pixels (getBoundingClientRect) and layout px must go through effZoom().
 export const NARROW_ZOOM_BASE = 0.8;
 
-/** Effective DOM zoom factor: raw zoom level × narrow baseline. */
 export function effZoom(): number {
   const st = useAppStore.getState();
   return (st.zoomLevel || 1) * (st.narrow ? NARROW_ZOOM_BASE : 1);
 }
 
-/** Same factor as a store selector (components that render a zoom-dependent style). */
+/** Same factor as a store selector, for components that render a zoom-dependent style. */
 export function useEffZoom(): number {
   return useAppStore((s) => (s.zoomLevel || 1) * (s.narrow ? NARROW_ZOOM_BASE : 1));
 }

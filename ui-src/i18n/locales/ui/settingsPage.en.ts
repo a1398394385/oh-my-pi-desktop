@@ -218,7 +218,7 @@ export const settingsPageEn = {
     previewDarkTag: "Dark",
     previewActive: "Active",
   },
-  // ---- Services page (ServicesPage.tsx): search / roles / keys / voice ----
+  // ---- Services page (ServicesPage.tsx): web search / judge / image / keys ----
   cap: {
     keysDesc: "Optional per-engine key; setting only the environment variable works too. Engines without a key still fall back to the built-in chain when picked.",
     keyConfigured: "Key configured (stored credential or environment variable)",
@@ -786,7 +786,6 @@ export const settingsPageEn = {
     userLevel: "User-level",
     builtinTag: "Built-in",
     newPlaceholder: "New agent name",
-    // Creation form window (AgentCreateWindow)
     form: {
       newTitle: "New Subagent",
       newSub: "Fill in the name, tools, and system prompt; saving returns to the list.",
@@ -2089,7 +2088,6 @@ export const settingsPageEn = {
     offToast: "Plugin & extension discovery disabled; applies to new sessions",
     configGroup: "Configuration",
     installedGroup: "Installed plugins",
-    // Scope count line beside the Profile/project dropdown
     scopeCount: "Installed {{count}}",
     installBtn: "Install plugin",
     installLabel: "Plugin package",

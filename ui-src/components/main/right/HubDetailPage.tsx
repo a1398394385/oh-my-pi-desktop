@@ -1,5 +1,5 @@
 // Agent Hub linked detail page (right sidebar): the sheet for the selected agent, or the swarm
-// summary when nothing is selected. Mirrors the deck's right column.
+// summary when nothing is selected.
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../../../store";

@@ -49,7 +49,9 @@ export function isImeKey(e: { isComposing?: boolean; keyCode?: number; nativeEve
   return k.isComposing === true || k.keyCode === 229;
 }
 
-/** Global Esc routing:
+/** Global Esc routing, first match wins:
+ *  overlays own Esc first (settings / find bar, open menus, modals), then the agent
+ *  hub and subagent sessions (esc returns to the parent hub), then:
  *  1. git manage page: two esc presses close it;
  *  2. tree page: one esc switches back to messages;
  *  3. composer has text: two esc presses clear the composer;

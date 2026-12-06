@@ -1,8 +1,8 @@
-// Attachment row (ported from the old composer.js renderAttachRow): image
-// attachments render as thumbnail preview cards (the base64 payload is already
-// in the store) and open the shared chat lightbox on click, text-like files
-// keep the icon chip; data comes from pendingFiles, nothing renders when empty
-// (equivalent to the old hidden).
+// Attachment row (ported from the old composer.js renderAttachRow): pending
+// annotation chips and the edited message's images lead, then image attachments
+// render as thumbnail preview cards (the base64 payload is already in the store)
+// and open the shared chat lightbox on click, text-like files keep the icon
+// chip; nothing renders when all three are empty (equivalent to the old hidden).
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, setBump } from "../../store";

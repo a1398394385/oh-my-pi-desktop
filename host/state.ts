@@ -148,8 +148,8 @@ export type PoolEntry = {
   subagentRegistry?: unknown;
   // The session's SessionManager instance: used by rename (setSessionName) and to rebuild the transcript after compact
   manager: any;
-  // User-renamed title (lazily created, unpersisted sessions are invisible to
-  // listAll, so the fallback entry in list_sessions renders through this;
+  // User-renamed title (lazily created: unpersisted sessions are invisible to
+  // listAll, so the fallback entry in list_sessions renders through this field).
   title: string | null;
   // Subagent session identity (derived from parent session file on disk)
   isSubagent?: boolean;

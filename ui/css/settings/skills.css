@@ -1,6 +1,3 @@
-/* ════════════════════════════════════════════════════════════
-   skills page redesign (modeled on the new design mock)
-   ════════════════════════════════════════════════════════════ */
 /* level-1 title and margins in sync with .set-tt (1.75 + bottom margin 25) */
 .skills-header { margin-bottom: 25px; }
 
@@ -67,7 +64,6 @@
 
 .skills-search-input::placeholder { color: var(--faint); }
 
-/* second row: installed count + action buttons */
 .skills-bar-secondary {
   display: flex;
   align-items: center;
@@ -117,7 +113,6 @@
 
 .skills-btn-new:active { transform: scale(.95); }
 
-/* skill card list */
 .skills-list-wrap {
   margin-top: 4px;
 }
@@ -142,7 +137,6 @@
   font-size: var(--ui-fs-sm);
 }
 
-/* skill card single row */
 .skill-item-row {
   display: flex;
   align-items: center;

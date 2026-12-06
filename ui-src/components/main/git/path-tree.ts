@@ -1,5 +1,4 @@
-// Path → directory tree shared by the Git page's file lists: "a/b/c.ts" becomes
-// a → b → c.ts, so a flat list of paths can also be rendered as a tree.
+// Path → directory tree shared by the Git page's file lists.
 
 export interface PathTree<T> {
   dirs: Map<string, PathTree<T>>;

@@ -15,7 +15,7 @@ import { placeComposerMenu } from "./place";
 type ModeMeta = { label: string; icon: string; yolo: boolean };
 
 // Mode metadata (ported from the old composer.js MODE_META; button states reuse
-// it too). label/desc are getters so the
+// it too). label is a getter so the
 // module-level constants re-read the active language on every access (tree re-mounts on lang switch).
 export const MODE_META: Record<ApprovalMode, ModeMeta> = {
   "always-ask": { get label() { return t("composer.modeAlwaysAsk"); }, icon: "permAsk", yolo: false },

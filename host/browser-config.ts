@@ -21,12 +21,10 @@ import { readDesktopSection, writeDesktopSection } from "./desktop-json.ts";
 const RELAY_KEY = "browser.relay";
 const CDP_KEY = "browser.cdpUrl";
 
-/** Read the `browser` section (missing/invalid section -> empty object). */
 function readSection(): Record<string, unknown> {
   return readDesktopSection("browser");
 }
 
-/** Merge-write the `browser` section, preserving other keys of omp-desktop.json and unmentioned fields inside the section. */
 function writeSection(section: Record<string, unknown>): void {
   writeDesktopSection("browser", section);
 }

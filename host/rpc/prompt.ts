@@ -1,7 +1,6 @@
 // Message-send domain RPCs: prompt (attachment assembly / slash dispatch /
 // queue trimming), queued-message operations, local bash, and composer sigil
-// candidates (slash command list / @ file matches). Relocated from the
-// message dispatch in main.ts (third cut).
+// candidates (slash command list / @ file matches).
 import os from "node:os";
 import path from "node:path";
 import { readdir, stat } from "node:fs/promises";
@@ -78,7 +77,7 @@ const REMOVED_SLASH_COMMANDS: Record<string, string> = {
   fork: "errors.removedCmd.useForkButton",
 };
 
-/** Hint text for removed commands; returns null for commands that were not removed */
+/** Hint text for removed commands, or null when the command was not removed. */
 function removedSlashHint(text: string): string | null {
   const parsed = parseSlashCommand(text.trim());
   if (!parsed) return null;
@@ -558,7 +557,7 @@ async function dispatchSlashInput(
   }
 
 
-  // 3) builtin: the 41 commands executable without a TUI. The desktop's
+  // 3) builtin: the commands executable without a TUI. The desktop's
   // prompt RPC returns immediately and all turn output flows through the
   // resident event subscription (isomorphic to RPC mode), so no
   // keepTurnOpenUntilIdle; but provider-backed commands like /compact,

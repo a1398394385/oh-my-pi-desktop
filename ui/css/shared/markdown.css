@@ -1,4 +1,3 @@
-/* ── Markdown rendering support ── */
 .md-body { width: fit-content; max-width: 100%;
   font-size: var(--ui-fs-md);
   line-height: 1.7;

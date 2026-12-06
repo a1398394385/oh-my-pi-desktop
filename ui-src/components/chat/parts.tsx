@@ -1,8 +1,6 @@
-// Shared message-stream renderers: ellipsis truncation / file chips / inline code / external
-// link text / fade mask / expand-body timing / inline diff expand body / right-panel actions.
-// Migrated from the shared utilities in ui/tool-rows.js (imperative DOM construction
-// translated to components); pure functions (splitPath/uniqueFiles) are re-imported from the
-// old module instead of being rewritten.
+// Shared message-stream renderers: ellipsis truncation / file chips / inline code / external link
+// text / fade mask / expand-body timing / inline diff expand body / right-panel actions.
+// Pure path helpers (splitPath/uniqueFiles) are re-exported from ./util.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import type { ChatItem, SessionItem, ToolItem } from "../../types/session";
@@ -34,30 +32,31 @@ function containsEntry(list: SessionItem[], target: unknown): boolean {
   return list.some((it) => it === target || (it.role === "loop" && !!it.items && containsEntry(it.items, target)));
 }
 
-/** Locates an item by reference in the current session (piercing loop groups) and
- *  copy-replaces it: for item-level toggles such as expand/collapse state. The `it` passed
- *  to the patch callback is a copied entry of the same shape; read the current value and invert it. */
+/** Copy-replace the item holding the `item` reference (piercing loop groups): the item-level
+ *  write channel for toggles such as expand/collapse. The `it` handed to the patch callback is a
+ *  copy of the same shape, so read the current value and invert it. */
 export function patchActiveItem<T extends object>(item: T, patch: (it: T) => void): void {
   const st = useAppStore.getState();
   const active = st.activePath ? st.openSessions.get(st.activePath) : undefined;
-  // The row may belong to a session other than the active one: the right sidebar renders a
-  // child transcript read-only while the user keeps working elsewhere. Match by reference and
-  // fall back to wherever the item actually lives.
+  // The row may belong to a session other than the active one: the right sidebar renders a child
+  // transcript read-only while the user keeps working elsewhere. Match by reference, then fall
+  // back to wherever the item actually lives.
   const owner = active && containsEntry(active.items, item)
     ? active
     : [...st.openSessions.values()].find((o) => containsEntry(o.items, item)) ?? active;
   if (!owner) return;
-  // The props item is the current store entry reference (reference matching is naturally unique); route the copy through unknown to hand it back to the same-shape callback
+  // Reference matching is naturally unique, so the copy is routed through unknown and handed
+  // back to the same-shape callback
   patchSessionItem(owner.sessionId, (it) => it === item, (it) => {
     patch(it as unknown as T);
     migrateGroupExpand(item as unknown as ToolItem, it as unknown as ToolItem);
   });
 }
 
-/** Copy-replace for a sub-item inside a tool merged group (item.group):
- *  A merged group is a view grouping built dynamically by renderItems; the underlying real entries are stored flat as independent elements in s.items or loop.items.
- *  When locating, match the flat it === sub first, and also cover the case where it hangs directly under it.group.
- *  If the updated sub-item is the group head, migrate its group expand state in the groupExpand WeakMap accordingly. */
+/** Copy-replace for a sub-item inside a tool merged group (item.group): that group is a view
+ *  grouping built by renderItems, while the real entries stay flat in s.items / loop.items. A
+ *  match covers both the flat entry and one hanging under item.group, and the group head's expand
+ *  state migrates in the groupExpand WeakMap. */
 export function patchGroupSub(sub: ToolItem, patch: (it: ToolItem) => void): void {
   useAppStore.setState((st) => {
     const path = st.activePath;
@@ -102,9 +101,8 @@ export function patchGroupSub(sub: ToolItem, patch: (it: ToolItem) => void): voi
 }
 
 // ---------- Unified placeholder while a tool result is pending (spinner only) ----------
-// The criterion is fixed to item.running (tool frame arrived, tool_update not yet): every
-// tool's output slot renders this before the result arrives. Rows must not infer running
-// state from missing content — missing content may mean "not yet arrived" or "never present"
+// The criterion is fixed to item.running (tool frame arrived, tool_update not yet). Rows must not
+// infer running state from missing content — that may mean "not yet arrived" or "never present"
 // (directory reads, empty results); only running distinguishes them (same-root lesson as BUG-016)
 export function Spin() {
   return (
@@ -117,9 +115,9 @@ export function Spin() {
 // ---------- Ellipsis truncation (e-wrap: text segment e-tx + ellipsis segment e-dot) ----------
 // 3px gap between "..." and the preceding text: native text-overflow:ellipsis cannot do this.
 // The ellipsis segment only shows when the text segment is clipped; a shared ResizeObserver
-// recomputes on container resize / UI zoom (componentized from the former ellipsizable)
+// recomputes on container resize / UI zoom.
 const eObs = new ResizeObserver((list) => {
-  for (const e of list) syncDot(e.target as HTMLElement); // observed targets are all spans of this component; target is declared as Element, just narrow it
+  for (const e of list) syncDot(e.target as HTMLElement);
 });
 function syncDot(tx: HTMLElement) {
   const dot = tx.nextElementSibling;
@@ -161,7 +159,7 @@ export function FileChip({ path, nameClass, onNameClick }: { path: string; nameC
   );
 }
 
-// ---------- Inline code (renders `code` segments in text as <code>, formerly fillInlineCode) ----------
+// ---------- Inline code (renders `code` segments in text as <code>) ----------
 export function InlineCode({ text }: { text?: string }) {
   return String(text || "")
     .split(/(`[^`]+`)/)
@@ -218,7 +216,7 @@ export function LinkedText({ text }: { text?: string }) {
   return out;
 }
 
-// ---------- Fade mask (adds .no-fade to lift the bottom blur when scrolled to bottom or content is shorter than one screen, formerly attachFadeMask) ----------
+// ---------- Fade mask (adds .no-fade when scrolled to the bottom or the content fits one screen) ----------
 export function FadeBox({ className, as = "div", children, html, liftRef, elRef }: { className?: string; as?: "div" | "pre"; children?: ReactNode; html?: string; liftRef?: (el: HTMLElement | null) => void; elRef?: (el: HTMLElement | null) => void }) {
   const ref = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -234,8 +232,8 @@ export function FadeBox({ className, as = "div", children, html, liftRef, elRef 
     requestAnimationFrame(sync);
     return () => el.removeEventListener("scroll", sync);
   });
-  // Dynamic tag narrowing: `as` actually only takes "div" (default) / "pre" (CmdCard output body);
-  // branch rendering + callback ref keeps the ref type of both concrete tags (equivalent to the former <Tag ref>)
+  // Dynamic tag narrowing: `as` only takes "div" (default) / "pre" (CmdCard output body);
+  // branching the render + callback ref keeps both concrete tags' ref types
   // liftRef (from useLift) is merged in so the collapse can measure/animate this element's height
   // elRef exposes the element itself (ArgsBox measures its own line count; liftRef is the
   // collapse animator and must not be borrowed for that without firing its height bookkeeping)
@@ -250,15 +248,14 @@ export function FadeBox({ className, as = "div", children, html, liftRef, elRef 
     : <div className={className} ref={refCb}>{children}</div>;
 }
 
-// ---------- Expand-body timing (componentized equivalent of the former liftEl) ----------
-// The expand body plays its .drop entrance animation on mount — React reuses nodes, so
-// streaming redraws do not replay it (equivalent to the former "play only on the click that
-// expands"; switching sessions remounts and replays once, an accepted difference).
-// Collapsing drives the body's real height to 0 (pinned height -> 0 + fade + bottom margin),
-// so the messages below ride up in sync with the retracting body instead of waiting for the
-// unmount and jumping (the old clip-path lift only hid the overflow, leaving a blank gap).
-// The data is committed and the node unmounted only after 210ms (310ms for loop groups,
-// whose .lp-kids grid-row transition still animates via CSS with the ref left unattached).
+// ---------- Expand-body timing ----------
+// The expand body plays its .drop entrance animation on mount — React reuses nodes, so streaming
+// redraws do not replay it (switching sessions remounts and replays once, an accepted difference).
+// Collapsing drives the body's real height to 0 (pinned height -> 0 + fade + bottom margin), so
+// the messages below ride up in sync with the retracting body instead of waiting for the unmount
+// and jumping (a clip-path lift only hid the overflow, leaving a blank gap). The data is committed
+// and the node unmounted only after 210ms (310ms for loop groups, whose .lp-kids grid-row
+// transition still animates via CSS with the ref left unattached).
 export function useLift(): [boolean, (commit: () => void, delay?: number) => void, (el: HTMLElement | null) => void] {
   const [closing, setClosing] = useState(false);
   const timer = useRef<TimerHandle | undefined>(undefined);
@@ -291,7 +288,7 @@ export function useLift(): [boolean, (commit: () => void, delay?: number) => voi
   return [closing, close, liftRef];
 }
 
-// ---------- Trailing +n/−n line-count changes (shared by edit rows / rows inside change groups, formerly appendCounts) ----------
+// ---------- Trailing +n/−n line-count changes (shared by edit rows / rows inside change groups) ----------
 export function Counts({ item }: { item: Pick<ToolItem, "added" | "removed"> }) {
   return (
     <>
@@ -310,7 +307,7 @@ export function ownDiffOf(item: ToolItem, path: string): string | undefined {
   return perFileDiffOf(item, path) ?? item.diffContent;
 }
 
-// One file's diff inside a multi-file event (details.perFileResults), without the diffContent fallback
+// One file's diff inside a multi-file event (details.perFileResults), no diffContent fallback
 function perFileDiffOf(item: ToolItem, path: string): string | undefined {
   const perFiles = (item.details as { perFileResults?: { path?: string; diff?: unknown }[] } | undefined)?.perFileResults;
   if (!Array.isArray(perFiles) || !path) return undefined;
@@ -336,13 +333,13 @@ export function FileCounts({ item, path }: { item: ToolItem; path: string }) {
   return <Counts item={{ added, removed }} />;
 }
 
-// ---------- Brief diff body for the edit row's inline expansion (formerly buildEditBrief) ----------
+// ---------- Brief diff body for the edit row's inline expansion ----------
 // Diff source: ownDiffOf (the real modification from this tool response, takes priority) →
-// briefDiffCache[path] (git diff; the right-panel detail and inline expansion share one
-// response). The per-call diff lives on the item, so multiple edits to the same file each
-// see their own on expansion, without overwriting each other.
+// briefDiffCache[path] (git diff; the right-panel detail and inline expansion share one response).
+// The per-call diff lives on the item, so multiple edits to the same file each see their own on
+// expansion without overwriting each other.
 export function EditBrief({ item, path, liftRef }: { item: ToolItem; path: string; liftRef?: (el: HTMLElement | null) => void }) {
-  const briefDiffCache = useAppStore((s) => s.briefDiffCache); // Map reference subscription: response/placeholder writes trigger redraw
+  const briefDiffCache = useAppStore((s) => s.briefDiffCache); // Map reference: response/placeholder writes trigger a redraw
   const diff = ownDiffOf(item, path) ?? briefDiffCache.get(path);
   const cls = "ed-brief drop";
   if (diff === undefined) {
@@ -365,8 +362,8 @@ export function EditBrief({ item, path, liftRef }: { item: ToolItem; path: strin
 
 // ---------- Expandable read row (shared by standalone reads / entries inside lookup groups, interaction matches the edit row) ----------
 // Click the whole row to expand/collapse; the expand body shows the raw text read this time
-// (details.displayContent.text, no line-number prefixes), line numbers come from
-// startLine/lineNumbers, falling back to sequential indices. No content means not expandable.
+// (details.displayContent.text, no line-number prefixes), line numbers from
+// startLine/lineNumbers with sequential indices as the fallback. No content means not expandable.
 
 /** Format a line range the way the TUI suffixes a read path: `:140-215` (single line `:140`). */
 function fmtRange(start: number, end: number): string {
@@ -401,7 +398,7 @@ export function readRangeLabel(item: ToolItem): string {
     end = start + d.summary.lines - 1;
   }
   if (start === undefined || end === undefined) return "";
-  if (typeof d?.totalLines === "number" && start <= 1 && end >= d.totalLines) return ""; // full-file read
+  if (typeof d?.totalLines === "number" && start <= 1 && end >= d.totalLines) return "";
   return fmtRange(start, end);
 }
 
@@ -450,7 +447,6 @@ export function ReadRow({ item, inGroup }: { item: ToolItem; inGroup?: boolean }
   return (
     <>
       {/* In-group compact state reuses chg-item (same spacing as edit rows inside change groups); standalone rows keep act.read. The leading icon belongs to the group title row only, same as the change/terminal/device sub-rows. */}
-      {/* Directory read: folder icon + the directory label (not in lookup groups, not expandable) */}
       {item.details?.isDirectory ? (
         <div className={inGroup ? "chg-item" : "act read"}>
           {!inGroup && <Icon name="folder" size={15} />}
@@ -525,8 +521,8 @@ function ReadBrief({ text, startLine, lineNumbers, lang, liftRef }: { text?: str
   );
 }
 
-// ---------- Right-panel linkage (formerly tool-rows.js openFileDiffInSidebar / tool-labels.js openReadFileInSidebar) ----------
-// Clicking an edit row's file name: switch the right panel to the gitdiff detail and expand the panel
+// ---------- Right-panel linkage ----------
+// An edit row's file name opens the right panel's gitdiff detail (expanded)
 export function openFileDiffInSidebar(path: string) {
   const st = useAppStore.getState();
   const s = st.activePath ? st.openSessions.get(st.activePath) : undefined;
@@ -540,8 +536,8 @@ export function openFileDiffInSidebar(path: string) {
   st.send({ type: "get_file_diff", cwd: s.cwd, path });
 }
 
-// Clicking a read row's file name: the file view first renders immediately with the read
-// content while the full file is requested — the whole file shows once the response arrives
+// A read row's file name: the file view renders immediately with the read content while the
+// full file is requested — the whole file shows once the response arrives
 export function openReadFileInSidebar(item: ToolItem, path: string) {
   const d = item.details;
   const st = useAppStore.getState();
@@ -579,11 +575,10 @@ export function openReadFileInSidebar(item: ToolItem, path: string) {
   st.send({ type: "read_file", path: clean });
 }
 
-// Open a local image (message-stream entry points: read rows, image chips in markdown)
-// in the right-panel image preview, expanding the panel over the process card.
-// Markdown image sources are as often project-relative as absolute, and read_image
-// resolves against the HOST process cwd, so qualify against the session cwd here
-// (read rows already pass an absolute path, making this a no-op for them).
+// Open a local image (message-stream entry points: read rows, image chips in markdown) in the
+// right-panel image preview, expanding the panel over the process card. Markdown image sources
+// are as often project-relative as absolute, and read_image resolves against the HOST process
+// cwd, so qualify against the session cwd here (read rows pass an absolute path already).
 export function openImagePathPanel(full: string) {
   const st = useAppStore.getState();
   const s = st.activePath ? st.openSessions.get(st.activePath) : undefined;

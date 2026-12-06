@@ -1,8 +1,4 @@
-// Lower half of the Git page's center column: three side-by-side lists —
-// local branches, remote-tracking branches, tags — that scope the commit graph
-// above. Rows nest by path segment ("feat/login" becomes "feat" → "login");
-// picking a branch row reloads the graph for that ref, picking the
-// "all branches" row clears the scope. Each list scrolls on its own.
+// Branch, remote-tracking and tag lists that scope the commit graph above.
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";

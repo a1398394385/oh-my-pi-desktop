@@ -57,7 +57,7 @@ export * from "./frames-session";
 export * from "./frames-models";
 export * from "./frames-live";
 
-/** Discriminated union of all host → UI frames (93 kinds; consumed branch by branch by the store's giant switch, the default path is the fallback for unknown frames) */
+/** Discriminated union of all host → UI frames (consumed branch by branch by the store's giant switch; the default path is the fallback for unknown frames) */
 export type HostFrame =
   | ReadyFrame
   | ErrorFrame
