@@ -77,10 +77,7 @@
   white-space: nowrap; text-overflow: ellipsis;
 }
 
-/* 18.5 hub extension: card controls, background jobs, cache warming */
-/* Row action buttons (subagent stop/open, background-job cancel): one shared mini icon button */
-.hub-row-acts { margin-left: auto; flex: none; display: inline-flex; gap: 2px; }
-
+/* 18.5 hub extension: shared mini icon button (background-job cancel, subagent header/sheet) */
 .hub-ibtn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); cursor: pointer; }
 
 .hub-ibtn:hover { background: var(--hover-fill); color: var(--text); }

@@ -7,8 +7,6 @@ export const hubExtEn = {
   bgRunning: "running",
   bgExit: "exit {{code}}",
   bgCancel: "Cancel job",
-  stopSub: "Stop",
-  openSub: "Open session",
   warming: "Cache warming",
 };
 export default hubExtEn;

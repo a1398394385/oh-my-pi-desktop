@@ -491,7 +491,7 @@ export const sessionHandlers = {
       }
     }
     useAppStore.setState((s) => ({
-      entryTreeNav: false, navFrom: null, entryTree: msg.ok ? null : s.entryTree,
+      entryTreeNav: false, entryTree: msg.ok ? null : s.entryTree,
     }));
     if (!msg.ok) {
       useAppStore.getState().toast(msg.error ?? t("notify.navigateFailed"));
