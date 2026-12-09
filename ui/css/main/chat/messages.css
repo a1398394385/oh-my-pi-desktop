@@ -161,7 +161,7 @@
 }
 
 /* Pinned user message: text capped at 5.5 lines with inner scroll; both edges fade out over half a
- * line (same treatment as .think-scroll; FadeBox toggles .no-fade at bottom/fit and .no-fade-top at
+ * line (FadeBox toggles .no-fade at bottom/fit and .no-fade-top at
  * the top, so the visible region always keeps exactly one faded edge — none when the text fits). */
 .sticky-user-wrap .user-msg-text { user-select: text; -webkit-user-select: text; width: 100%; max-width: 100%; max-height: calc(1.55em * 5.5); overflow-y: auto;
   overscroll-behavior: contain; -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--black) 0.775em, var(--black) calc(100% - 0.775em), transparent); mask-image: linear-gradient(to bottom, transparent 0, var(--black) 0.775em, var(--black) calc(100% - 0.775em), transparent); }
@@ -491,7 +491,7 @@
 
 /* Thinking content expansion area: no card base, blends into the background, the area is marked only by the left vertical line (same set as the change groups, centered on the row-head
    thinking icon's center); the font matches action-row labels — code font size (adjustable in settings) + label color.
-   At most 9.5 rows, inner scroll beyond that; the bottom half-row fades, auto-cleared when scrolled to bottom */
+   Expanded content grows naturally and lets the outer stream own scrolling. */
 .think-body {
   margin: -6px 0 12px;
   padding: 1px 12px 6px 19px; /* left padding = icon 13 + gap 6: body text aligns with the "thinking" label text. top padding 1px: body inside the line sits 1px below the line's top end (same rule as the change-group first row) */
@@ -499,25 +499,6 @@
   font-size: var(--code-fs, 12px); line-height: 1.55; color: var(--faint);
   /* loose relaxes punctuation kinsoku: closing brackets/commas may start a line, avoiding glued blocks shifting wholesale and leaving a large end-of-line gap; words/paths stay intact (paths may only break after /), code blocks unaffected by break-all */
   white-space: pre-wrap; word-break: normal; line-break: loose;
-  overscroll-behavior: contain;
-}
-
-/* Scrolling happens only in the inner layer: the vertical line (::before) stays on .think-body and never scrolls out of view.
-   max-height subtracts the outer top/bottom padding (1+6=7px) so the visible row count matches the original implementation; the bottom half-row fades,
-   cleared by JS adding .no-fade when scrolled to bottom */
-.think-body .think-scroll {
-  max-height: calc(1.55em * 9.5 + 5px);
-  overflow-y: auto;
-  /* once scrolled to an edge the scroll chain stops: further wheel/trackpad gestures no longer carry to the outer session area */
-  overscroll-behavior: contain;
-  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 0.775em), transparent), linear-gradient(black, black);
-  -webkit-mask-size: calc(100% - 10px) 100%, 10px 100%;
-  -webkit-mask-position: left top, right top;
-  -webkit-mask-repeat: no-repeat;
-  mask-image: linear-gradient(to bottom, black calc(100% - 0.775em), transparent), linear-gradient(black, black);
-  mask-size: calc(100% - 10px) 100%, 10px 100%;
-  mask-position: left top, right top;
-  mask-repeat: no-repeat;
 }
 
 .think-body::before {
@@ -526,11 +507,6 @@
   left: 6.5px; top: 0; bottom: 4px;
   width: 2px; border-radius: 1px;
   background: var(--line);
-}
-
-.think-body .think-scroll.no-fade {
-  -webkit-mask-image: none;
-  mask-image: none;
 }
 
 /* Edit row: file icon + file name + line delta (no path shown) */
@@ -570,23 +546,22 @@
    following messages ride up in sync with the retracting body (a clip-path-only lift left a blank gap) */
 .ed-brief.drop, .cmd-card.drop { animation: ed-drop .2s ease-out; }
 
-/* Inline diff expanding downward after an edit-row click (same container language as ZCode EditInlineDiffContent: rounded-xl + border + card base, no inner padding — diff rows carry their own px, 240px height cap with inner scrolling) */
+/* Inline diff expanding downward after an edit-row click (same container language as ZCode EditInlineDiffContent: rounded-xl + border + card base, no inner padding — diff rows carry their own px, 240px preview cap with full expansion) */
 .ed-brief {
   margin: -6px 0 12px; /* left edge aligned with the label-row icon (inside groups, positioned by .chg-body's padding, no extra indent) */
   background: var(--panel); --hover-fill: var(--menu-hl); border: 1px solid var(--line); border-radius: 12px;
   padding: 0;
   font-family: var(--mono); font-size: var(--code-fs, 12px);
-  line-height: 1.5; max-height: 240px; overflow: hidden;
-  /* embedded in the session scroll flow: the scroll chain stops at the boundary, no longer carrying to the outer layer */
-  overscroll-behavior: contain;
+  line-height: 1.5; overflow: hidden;
 }
 
 .ed-brief > .ldiff {
   max-height: 240px;
-  overflow-y: auto;
+  overflow-y: hidden;
   background: transparent;
-  overscroll-behavior: contain;
 }
+.ed-brief.detail-expanded > .ldiff { max-height: none; }
+.ed-brief > .cmd-card-foot { padding: 0 var(--shell-gap) var(--shell-gap); }
 
 /* Change row: multi-file list, no line counts; files laid out in one row, ellipsis at the tail when overlong */
 .act.change { flex-wrap: nowrap; overflow: hidden; }
@@ -601,15 +576,18 @@
    padding-top 1px: the first label inside the line sits 1px below the line's top end. Inner rows pad 5px, 10px between neighbors — uniform pairwise row spacing (including rows with expanded briefs, see .chg-body .ed-brief) */
 .chg-body {
   margin: -6px 0 12px; padding: 1px 0 0 21px; display: flex; flex-direction: column; align-items: stretch; position: relative; max-width: 100%; box-sizing: border-box;
-  /* Long expansions cap and scroll inside the body — the same contract as .ed-brief/.cmd-card (wheels over the body scroll it, never the outer stream; the
-     MessagePage wheel guard already treats .chg-body as a card). Column-flex children must not shrink, or flex compresses the rows instead of overflowing. */
+  /* Top-level long expansions cap and scroll inside the body. A group nested in .ro-body
+     overrides this below so the procedure fold remains the only inner scrollport. */
   max-height: 480px; overflow-y: auto; overscroll-behavior: contain;
 }
 
 .chg-body > * { flex-shrink: 0; }
+/* Inside the procedure fold, the outer .ro-body is the sole remaining scrollport;
+   a nested same-type group must grow with its expanded details instead of adding a third layer. */
+.ro-body .chg-body { max-height: none; overflow-y: visible; overscroll-behavior: auto; }
 /* The full left vertical line: centered on the group header's icon (15px wide, so 7.5 - line width 2/2 = 6.5).
    top end flush with the expansion body's top edge (top:0): no longer reaching up into the group header row to cover the icon; the gap to the group header text = the header mb 16 and
-   body mt -6 collapsed into 10px, matching the card-popup margin. Anchored to the body's padding box, so once the capped body scrolls the line keeps spanning the visible window while the rows scroll behind it (like .think-body's outer line over .think-scroll) */
+   body mt -6 collapsed into 10px, matching the card-popup margin. Anchored to the body's padding box, so once the capped body scrolls the line keeps spanning the visible window while the rows scroll behind it. */
 .chg-body::before {
   content: "";
   position: absolute;
@@ -708,18 +686,24 @@
 .cmd-card {
   margin: -6px 0 12px; background: var(--command-surface); border-radius: 10px;
   padding: 10px 12px; font-family: var(--mono); font-size: var(--code-fs, 12px);
-  overscroll-behavior: contain;
 }
 
 .cmd-card-cmd {
   color: var(--command-text); white-space: pre-wrap; word-break: break-all;
   padding-bottom: 8px; border-bottom: 1px solid var(--tint-white-120);
-  line-height: 1.5; max-height: calc(1.5em * 4.5); overflow-y: auto;
+  line-height: 1.5; max-height: calc(1.5em * 4.5); overflow-y: hidden;
 }
 
 .cmd-card-out {
   margin: 8px 0 0; color: var(--command-output); white-space: pre-wrap; word-break: break-word;
-  max-height: calc(1.5em * 4.5); overflow-y: auto; font: inherit; line-height: 1.5;
+  max-height: calc(1.5em * 4.5); overflow-y: hidden; font: inherit; line-height: 1.5;
+}
+
+.cmd-card.detail-expanded > .cmd-card-cmd,
+.cmd-card.detail-expanded > .cmd-card-out {
+  max-height: none;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 /* Light theme: the cmd-card family (terminal/background/wait/task/ask/hub expansions) stays on
@@ -737,7 +721,7 @@
 
 :is([data-theme="light"], [data-theme-mode="light"]) .cmd-card-out { color: var(--dim); }
 
-/* Bottom half-row gradient mask (same technique as think-body, cleared by JS adding .no-fade when scrolled to bottom). ed-brief (inline diff) already matches ZCode's no-mask look and is exempt from this group */
+/* Bottom half-row gradient mask marks clipped previews; DetailCard removes it on full expansion. */
 .cmd-card-cmd, .cmd-card-out {
   -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 0.75em), transparent), linear-gradient(black, black);
   -webkit-mask-size: calc(100% - 10px) 100%, 10px 100%;
@@ -747,8 +731,6 @@
   mask-size: calc(100% - 10px) 100%, 10px 100%;
   mask-position: left top, right top;
   mask-repeat: no-repeat;
-  /* all three are embedded in the session scroll flow: the scroll chain stops at the boundary, no longer carrying to the outer layer */
-  overscroll-behavior: contain;
 }
 
 .cmd-card-cmd.no-fade, .cmd-card-out.no-fade {
@@ -756,15 +738,7 @@
   mask-image: none;
 }
 
-/* Folded args body (ToolRow.tsx ArgsBox, 5–10 lines): four whole lines plus the .cmd-card-foot
-   toggle row instead of an inner scrollbar. The 8px is the block's own padding-bottom — kept
-   out of the four rows so the fold never cuts a line in half. Expanded state drops the cap and
-   lets FadeBox add .no-fade on its own (content no longer overflows). */
-.cmd-card-cmd.folded { max-height: calc(1.5em * 4 + 8px); overflow: hidden; }
-.cmd-card-cmd.folded.open { max-height: none; }
-
-/* Left-aligned toggle row under a folded args body: no rule, no line count, same row metrics
-   as the caret row it replaces. */
+/* Left-aligned toggle row under a clipped detail body. */
 .cmd-card-foot { display: flex; height: 18px; margin-top: 4px; }
 
 .cmd-card-foot button {
@@ -834,17 +808,17 @@
 
 .bash-tag { flex: none; font-size: var(--ui-fs-xs); color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 
-/* Output block: monospace, separated from the command line by a divider, capped and scrollable
-   like the other inline output cards */
+/* Output block: monospace, separated from the command line by a divider, capped and clipped
+   until DetailCard expands it. */
 .bash-out {
   margin: 8px 0 0;
   padding: 8px 0 0;
   border-top: 1px solid var(--line);
   font-family: var(--mono) !important; font-size: var(--code-fs, 12px);
   line-height: 1.5; color: var(--dim);
-  max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word;
-  overscroll-behavior: contain;
+  max-height: 320px; overflow: hidden; white-space: pre-wrap; word-break: break-word;
 }
+.bash-detail.detail-expanded > .bash-out { max-height: none; }
 
 /* @ mention readback row (MentionRow): single dim line, path truncated in monospace */
 .act.mention { flex-wrap: nowrap; overflow: hidden; }
@@ -970,35 +944,28 @@
    `.wheel-owner` is the actual scrollport that owns the gesture. It stays addressable even
    when a transparent card ancestor would otherwise inherit pointer-events:none to it.
    Selector = union of INLINE_CARD_SELECTOR and SCROLL_OWNER_SELECTOR in MessagePage.tsx. */
-#stream.wheel-through :is(.ed-brief, .cmd-card, .bash-out, .think-body, .chg-body, .ro-body, .approval-card, .rchg, .md-code-block-frame, [data-streamdown="table-wrapper"], .sticky-user-wrap .user-msg-text):not(.wheel-owner) {
+#stream.wheel-through :is(.chg-body, .ro-body, .md-code-block-frame, [data-streamdown="table-wrapper"], .sticky-user-wrap .user-msg-text):not(.wheel-owner) {
   pointer-events: none;
 }
 #stream.wheel-through .wheel-owner {
   pointer-events: auto;
 }
 
-/* ── Inline expansion cards: scrollbars visible during scroll/hover, matching VSCode scrollbarSlider and #stream ── */
-:is(.ed-brief, .cmd-card, .bash-out, .think-body, .approval-card, .chg-body, .ro-body, #todoList) :is(.ldiff, .cmd-card-cmd, .cmd-card-out, .think-scroll, .bash-out, .approval-title)::-webkit-scrollbar-thumb,
-:is(.ed-brief, .cmd-card, .bash-out, .think-body, .approval-card, .chg-body, .ro-body, #todoList).scrolling::-webkit-scrollbar-thumb,
-#todoList :is(.ldiff, .cmd-card-cmd, .cmd-card-out, .think-scroll, .bash-out, .approval-title)::-webkit-scrollbar-thumb {
+/* Remaining inline group scrollbars: visible during scroll/hover, matching #stream. */
+:is(.chg-body, .ro-body, #todoList)::-webkit-scrollbar-thumb {
   transition: background-color var(--dur-base) var(--swift);
 }
 
-:is(.ed-brief, .cmd-card, .bash-out, .think-body, .approval-card, .chg-body, .ro-body, #todoList):hover :is(.ldiff, .cmd-card-cmd, .cmd-card-out, .think-scroll, .bash-out, .approval-title)::-webkit-scrollbar-thumb,
-:is(.ldiff, .cmd-card-cmd, .cmd-card-out, .think-scroll, .bash-out, .approval-title, #todoList):hover::-webkit-scrollbar-thumb,
-:is(.ldiff, .cmd-card-cmd, .cmd-card-out, .think-scroll, .bash-out, .approval-title).scrolling::-webkit-scrollbar-thumb,
-:is(.ed-brief, .cmd-card, .bash-out, .think-body, .approval-card, .chg-body, .ro-body, #todoList).scrolling :is(.ldiff, .cmd-card-cmd, .cmd-card-out, .think-scroll, .bash-out, .approval-title)::-webkit-scrollbar-thumb,
-#todoList.scrolling::-webkit-scrollbar-thumb {
+:is(.chg-body, .ro-body, #todoList):hover::-webkit-scrollbar-thumb,
+:is(.chg-body, .ro-body, #todoList).scrolling::-webkit-scrollbar-thumb {
   background-color: color-mix(in srgb, var(--dim) 50%, transparent);
 }
 
-:is(.ed-brief, .cmd-card, .bash-out, .think-body, .approval-card, .chg-body, .ro-body, #todoList) :is(.ldiff, .cmd-card-cmd, .cmd-card-out, .think-scroll, .bash-out, .approval-title)::-webkit-scrollbar-thumb:hover,
-#todoList::-webkit-scrollbar-thumb:hover {
+:is(.chg-body, .ro-body, #todoList)::-webkit-scrollbar-thumb:hover {
   background-color: var(--dim);
 }
 
-:is(.ed-brief, .cmd-card, .bash-out, .think-body, .approval-card, .chg-body, .ro-body, #todoList) :is(.ldiff, .cmd-card-cmd, .cmd-card-out, .think-scroll, .bash-out, .approval-title)::-webkit-scrollbar-thumb:active,
-#todoList::-webkit-scrollbar-thumb:active {
+:is(.chg-body, .ro-body, #todoList)::-webkit-scrollbar-thumb:active {
   background-color: color-mix(in srgb, var(--dim) 80%, var(--text));
 }
 /* Inline branch pager: UserMsg places it before edit/copy in .ub-actions;

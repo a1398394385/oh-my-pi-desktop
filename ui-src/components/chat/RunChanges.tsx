@@ -13,6 +13,7 @@ import { fileTypeIcon } from "../../../ui/icons";
 import Icon from "../../Icon";
 import { expandRightPanel } from "../main/right/tabs";
 import { OpenWithMenu } from "../main/right/FilePage";
+import { DetailCard } from "./parts";
 import { t } from "../../i18n";
 
 // Relative to the session workspace; anything outside it keeps the absolute path
@@ -99,8 +100,9 @@ export default function RunChanges({ entryId, changes }: { entryId?: string; cha
         <Icon name="chevronDown" className="rchg-chev" />
       </button>
       {open ? (
-        <div className="rchg-body">
-          {changes.map((f) => {
+        <DetailCard className="rchg-detail">
+          <div className="rchg-body">
+            {changes.map((f) => {
             const { dir, name } = splitPath(displayPath(f.path, cwd));
             const live = entryId !== undefined && items !== undefined && lastLiveOwner(items, f.path) === entryId;
             const gone = !!f.deleted || (!!f.created && !!f.reverted); // no file to open any more
@@ -175,7 +177,8 @@ export default function RunChanges({ entryId, changes }: { entryId?: string; cha
               </div>
             );
           })}
-        </div>
+          </div>
+        </DetailCard>
       ) : null}
       {menuPath ? (
         <OpenWithMenu

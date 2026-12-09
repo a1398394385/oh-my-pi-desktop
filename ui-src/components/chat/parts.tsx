@@ -217,7 +217,7 @@ export function LinkedText({ text }: { text?: string }) {
 }
 
 // ---------- Fade mask (adds .no-fade when scrolled to the bottom or the content fits one screen) ----------
-export function FadeBox({ className, as = "div", children, html, liftRef, elRef }: { className?: string; as?: "div" | "pre"; children?: ReactNode; html?: string; liftRef?: (el: HTMLElement | null) => void; elRef?: (el: HTMLElement | null) => void }) {
+export function FadeBox({ className, as = "div", children, html, liftRef }: { className?: string; as?: "div" | "pre"; children?: ReactNode; html?: string; liftRef?: (el: HTMLElement | null) => void }) {
   const ref = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const el = ref.current;
@@ -235,9 +235,7 @@ export function FadeBox({ className, as = "div", children, html, liftRef, elRef 
   // Dynamic tag narrowing: `as` only takes "div" (default) / "pre" (CmdCard output body);
   // branching the render + callback ref keeps both concrete tags' ref types
   // liftRef (from useLift) is merged in so the collapse can measure/animate this element's height
-  // elRef exposes the element itself (ArgsBox measures its own line count; liftRef is the
-  // collapse animator and must not be borrowed for that without firing its height bookkeeping)
-  const refCb = (el: HTMLElement | null) => { ref.current = el; liftRef?.(el); elRef?.(el); };
+  const refCb = (el: HTMLElement | null) => { ref.current = el; liftRef?.(el); };
   if (as === "pre") {
     return html !== undefined
       ? <pre className={className} ref={refCb} dangerouslySetInnerHTML={{ __html: html }} />
@@ -246,6 +244,49 @@ export function FadeBox({ className, as = "div", children, html, liftRef, elRef 
   return html !== undefined
     ? <div className={className} ref={refCb} dangerouslySetInnerHTML={{ __html: html }} />
     : <div className={className} ref={refCb}>{children}</div>;
+}
+
+// Inline details clip without owning a scrollport. One toggle expands every capped section in
+// the card; direct children are the measurement boundaries supplied by their existing CSS caps.
+export function DetailCard({ className, children, liftRef }: { className: string; children?: ReactNode; liftRef?: (el: HTMLElement | null) => void }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [truncated, setTruncated] = useState(false);
+  const wasExpanded = useRef(false);
+  const measure = useCallback(() => {
+    const root = ref.current;
+    if (!root || expanded) return;
+    const sections = Array.from(root.children).filter((el): el is HTMLElement => el instanceof HTMLElement && !el.classList.contains("cmd-card-foot"));
+    setTruncated(sections.some((el) => el.scrollHeight > el.clientHeight + 1));
+  }, [expanded]);
+  // Streaming updates can grow scrollHeight while the capped clientHeight stays fixed.
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    for (const child of Array.from(root.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [measure]);
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (wasExpanded.current && !expanded && root) (root.previousElementSibling || root).scrollIntoView({ block: "nearest" });
+    wasExpanded.current = expanded;
+  }, [expanded]);
+  return (
+    <div ref={(el) => { ref.current = el; liftRef?.(el); }} className={`${className} detail-card${expanded ? " detail-expanded" : ""}`}>
+      {children}
+      {(truncated || expanded) && (
+        <div className="cmd-card-foot">
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+            {expanded ? t("chat.detailCollapse") : t("chat.detailExpand")}
+            <Icon name={expanded ? "chevronUp" : "chevronDown"} size={12} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // ---------- Expand-body timing ----------
@@ -347,16 +388,16 @@ export function EditBrief({ item, path, liftRef }: { item: ToolItem; path: strin
     // arrived → Spin), or the response arrived but the git diff request is in flight (tool
     // already finished → keep the original text). Same criterion: item.running
     return (
-      <FadeBox className={cls} liftRef={liftRef}>
+      <DetailCard className={cls} liftRef={liftRef}>
         <div className="text-faint text-ui-base py-[12px] px-[10px]">{item.running ? <Spin /> : t("common.loading")}</div>
-      </FadeBox>
+      </DetailCard>
     );
   }
-  if (!diff) return <FadeBox className={cls} liftRef={liftRef}><div className="text-faint text-ui-base py-[12px] px-[10px]">{t("chat.noDiffContent")}</div></FadeBox>;
+  if (!diff) return <DetailCard className={cls} liftRef={liftRef}><div className="text-faint text-ui-base py-[12px] px-[10px]">{t("chat.noDiffContent")}</div></DetailCard>;
   return (
-    <FadeBox className={cls} liftRef={liftRef}>
+    <DetailCard className={cls} liftRef={liftRef}>
       <LightweightDiff diff={diff} lang={langOfPath(path)} />
-    </FadeBox>
+    </DetailCard>
   );
 }
 
@@ -479,9 +520,9 @@ export function ReadRow({ item, inGroup }: { item: ToolItem; inGroup?: boolean }
       {item.readExpanded && canOpen && (dc ? (
         <ReadBrief text={dc.text} startLine={dc.startLine} lineNumbers={dc.lineNumbers} lang={langOfPath(cleanPath || path)} liftRef={liftRef} />
       ) : (
-        <FadeBox className="ed-brief drop" liftRef={liftRef}>
+        <DetailCard className="ed-brief drop" liftRef={liftRef}>
           <div className="text-faint text-ui-base py-[12px] px-[10px]"><Spin /></div>
-        </FadeBox>
+        </DetailCard>
       ))}
     </>
   );
@@ -501,7 +542,7 @@ function ReadBrief({ text, startLine, lineNumbers, lang, liftRef }: { text?: str
   const code = useMemo(() => lines.join("\n"), [lines]);
   const tokens = useCodeTokens(code, lang);
   return (
-    <FadeBox className="ed-brief drop" liftRef={liftRef}>
+    <DetailCard className="ed-brief drop" liftRef={liftRef}>
       <div className="ldiff">
         <div className="ldiff-scroll">
           {lines.map((ln, i) => (
@@ -517,7 +558,7 @@ function ReadBrief({ text, startLine, lineNumbers, lang, liftRef }: { text?: str
           )}
         </div>
       </div>
-    </FadeBox>
+    </DetailCard>
   );
 }
 

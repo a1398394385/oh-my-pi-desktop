@@ -4,7 +4,7 @@
 // ends. The row is a plain flow node: unlike a user message it is never pinned to the top
 // of the viewport (no .sticky-user-wrap wrapper).
 import type { BashItem } from "../../types/session";
-import { Spin } from "./parts";
+import { DetailCard, Spin } from "./parts";
 import { useTypewriter } from "./typewriter";
 import { t } from "../../i18n";
 
@@ -32,10 +32,12 @@ export default function BashRow({ item }: { item: BashItem }) {
         {/* Output section (the divider above it belongs to it): only rendered once there is
             something to show — an empty box under a still-running command is pure noise */}
         {(item.output || !item.running) && (
-          <pre className="bash-out">
-            {shown || t("chat.noOutput")}
-            {item.truncated ? t("chat.outputTruncated") : ""}
-          </pre>
+          <DetailCard className="bash-detail">
+            <pre className="bash-out">
+              {shown || t("chat.noOutput")}
+              {item.truncated ? t("chat.outputTruncated") : ""}
+            </pre>
+          </DetailCard>
         )}
       </div>
     </div>

@@ -44,15 +44,16 @@
 }
 .rchg.open .rchg-chev { transform: rotate(180deg); }
 
-/* Long change lists scroll inside the card: like every inline card it owns its wheel
-   (MessagePage INLINE_CARD_SELECTOR / .wheel-through in messages.css). */
+/* Long change lists clip until DetailCard expands them. */
 .rchg-body {
   padding: 0;
   max-height: 320px;
-  overflow-y: auto;
+  overflow-y: hidden;
   background: var(--rchg-row);
   border-top: 1px solid var(--line);
 }
+.rchg-detail.detail-expanded > .rchg-body { max-height: none; }
+.rchg-detail .cmd-card-foot { margin: 0; padding: var(--shell-gap); background: var(--rchg-row); }
 
 /* One changed file. The body carries no padding, so the row plate spans the full card width and
    the first/last rows touch the header rule and the card bottom — the hover fill must read as one

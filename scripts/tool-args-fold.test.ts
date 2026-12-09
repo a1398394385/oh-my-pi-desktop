@@ -1,7 +1,6 @@
-// Args body folding (ToolRow.tsx ArgsBox): a 5–10 line args payload folds to four whole lines
-// with a "show all" row; ≤4 lines render whole, >10 lines keep the shipped internal scroll.
-// The line count comes from measurement, so the test stubs scrollHeight from the rendered text
-// (happy-dom has no layout) and asserts the branches + the toggle round-trip.
+// Detail cards clip any overlong args payload and expose one show-all toggle; short payloads
+// render whole. happy-dom has no layout, so the test stubs the 4.5-row preview cap and asserts
+// the clipped/expanded round-trip.
 // Run: OMP_PROFILE=omp-desktop-test bun test scripts/tool-args-fold.test.ts --pool=forks --poolOptions.forks.singleFork
 import { Window } from "happy-dom";
 import { describe, expect, test } from "bun:test";
@@ -26,6 +25,16 @@ Object.assign(globalThis, {
 Object.defineProperty(win.HTMLElement.prototype, "scrollHeight", {
   configurable: true,
   get(this: { textContent: string | null }) { return (this.textContent || "").split("\n").length * ROW_PX; },
+});
+Object.defineProperty(win.HTMLElement.prototype, "clientHeight", {
+  configurable: true,
+  get(this: HTMLElement) {
+    if (this.classList.contains("cmd-card-cmd") || this.classList.contains("cmd-card-out")) {
+      if (this.parentElement?.classList.contains("detail-expanded")) return this.scrollHeight;
+      return Math.min(this.scrollHeight, ROW_PX * 4.5);
+    }
+    return this.scrollHeight;
+  },
 });
 
 const { initI18n } = await import("../ui-src/i18n");
@@ -64,46 +73,41 @@ function mount(lines: number): { host: HTMLElement; root: Root } {
   return { host, root };
 }
 
-const bodyOf = (host: HTMLElement) => host.querySelector(".cmd-card-cmd");
+const cardOf = (host: HTMLElement) => host.querySelector(".detail-card");
 const toggleOf = (host: HTMLElement) => host.querySelector<HTMLButtonElement>(".cmd-card-foot button");
 
-describe("args body folding", () => {
+describe("detail card expansion", () => {
   test("four lines or fewer render whole with no toggle", () => {
     const { host, root } = mount(4);
-    expect(bodyOf(host)?.className).not.toContain("folded");
     expect(toggleOf(host)).toBeNull();
     act(() => root.unmount());
   });
 
-  test("a five-line payload folds with a left-aligned show-all toggle", () => {
+  test("a five-line payload clips with a left-aligned show-all toggle", () => {
     const { host, root } = mount(5);
-    expect(bodyOf(host)?.className).toContain("folded");
+    expect(cardOf(host)?.className).not.toContain("detail-expanded");
     expect(toggleOf(host)?.textContent).toContain("展开全部");
     act(() => root.unmount());
   });
 
   test("the toggle expands in place and collapses back", () => {
     const { host, root } = mount(8);
-    const body = bodyOf(host);
     const toggle = toggleOf(host)!;
-    expect(body?.className).toContain("folded");
-    expect(body?.className).not.toContain("open");
     act(() => toggle.click());
-    expect(bodyOf(host)?.className).toContain("open");
-    expect(toggleOf(host)?.textContent).toContain("收起");
+    expect(cardOf(host)?.className).toContain("detail-expanded");
+    expect(toggleOf(host)?.textContent).toContain("收起全部");
     act(() => toggleOf(host)!.click());
-    expect(bodyOf(host)?.className).not.toContain("open");
+    expect(cardOf(host)?.className).not.toContain("detail-expanded");
     expect(toggleOf(host)?.textContent).toContain("展开全部");
     act(() => root.unmount());
   });
 
-  test("ten lines still fold, eleven fall back to the internal scroll", () => {
+  test("payloads beyond the old ten-line boundary also expand", () => {
     const ten = mount(10);
-    expect(bodyOf(ten.host)?.className).toContain("folded");
+    expect(toggleOf(ten.host)?.textContent).toContain("展开全部");
     act(() => ten.root.unmount());
     const eleven = mount(11);
-    expect(bodyOf(eleven.host)?.className).not.toContain("folded");
-    expect(toggleOf(eleven.host)).toBeNull();
+    expect(toggleOf(eleven.host)?.textContent).toContain("展开全部");
     act(() => eleven.root.unmount());
   });
 });

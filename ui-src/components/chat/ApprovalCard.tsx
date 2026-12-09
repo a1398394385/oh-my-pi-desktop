@@ -20,6 +20,7 @@ import { useAppStore } from "../../store/index";
 import { isImeKey } from "../../keys";
 import Icon from "../../Icon";
 import { t } from "../../i18n";
+import { DetailCard } from "./parts";
 import type { PlanOutput } from "../../types/session";
 
 // Stable option ids sent by host-built approval frames (editor/plan variants).
@@ -74,7 +75,7 @@ interface ApprovalItem {
   checkedIndices?: readonly number[];
   markableCount?: number;
   requestId: string;
-  // Plan variant: raw plan text + title + on-disk path, rendered as a scrollable
+  // Plan variant: raw plan text + title + on-disk path, rendered as a clipped
   // body between the title and the options
   plan?: PlanOutput;
   answer?: string | null;
@@ -359,15 +360,17 @@ export default function ApprovalCard({ item }: { item: ApprovalItem }) {
           </button>
         )}
       </div>
-      <div className="approval-title">{item.title}</div>
-      {/* Plan-proposal body: the raw plan text between the title and the options.
-          Content was captured by the host before the proposal turn aborted, so it
-          is complete and independent of the local:// file handle. */}
-      {item.plan && (
-        <div className="approval-plan">
-          <pre>{item.plan.content}</pre>
-        </div>
-      )}
+      <DetailCard className="approval-details">
+        <div className="approval-title">{item.title}</div>
+        {/* Plan-proposal body: the raw plan text between the title and the options.
+            Content was captured by the host before the proposal turn aborted, so it
+            is complete and independent of the local:// file handle. */}
+        {item.plan && (
+          <div className="approval-plan">
+            <pre>{item.plan.content}</pre>
+          </div>
+        )}
+      </DetailCard>
       {/* Execution-model tier slider (plan variant): pick which configured role
           model runs the approved plan. Segments are click targets, so the hover
           highlight is an affordance here, not decoration. */}
