@@ -9,7 +9,7 @@ import { reportModeChange } from "./mode-state.ts";
 import { settingsGet } from "./settings-compat.ts";
 
 const PLAN_MODE_NAME = "plan";
-const PLAN_FILE_URL = "local://PLAN.md"; // same location as the ACP default plan file
+const PLAN_FILE_URL = "local://PLAN.md"; // same location as the ACC default plan file
 
 /** Plan-mode state frame: the UI shows/hides the "Plan" exit button right of the permission pill based on it. */
 export function pushPlanMode(ws: { send(data: string): unknown }, sessionId: string, entry: PoolEntry) {

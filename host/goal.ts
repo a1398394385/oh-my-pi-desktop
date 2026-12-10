@@ -1,6 +1,6 @@
 // Desktop implementation of the /goal command + goal continuation scheduling
 // (semantics aligned with the omp CLI TUI goal). The base /goal only has
-// handleTui (no handle in BUILTIN), so the ACP dispatcher
+// handleTui (no handle in BUILTIN), so the ACC dispatcher
 // executeAcpBuiltinSlashCommand never picks it up — the desktop intercepts
 // this command ahead of dispatchSlashInput. TUI menu/editor interactions are
 // replaced with command_output notices; the state machine

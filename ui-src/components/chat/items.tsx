@@ -319,7 +319,7 @@ function isProcessEvent(item: ChatItem): boolean {
 }
 
 // Rows that stand alone outside the concise style and cut the segment: edit/write/apply_patch,
-// and the ACP compression milestone (compress_context folds the context — something the
+// and the ACC compression milestone (compress_context folds the context — something the
 // reader must see happen, so it never hides inside a segment).
 function isStandaloneEvent(item: ChatItem): boolean {
   if (item.role !== "tool") return false;

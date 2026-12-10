@@ -751,7 +751,7 @@
   "args": {},
   "files": [],
   "intent": "Fetching compression manifest",
-  "output": "[acp-report] tier=L1 compress=normal zone=0 tokens active=105601 tokens projected=105601 tokens\nActive-zone context is above the activation line (L1): consider compressing completed work — call context_status for the round manifest, then compress_context with the short ids (bN) to keep and a summary covering every other listed block.\nCurrent compression manifest (largest first;…",
+  "output": "[acc-report] tier=L1 compress=normal zone=0 tokens active=105601 tokens projected=105601 tokens\nActive-zone context is above the activation line (L1): consider compressing completed work — call context_status for the round manifest, then compress_context with the short ids (bN) to keep and a summary covering every other listed block.\nCurrent compression manifest (largest first;…",
   "details": {},
   "cmdExpanded": true
  },
@@ -1036,7 +1036,7 @@
   "text": "context_notes",
   "args": {
    "op": "add",
-   "text": "ACP 压缩域不可跨 profile 复用"
+   "text": "ACC 压缩域不可跨 profile 复用"
   },
   "files": [],
   "intent": "记录压缩域约束",

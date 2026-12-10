@@ -32,7 +32,7 @@ function writeSection(section: Record<string, unknown>): void {
 /**
  * Whether the desktop should route the agent's browser tool to an
  * externally started browser. Missing/invalid value counts as off — only an
- * explicit true opts in, matching readAcpEnabled / readSessionContextEnabled.
+ * explicit true opts in, matching readAccEnabled / readSessionContextEnabled.
  */
 export function readExternalBrowserEnabled(): boolean {
   return readSection().external === true;

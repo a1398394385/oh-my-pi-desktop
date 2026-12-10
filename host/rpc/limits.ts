@@ -207,11 +207,11 @@ export const limitsHandlers: Record<string, RpcHandler> = {
         ? b.instructionFilesTokens
         : 0;
     const effectiveRepoRulesTokens = sdkInstructionTokens > 0 ? sdkInstructionTokens : repoRulesTokens;
-    // ACP dual-zone split (spec §4): the compressed zone plus the active zone are what the
+    // ACC dual-zone split (spec §4): the compressed zone plus the active zone are what the
     // request actually carries, so the card splits its "messages" row along them. Latest
     // round status only — null until the runtime has projected a request, and null again
     // after a §5.3 degrade; the card then keeps its single un-split messages row.
-    const acpRound = entry.acpRuntime && !entry.acpRuntime.degraded ? entry.acpRuntime.roundStatus : null;
+    const accRound = entry.accRuntime && !entry.accRuntime.degraded ? entry.accRuntime.roundStatus : null;
     ws.send(
       JSON.stringify({
         type: "context_detail",
@@ -236,7 +236,7 @@ export const limitsHandlers: Record<string, RpcHandler> = {
                   mcpContextTokens,
               ),
               // Dual-zone split for the card's messages rows (absent = single row)
-              ...(acpRound ? { acp: { zoneTokens: acpRound.zoneTokens, activeTokens: acpRound.activeTokens } } : {}),
+              ...(accRound ? { acc: { zoneTokens: accRound.zoneTokens, activeTokens: accRound.activeTokens } } : {}),
             }
           : null,
         stats: {

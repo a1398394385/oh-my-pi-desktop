@@ -15,8 +15,8 @@ export function ContextOverview({ index }: { index: ContextViewIndex }) {
   const window = index.contextWindow;
   const percent = window > 0 ? (index.usedTokens / window) * 100 : 0;
   const threshold = index.thresholdTokens;
-  const acpTiers = index.acpTiers ?? null;
-  // ACP sessions mark the L1/L2/L3 ladder; everyone else keeps the single auto-compact line.
+  const accTiers = index.accTiers ?? null;
+  // ACC sessions mark the L1/L2/L3 ladder; everyone else keeps the single auto-compact line.
   const tierShare = (tokens: number) => (window > 0 ? Math.min(1, tokens / window) : 0);
   return (
     <section className="cv-overview">
@@ -45,14 +45,14 @@ export function ContextOverview({ index }: { index: ContextViewIndex }) {
             />
           ))}
         </div>
-        {acpTiers
+        {accTiers
           ? (["l1", "l2", "l3"] as const).map((key, i) =>
-              acpTiers[key] > 0 ? (
+              accTiers[key] > 0 ? (
                 <span
                   key={key}
                   className="cv-mark"
-                  style={{ left: `${tierShare(acpTiers[key]) * 100}%` }}
-                  title={`L${i + 1} · ${compactTokens(acpTiers[key])}`}
+                  style={{ left: `${tierShare(accTiers[key]) * 100}%` }}
+                  title={`L${i + 1} · ${compactTokens(accTiers[key])}`}
                   aria-hidden="true"
                 />
               ) : null,
@@ -75,9 +75,9 @@ export function ContextOverview({ index }: { index: ContextViewIndex }) {
           </span>
         ))}
         <span><span className="cv-fact-k">{t("contextViewer.overview.free")}</span><b>{compactTokens(index.freeTokens)}</b></span>
-        {acpTiers ? (
+        {accTiers ? (
           (["l1", "l2", "l3"] as const).map((key, i) => (
-            <span key={key}><span className="cv-fact-k">L{i + 1}</span><b>{compactTokens(acpTiers[key])}</b></span>
+            <span key={key}><span className="cv-fact-k">L{i + 1}</span><b>{compactTokens(accTiers[key])}</b></span>
           ))
         ) : (
           <span><span className="cv-fact-k">{t("contextViewer.overview.threshold")}</span><b>{threshold === null ? t("contextViewer.overview.noThreshold") : compactTokens(threshold)}</b></span>

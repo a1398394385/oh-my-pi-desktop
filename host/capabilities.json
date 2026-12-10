@@ -475,16 +475,16 @@
       "note": "屏幕录制权限不足时打开 macOS 系统设置的隐私面板（仅 darwin 生效，其他平台空操作）"
     },
     {
-      "id": "set_acp_enabled",
+      "id": "set_acc_enabled",
       "kind": "settings",
       "risk": "write",
-      "note": "写入 omp-desktop.json 的 acp.enabled，只影响此后创建的会话"
+      "note": "写入 omp-desktop.json 的 acc.enabled，只影响此后创建的会话"
     },
     {
-      "id": "set_acp_config",
+      "id": "set_acc_config",
       "kind": "settings",
       "risk": "write",
-      "note": "更新 omp-desktop.json 的 acp 配置段"
+      "note": "更新 omp-desktop.json 的 acc 配置段"
     },
     {
       "id": "set_session_context_enabled",

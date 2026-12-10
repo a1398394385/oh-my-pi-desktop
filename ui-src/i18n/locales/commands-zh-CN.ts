@@ -1,6 +1,6 @@
 // Chinese descriptions for built-in slash commands (the host's list_commands
 // reports source === "builtin"); skill / extension / file commands keep their
-// original text. Translations follow the base's acpDescription ?? description
+// original text. Translations follow the base's accDescription ?? description
 // (audited 2026-09); unknown names fall back to the English description.
 
 export const BUILTIN_DESC_ZH: Record<string, string> = {

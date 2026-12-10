@@ -435,7 +435,7 @@ export function railToolText(item: ToolItem): string {
     const summary = yieldSummary(item.args);
     if (summary) parts.push(summary);
   }
-  // ACP context management: the rail leads with the label rather than the raw tool name
+  // ACC context management: the rail leads with the label rather than the raw tool name
   const ctxLabel = (
     {
       context_status: t("chat.labelContextStatus"),

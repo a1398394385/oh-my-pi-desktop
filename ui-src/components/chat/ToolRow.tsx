@@ -465,12 +465,12 @@ function renderSessionContext(item: ToolItem) {
     : `${String(args.sessionId || "")}${args.fromTurn !== undefined || args.toTurn !== undefined ? ` · ${args.fromTurn ?? 0}–${args.toTurn ?? "end"}` : ""}`;
   return <ExpandableRow item={item} iconName="search" label={t("chat.labelSessionContext")} summary={summary || item.text || ""} />;
 }
-// ---------- ACP context-management rows (host/acp-status-tool.ts · acp-assembly.ts) ----------
+// ---------- ACC context-management rows (host/acc-status-tool.ts · acc-assembly.ts) ----------
 // context_status dashboard: `[context-status] tier=L1 compress=normal zone=N tokens active=N tokens projected=N tokens activeBlocks=N`
-const ACP_REPORT_RE = /tier=(\S+)\s+compress=\S+\s+zone=\d+ tokens active=(\d+) tokens projected=\d+ tokens activeBlocks=(\d+)/;
+const ACC_REPORT_RE = /tier=(\S+)\s+compress=\S+\s+zone=\d+ tokens active=(\d+) tokens projected=\d+ tokens activeBlocks=(\d+)/;
 function renderContextStatus(item: ToolItem) {
-  const m = ACP_REPORT_RE.exec(item.output || "");
-  // context_status takes no parameters (`parameters: type({})` in host/acp-status-tool.ts), so the
+  const m = ACC_REPORT_RE.exec(item.output || "");
+  // context_status takes no parameters (`parameters: type({})` in host/acc-status-tool.ts), so the
   // model has nowhere to write the `i` intent every other tool row carries — the row leads with a
   // fixed action label instead. Behind it: the tier (dropped when `none`, the no-prompt tier), the
   // active-block count and the active-zone occupancy.
@@ -797,13 +797,13 @@ function toolKind(item: ToolItem) {
   if (name === "web_search") return "websearch";
   if (name === "ask") return "ask";
   if (name === "read_session_context") return "sessionctx";
-  // ACP context management (host/acp-assembly.ts · acp-status-tool.ts).
+  // ACC context management (host/acc-assembly.ts · acc-status-tool.ts).
   // They are also reachable as `write` + xd://<name> device calls — the harness journals
   // those under `write` with the device path as the argument — so resolve the name from the
   // device path first, otherwise they fall through to the device row below.
-  const acpTarget = isDevicePath(item.args?.path) ? deviceNameOf(item.args?.path) : name;
-  if (acpTarget === "context_status") return "ctxstatus";
-  if (acpTarget === "compress_context") return "ctxcompress";
+  const accTarget = isDevicePath(item.args?.path) ? deviceNameOf(item.args?.path) : name;
+  if (accTarget === "context_status") return "ctxstatus";
+  if (accTarget === "compress_context") return "ctxcompress";
   if (name === "debug") return "debug";
   if (name === "github") return "github";
   if (name === "lsp") return "lsp";

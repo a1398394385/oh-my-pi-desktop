@@ -24,8 +24,8 @@ import {
   createSessionCore,
   attachEntry,
 } from "../session-lifecycle.ts";
-import type { AcpRuntimeState } from "../acp-runtime.ts";
-import { compactSessionWithAcp } from "../acp-fallback.ts";
+import type { AccRuntimeState } from "../acc-runtime.ts";
+import { compactSessionWithAcc } from "../acc-fallback.ts";
 import { bgJobsPayload, type BgJobHost } from "../async-jobs.ts";
 import { keepaliveStatusPayload, markSeen } from "../keepalive-host.ts";
 import { relayGuestAbort } from "./collab.ts";
@@ -868,7 +868,7 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       return;
     }
     try {
-      await compactSessionWithAcp(entry.acpRuntime as AcpRuntimeState | undefined, entry.session);
+      await compactSessionWithAcc(entry.accRuntime as AccRuntimeState | undefined, entry.session);
       // Branch-scoped: compact rewrites the active path, abandoned sibling
       // branches must not resurface in the chat
       entry.transcript = entriesToTranscript(entry.manager.getBranch(), entry.path);
@@ -1078,9 +1078,9 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       // The dual-zone state was derived from the pre-move branch: re-derive it
       // from the new root→leaf path so a fork back before a compression node
       // restores the uncompressed context instead of the stale summary.
-      // (PoolEntry.acpRuntime is a structural read-type; the live object is
+      // (PoolEntry.accRuntime is a structural read-type; the live object is
       // always the full runtime.)
-      (entry.acpRuntime as AcpRuntimeState | undefined)?.resyncToBranch(entry.manager.getBranch());
+      (entry.accRuntime as AccRuntimeState | undefined)?.resyncToBranch(entry.manager.getBranch());
       ws.send(JSON.stringify({ type: "messages", sessionId: msg.sessionId, messages: entry.transcript }));
       // Mirror the branch's own title into the header: the sidebar, the CLI and
       // the window title all read the header, so a branch switch must move it.
@@ -1157,7 +1157,7 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       entry.transcript = entriesToTranscript(entry.manager.getBranch(), entry.path);
       // Same leaf move as navigate_tree: re-derive the dual-zone state from the
       // new root→leaf path (a rewind past a compression restores the blocks).
-      (entry.acpRuntime as AcpRuntimeState | undefined)?.resyncToBranch(entry.manager.getBranch());
+      (entry.accRuntime as AccRuntimeState | undefined)?.resyncToBranch(entry.manager.getBranch());
       // entryBus, not navigate_tree's requester-only ws.send: the rewind must
       // drop the abandoned tail on every attached channel, and the user_message
       // echo below then lands the new bubble on all of them (a sender-drawn

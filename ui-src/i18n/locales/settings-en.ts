@@ -251,7 +251,7 @@ export const SETTINGS_EN: Record<string, { label: string; description?: string; 
   "generate_image.enabled": { "label": "Generate Image", "description": "Lets the model generate and edit images; exposed as a tool command when tool commands are on." },
   "ratchet.enabled": { "label": "Ratchet", "description": "Build an eval for a model flow and keep only the changes that score better; /ratchet enables it for the current session only." },
   "archive.enabled": { "label": "Archive", "description": "Lets the model look back at past prompts, recent projects and session recaps — read-only." },
-  "out.enabled": { "label": "Out", "description": "Lets the agent reply mid-task without ending its turn; off by default in print, RPC and ACP sessions." },
+  "out.enabled": { "label": "Out", "description": "Lets the agent reply mid-task without ending its turn; off by default in print, RPC and ACC sessions." },
   "async.printWake": { "label": "Wake Print Mode on Job Results", "description": "In print mode, keep running while background jobs are active and start another turn with each result; off exits and cancels them." },
   "checkpoint.enabled": { "label": "Checkpoint/Rewind", "description": "Lets the model snapshot before exploring; rewinding swaps those steps for a short report and frees context." },
   "fetch.enabled": { "label": "Read URLs", "description": "Lets the read tool fetch and work through web pages, not just local files." },

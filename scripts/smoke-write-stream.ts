@@ -12,7 +12,7 @@ import { setProfile } from "@oh-my-pi/pi-utils";
 
 assert.equal(process.env.OMP_PROFILE, TEST_PROFILE, "run with OMP_PROFILE=omp-desktop-test (never the default profile)");
 // Static imports cannot work for the coding-agent module: it resolves agentDir at import
-// time, so the profile must be active first (smoke-acp-tool.ts precedent).
+// time, so the profile must be active first (smoke-acc-tool.ts precedent).
 setProfile(TEST_PROFILE);
 const { createAgentSession, SessionManager, Settings, AgentRegistry } = await import("@oh-my-pi/pi-coding-agent");
 const { AuthStorage } = await import("@oh-my-pi/pi-coding-agent/session/auth-storage");

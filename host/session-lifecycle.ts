@@ -29,10 +29,10 @@ import {
   type TranscriptItem,
 } from "./state.ts";
 import { GoalController, type GoalSession } from "./goal.ts";
-import { acpParamsFromConfig } from "./acp-plan.ts";
-import { createAcpRuntime, createCompressContextTool, createAcpProjectionExtension, ACP_CONTEXT_BUDGET_PROMPT } from "./acp-assembly.ts";
-import { createAcpFallbackSupervisor } from "./acp-fallback.ts";
-import { createAcpStatusTool } from "./acp-status-tool.ts";
+import { accParamsFromConfig } from "./acc-plan.ts";
+import { createAccRuntime, createCompressContextTool, createAccProjectionExtension, ACC_CONTEXT_BUDGET_PROMPT } from "./acc-assembly.ts";
+import { createAccFallbackSupervisor } from "./acc-fallback.ts";
+import { createAccStatusTool } from "./acc-status-tool.ts";
 import { createSessionContextTools } from "./session-context.ts";
 import { createAutomationTools } from "./automations-tool.ts";
 import { entriesToTranscript, sumRunDurationMs } from "./translate-history.ts";
@@ -47,7 +47,7 @@ import {
 import { replaySubagentHistory, resyncSubagentTranscript } from "./subagent-view.ts";
 import { readKeepaliveEnabled } from "./keepalive-config.ts";
 import { gateKimiAutoThinking } from "./kimi-thinking.ts";
-import { readAcpRaw, readAcpEnabled, readAutomationAgentEnabled, readSessionContextEnabled } from "./profile.ts";
+import { readAccEnabled, readAccSection, readAutomationAgentEnabled, readSessionContextEnabled } from "./profile.ts";
 import { readPluginsEnabled, readHooksEnabled } from "./plugin-assets.ts";
 import { createKeepaliveExtension } from "./keepalive.ts";
 import { markSeen, reportKeepaliveState } from "./keepalive-host.ts";
@@ -150,11 +150,11 @@ export async function createSessionCore(
   },
 ) {
   // Master switch on the experimental features page (omp-desktop.json's
-  // acp.enabled, default off for new users): only decides whether this session injects the
-  // ACP tool surface and the context view rewrite; it cannot hot-toggle
+  // acc.enabled, default off for new users): only decides whether this session injects the
+  // ACC tool surface and the context view rewrite; it cannot hot-toggle
   // after session creation, so switch changes take effect on new sessions
-  const acpEnabled = readAcpEnabled();
-  // ACP assembly adds compression tools, request projection and ADR-0009 base
+  const accEnabled = readAccEnabled();
+  // ACC assembly adds compression tools, request projection and ADR-0009 base
   // takeover. Failures yield to base; per-owner wiring excludes task subagents.
   // Restart rebuild adopts the branch-derived baseline, zone and compressed set.
   // async.widgets stays ON: the desktop draws job widgets now (async-jobs.ts
@@ -163,11 +163,11 @@ export async function createSessionCore(
   // user's global value wins and this overlay carries per-session overrides only.
   const sessionSettings = H.settings.overlay({
     "computer.enabled": false,
-    // ACP owns context management: pin the base raw-journal auto chain
+    // ACC owns context management: pin the base raw-journal auto chain
     // (threshold/idle/overflow/incomplete) off. Manual compaction still runs
-    // only through the ACP preparation the host injects; the advisor reads the
+    // only through the ACC preparation the host injects; the advisor reads the
     // same key and is opted back in below.
-    ...(acpEnabled ? { "compaction.enabled": false, "compaction.idleEnabled": false } : {}),
+    ...(accEnabled ? { "compaction.enabled": false, "compaction.idleEnabled": false } : {}),
     // Title refresh is desktop-owned (titles.ts: judge-gated, branch
     // aware) — pin the base's two auto-refresh paths off so they never race
     // ours; the user's global values stay untouched (the CLI keeps its own).
@@ -181,34 +181,34 @@ export async function createSessionCore(
     ...(opts?.askTimeoutSec !== undefined ? { "ask.timeout": opts.askTimeoutSec } : {}),
   });
   // The live session exists only after createAgentSession below.
-  const acpSession: { session?: AgentSession } = {};
+  const accSession: { session?: AgentSession } = {};
   // Same model object feeds the runtime's zone axis; the tier lines are not
   // derivable here for the load/branch paths (no initialModel), so the runtime
   // re-derives them from this hook once createAgentSession/rebindModel hands it
   // the real model (tierMode=percent means percentages of that window).
-  const acpModel = initialModel ?? H.modelOverride;
-  const acpRuntime = acpEnabled
-    ? createAcpRuntime({
-        model: acpModel,
+  const accModel = initialModel ?? H.modelOverride;
+  const accRuntime = accEnabled
+    ? createAccRuntime({
+        model: accModel,
         sink: sessionManager,
         // Branch-scoped: sibling branches must not affect alignment or baseline rebuilds.
         getEntries: () => sessionManager.getBranch(),
         getBranch: () => sessionManager.getBranch(),
-        resolveParams: (window) => acpParamsFromConfig(readAcpRaw().acp, window),
+        resolveParams: (window) => accParamsFromConfig(readAccSection(), window),
         // Full-request tier axis (spec §5.1): the base already splits the request
-        // into non-message + messages; the messages half is ACP's own projection
+        // into non-message + messages; the messages half is ACC's own projection
         // (it rewrites the view), so only the non-message half is borrowed.
         nonMessageTokens: () => {
-          const b = acpSession.session?.getContextBreakdown();
+          const b = accSession.session?.getContextBreakdown();
           return b ? Math.max(0, b.usedTokens - b.messagesTokens) : 0;
         },
       })
     : null;
   // Native boundaries degrade only while they remain in the current branch era.
-  acpRuntime?.resyncToBranch(sessionManager.getBranch()); // branch-scoped: summaries on abandoned sibling branches must not resurface
-  // ACP manifest + ephemeral supply (T4): the projection extension re-derives
+  accRuntime?.resyncToBranch(sessionManager.getBranch()); // branch-scoped: summaries on abandoned sibling branches must not resurface
+  // ACC manifest + ephemeral supply (T4): the projection extension re-derives
   // the round status (tier + candidate manifest) on every request and appends
-  // the [compress-hint] ephemeral when a tier is active (host/acp-runtime.ts).
+  // the [compress-hint] ephemeral when a tier is active (host/acc-runtime.ts).
   // Past session retrieval switch (omp-desktop.json's sessionContext.enabled, default off for new users)
   const sessionContextEnabled = readSessionContextEnabled();
   // Agent-driven automations switch (omp-desktop.json's automations.agentTools,
@@ -248,13 +248,13 @@ export async function createSessionCore(
     // Reopened child transcript: replay its persisted spawn contract (see opts.subagentInit).
     ...(opts?.subagentInit ? { systemPrompt: opts.subagentInit.systemPrompt, toolNames: opts.subagentInit.tools, restrictToolNames: true } : {}),
     // Proactive-compression guidance (verbatim append via the SDK's
-    // appendSystemPrompt channel) — same condition as the ACP tools below: the
-    // text names context_status/compress_context, which only ACP sessions
-    // carry (wording + rationale in host/acp-assembly.ts).
+    // appendSystemPrompt channel) — same condition as the ACC tools below: the
+    // text names context_status/compress_context, which only ACC sessions
+    // carry (wording + rationale in host/acc-assembly.ts).
     // Second part is UI-language `i` guidance: the template states the intent style
     // in English only, so a non-English UI overrides it (creation-time snapshot like
     // the tools above — switching locale lands on new sessions).
-    appendSystemPrompt: [acpRuntime ? ACP_CONTEXT_BUDGET_PROMPT : "", hostI18n.t("flows.intentLanguage")].filter(Boolean).join("\n\n"),
+    appendSystemPrompt: [accRuntime ? ACC_CONTEXT_BUDGET_PROMPT : "", hostI18n.t("flows.intentLanguage")].filter(Boolean).join("\n\n"),
     // Auto session title: the desktop host is an interactive surface, so it
     // arms the base's own titling (AgentSession notes the operator message on
     // message_end and asks the title model / a reply fork once the answer
@@ -264,7 +264,7 @@ export async function createSessionCore(
     autoTitle: true,
     // The pin above would silence the advisor's own gate on the same key; the
     // patched SDK option keeps its maintenance alive.
-    ...(acpEnabled ? { advisorCompactionEnabled: true } : {}),
+    ...(accEnabled ? { advisorCompactionEnabled: true } : {}),
     agentRegistry: new AgentRegistry(), // The default global registry allows only one Main per generation; multiple sessions must pass a private instance
     sessionManager, // The host-side manager must be injected into the SDK: otherwise rename/compact/branch would go through entry.manager (an orphan instance) operating on a different session file
     // read_session_context (past session retrieval): reads only its own profile's sessions, see host/session-context.ts
@@ -273,7 +273,7 @@ export async function createSessionCore(
     // flipping it lands on new sessions only) and the subagent rule (a delegated step must not
     // schedule follow-up work on the user's behalf, so their surface never gets the tools).
     customTools: [
-      ...(acpRuntime ? [createCompressContextTool(acpRuntime), createAcpStatusTool(acpRuntime, () => Number(settingsGet(sessionSettings, "tools.artifactSpillThreshold")) * 1024)] : []),
+      ...(accRuntime ? [createCompressContextTool(accRuntime), createAccStatusTool(accRuntime, () => Number(settingsGet(sessionSettings, "tools.artifactSpillThreshold")) * 1024)] : []),
       ...(sessionContextEnabled ? createSessionContextTools(() => sessionManager.getSessionFile() ?? null) : []),
       ...(opts?.subagent || !automationAgentEnabled
         ? []
@@ -283,17 +283,17 @@ export async function createSessionCore(
               await sessionManager.ensureOnDisk?.();
             },
           })),
-    ] as never, // ACP compress_context + context_status (host/acp-runtime.ts · acp-status-tool.ts) + read_session_context + automations_list/automations_manage; omptype/ArkType schemas are brand-incompatible with the package's TSchema type, identical at runtime
+    ] as never, // ACC compress_context + context_status (host/acc-runtime.ts · acc-status-tool.ts) + read_session_context + automations_list/automations_manage; omptype/ArkType schemas are brand-incompatible with the package's TSchema type, identical at runtime
     extensions: [
-      ...(acpRuntime ? [createAcpProjectionExtension(acpRuntime, () => sessionManager.getSessionId(), {
+      ...(accRuntime ? [createAccProjectionExtension(accRuntime, () => sessionManager.getSessionId(), {
         settings: sessionSettings,
-        getModel: () => acpSession.session?.model ?? acpModel, getApiKey: (model) => H.modelRegistry.resolver(model),
+        getModel: () => accSession.session?.model ?? accModel, getApiKey: (model) => H.modelRegistry.resolver(model),
         getNonMessageTokens: () => {
-          const session = acpSession.session;
+          const session = accSession.session;
           if (!session) throw new Error("session not created yet");
           return computeNonMessageTokens(session, session.agent.tokenizer, session.settings.revision);
         },
-      })] : []), // ACP projection + base compaction takeover; owner-only, see host/acp-assembly.ts
+      })] : []), // ACC projection + base compaction takeover; owner-only, see host/acc-assembly.ts
       ...(keepaliveOn ? [createKeepaliveExtension({
         // Same kaHolder entry as isWanted: reports that fire before the entry
         // exists (extension injection happens inside createAgentSession) are
@@ -351,7 +351,7 @@ export async function createSessionCore(
     unresolvedPersistedModel && actualModel && !initialModel && !H.modelOverride && unresolvedPersistedModel !== actualModel
       ? { from: unresolvedPersistedModel, to: actualModel }
       : undefined;
-  // ACP runtime seams (spec §8 + T7): model_changed rebinds the tokenizer and
+  // ACC runtime seams (spec §8 + T7): model_changed rebinds the tokenizer and
   // the window-derived lines; turn_end drives the §5.2/§5.3 failure-exit
   // judgment (ultimatum counting, forced-turn resolution — API-error turns
   // emit turn_end too, so the forced terminal state is reached on every path).
@@ -359,17 +359,17 @@ export async function createSessionCore(
   // sessions created without an explicit model (load/branch pass undefined):
   // no model_changed fires at init, so without it the runtime keeps the
   // fallback byte-estimate counter instead of the resolved model's tokenizer.
-  if (acpRuntime) {
-    acpSession.session = session;
-    acpRuntime.rebindModel(session.model);
-    const acpFallback = createAcpFallbackSupervisor({ state: acpRuntime, session });
+  if (accRuntime) {
+    accSession.session = session;
+    accRuntime.rebindModel(session.model);
+    const accFallback = createAccFallbackSupervisor({ state: accRuntime, session });
     session.subscribe((ev) => {
-      if (ev.type === "model_changed") acpRuntime.rebindModel(session.model);
+      if (ev.type === "model_changed") accRuntime.rebindModel(session.model);
       else if (ev.type === "turn_end") {
-        acpRuntime.onTurnEnd();
+        accRuntime.onTurnEnd();
         // Safe point: compaction may interrupt a live turn; the base's manual
         // compact then resumes it itself. The supervisor never re-enters.
-        acpFallback.check(ev.message.role === "assistant" ? ev.message : undefined);
+        accFallback.check(ev.message.role === "assistant" ? ev.message : undefined);
       }
     });
   }
@@ -389,7 +389,7 @@ export async function createSessionCore(
   const entry: PoolEntry = {
     session,
     sessionResult: result, // Host injection points such as setToolUIContext
-    acpRuntime: acpRuntime ?? undefined, // get_context_detail reads the dual-zone split off it
+    accRuntime: accRuntime ?? undefined, // get_context_detail reads the dual-zone split off it
     unsubscribe: () => {},
     uiSockets: new Set(),
     uiSubViews: new Map(),
@@ -512,7 +512,7 @@ export async function spawnSession(
   if (opts?.approvalTimeoutSec !== undefined) entry.approvalTimeoutSec = opts.approvalTimeoutSec;
   // Explicit level from the UI wins; otherwise the model's own default (the
   // enabledModels "provider/id:level" suffix, same precedence as set_model) —
-  // scheduler/ACP spawns pass no level and would otherwise sit on the SDK default.
+  // scheduler/ACC spawns pass no level and would otherwise sit on the SDK default.
   // Both sources are wire strings; the SDK clamps unknown selectors, so the
   // union is only a label set and no validation is added here.
   const level = (

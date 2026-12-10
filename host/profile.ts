@@ -108,7 +108,7 @@ export function readDesktopProjects(): DesktopProjects {
 
 export async function saveDesktopProjects() {
   // Overlay only the managed top-level keys onto the on-disk object:
-  // user-written unmanaged sections (e.g. acp config) must survive untouched.
+  // user-written unmanaged sections (e.g. acc config) must survive untouched.
   // The shared writer refuses to touch a present-but-unreadable file (A1).
   writeDesktopSections({ ...H.desktopProjects });
 }
@@ -389,59 +389,89 @@ export async function applyProfile(profileName: string) {
   reloadAutomationScheduler();
 }
 
-// ---------- experimental feature switches (acp / sessionContext sections of omp-desktop.json) ----------
+// ---------- experimental feature switches (acc / sessionContext sections of omp-desktop.json) ----------
 // Moved over from main.ts: desktop-level config read/write lives in the same omp-desktop.json as the profile, so it belongs to this module.
 
 /** Read the raw omp-desktop.json object. Read-side tolerance: a
  * present-but-unreadable/corrupt file reads as empty (only writes are gated
  * by the shared module's null refusal). */
-export function readAcpRaw(): Record<string, unknown> {
+export function readAccRaw(): Record<string, unknown> {
   return readDesktopJson() ?? {};
 }
 
-/** Read the ACP config object for the experimental settings page: master
- * switch + tier ladder. l1/l2/l3 store token counts in absolute mode and
- * percentages of the session model's context window in percent mode
- * (converted host-side in acpParamsFromConfig). */
-export function readAcpConfig(): {
+/** Read the ACC config section from omp-desktop.json, falling back to legacy "acp" keys for pre-rename profiles. */
+export function readAccSection(): Record<string, unknown> {
+  return { ...readDesktopSection("acp"), ...readDesktopSection("acc") };
+}
+
+/** Read the ACC config object for the experimental settings page: master
+ * switch + per-field values and units. Token fields store raw token counts in
+ * fixed mode and percentages of the session model's context window in percent
+ * mode (converted host-side in accParamsFromConfig). */
+export function readAccConfig(): {
   enabled: boolean;
   tierMode: "absolute" | "percent";
   l1?: number;
+  l1Unit?: "fixed" | "percent";
   l2?: number;
+  l2Unit?: "fixed" | "percent";
   l3?: number;
+  l3Unit?: "fixed" | "percent";
+  target?: number;
+  targetUnit?: "fixed" | "percent";
   minCompress?: number;
+  minCompressUnit?: "fixed" | "percent";
+  summaryBudgetMax?: number;
+  summaryBudgetMaxUnit?: "fixed" | "percent";
   tailTurns?: number;
   tailTokens?: number;
+  tailTokensUnit?: "fixed" | "percent";
   tailUserMessages?: number;
+  milestoneSteps?: number;
+  zoneLimitRatio?: number;
+  zoneLimitUnit?: "fixed" | "percent";
 } {
-  const acp = readDesktopSection("acp");
-  const num = (v: unknown): number | undefined => (typeof v === "number" && v >= 0 ? v : undefined);
+  const acc = readAccSection();
+  const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+  const unit = (v: unknown): "fixed" | "percent" | undefined => (v === "fixed" || v === "percent" ? v : undefined);
   return {
-    enabled: acp.enabled === true,
-    tierMode: acp.tierMode === "percent" ? "percent" : "absolute",
-    l1: num(acp.l1),
-    l2: num(acp.l2),
-    l3: num(acp.l3),
-    minCompress: num(acp.minCompress),
-    tailTurns: num(acp.tailTurns),
-    tailTokens: num(acp.tailTokens),
-    tailUserMessages: num(acp.tailUserMessages),
+    enabled: acc.enabled === true,
+    tierMode: acc.tierMode === "percent" ? "percent" : "absolute",
+    l1: num(acc.l1),
+    l1Unit: unit(acc.l1Unit),
+    l2: num(acc.l2),
+    l2Unit: unit(acc.l2Unit),
+    l3: num(acc.l3),
+    l3Unit: unit(acc.l3Unit),
+    target: num(acc.target),
+    targetUnit: unit(acc.targetUnit),
+    minCompress: num(acc.minCompress),
+    minCompressUnit: unit(acc.minCompressUnit),
+    summaryBudgetMax: num(acc.summaryBudgetMax),
+    summaryBudgetMaxUnit: unit(acc.summaryBudgetMaxUnit),
+    tailTurns: num(acc.tailTurns),
+    tailTokens: num(acc.tailTokens),
+    tailTokensUnit: unit(acc.tailTokensUnit),
+    tailUserMessages: num(acc.tailUserMessages),
+    milestoneSteps: num(acc.milestoneSteps),
+    zoneLimitRatio: num(acc.zoneLimitRatio),
+    zoneLimitUnit: unit(acc.zoneLimitUnit),
   };
 }
 
-/** ACP master switch (acp.enabled in omp-desktop.json). Experimental
+/** ACC master switch (acc.enabled in omp-desktop.json). Experimental
  *  feature: missing/invalid values count as off (new-user default) — only
  *  an explicit true turns it on. */
-export function readAcpEnabled(): boolean {
-  return readDesktopSection("acp").enabled === true;
+export function readAccEnabled(): boolean {
+  return readAccSection().enabled === true;
 }
 
-export async function writeAcpEnabled(enabled: boolean): Promise<void> {
-  writeDesktopSection("acp", { ...readDesktopSection("acp"), enabled });
+export async function writeAccEnabled(enabled: boolean): Promise<void> {
+  writeDesktopSection("acc", { ...readAccSection(), enabled });
 }
 
 /** History session search (read_session_context) master switch (sessionContext.enabled in omp-desktop.json).
- *  Same semantics as readAcpEnabled: missing/invalid values count as off (new-user default); only an explicit true turns it on. */
+ *  Same semantics as readAccEnabled: missing/invalid values count as off (new-user default); only an explicit true turns it on. */
 export function readSessionContextEnabled(): boolean {
   return readDesktopSection("sessionContext").enabled === true;
 }
@@ -452,7 +482,7 @@ export async function writeSessionContextEnabled(enabled: boolean): Promise<void
 
 /** Agent-driven automations (automations.agentTools in omp-desktop.json): whether
  *  new sessions get the automations_list / automations_manage tools. Off by default
- *  (same rule as acp.enabled); read at session creation, so a flip lands on new
+ *  (same rule as acc.enabled); read at session creation, so a flip lands on new
  *  sessions only. */
 export function readAutomationAgentEnabled(): boolean {
   return readDesktopSection("automations").agentTools === true;

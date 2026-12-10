@@ -133,7 +133,7 @@ export default function SessionStatsBar() {
   const costPart: Part | null = totalCost > 0
     ? { icon: "circleDollarSign", tip: t("chat.statsCost"), v: `$${totalCost.toFixed(4)}` + (detailParts.length > 0 ? ` (${detailParts.join(" | ")})` : ""), cls: "sb-opt-cost" }
     : null;
-  // Rightmost: context compactions this session (both the base chain and the desktop ACP
+  // Rightmost: context compactions this session (both the base chain and the desktop ACC
   // chain). Its cacheRead drop is deliberately not counted as a cache break
   // (host/session-snapshot.ts countCacheBreaks), so this is where that loss is accounted for.
   const compactionsPart: Part = { icon: "compress", tip: t("chat.statsCompactions"), v: String(st.compactions) };

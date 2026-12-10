@@ -16,9 +16,9 @@ import { mcpToolServer } from "./mcp-owners.ts";
 import { rewriteXdevMountNoticeToast } from "./xdev-mount-notice.ts";
 import { trackRunToolStart, trackRunToolEnd } from "./run-changes.ts";
 
-// Compat regex for journals written by the retired ACP nudge prototype: old
+// Compat regex for journals written by the retired ACC nudge prototype: old
 // sessions carry <dcp-message-id>mNNNNN</dcp-message-id> tags that UI
-// rendering must still strip (kept verbatim from acp-context.ts).
+// rendering must still strip (kept verbatim from acc-context.ts).
 const REF_TAG_RE = /<dcp-message-id>m\d{1,5}<\/dcp-message-id>\n?/g;
 
 // `out://` mid-call replies (base eval/bash details.replies): each tool update repeats
@@ -133,7 +133,7 @@ function streamedEditPreview(ev: { toolCallId?: unknown; toolName?: unknown; upd
   };
 }
 
-// Strip the <dcp-message-id> tags injected/replayed by ACP: disk keeps the
+// Strip the <dcp-message-id> tags injected/replayed by ACC: disk keeps the
 // original text (historical fact); scrub uniformly before pushing to the UI.
 // Brief flashes during live text_delta streaming are handled by the frontend
 // render layer (AssistantMsg).

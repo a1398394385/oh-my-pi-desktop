@@ -28,7 +28,7 @@ export interface GainRouteProps {
 
 const DAY_MS = 86_400_000;
 
-const SOURCE_LABEL: Record<GainSource, string> = { snapcompact: "Snapcompact", acp: "ACP compaction" };
+const SOURCE_LABEL: Record<GainSource, string> = { snapcompact: "Snapcompact", acc: "ACC compaction" };
 
 const dayLabel = localeDate({ month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -51,7 +51,7 @@ export function GainRoute({ active, range }: GainRouteProps) {
       points.map(p => p.timestamp),
       DAY_MS,
     );
-    const daily = densify(points, buckets, p => p.total); // host-folded total (snapcompact + ACP compaction)
+    const daily = densify(points, buckets, p => p.total); // host-folded total (snapcompact + ACC compaction)
     let running = 0;
     const cumulative = daily.map(v => (running += v));
     return { buckets, daily, cumulative };

@@ -11,7 +11,7 @@
    Assigned by row index in CtxCard.tsx (ROW_DOT_COLORS) — keep the two in lockstep. */
 .ring-pop {
   --ctx-1: #79c0d7; --ctx-2: #7080d1; --ctx-3: #9167cb; --ctx-4: #c45ec4; --ctx-5: #bd5681;
-  /* Step 6 is not the next hue but a desaturated, darkened step-5: the ACP compressed
+  /* Step 6 is not the next hue but a desaturated, darkened step-5: the ACC compressed
      zone reads as the muted twin of the active zone, not as a new category. */
   --ctx-6: #8a5568;
 }

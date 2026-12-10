@@ -466,7 +466,7 @@ export const SETTINGS_ZH: Record<string, { label: string; description?: string; 
   "find.enabled": { "label": "语义查找", "description": "用一句话描述你要找什么，由判定模型裁决文件和代码位置。" },
   "ratchet.enabled": { "label": "Ratchet 评估", "description": "为一个模型流程搭评测集，之后每轮改动只留下确实更好的；输入 /ratchet 可只对当前会话临时开启。" },
   "archive.enabled": { "label": "归档读取", "description": "让模型回看你以前的提示词、最近的项目和过去会话的摘要，只能读不能改。" },
-  "out.enabled": { "label": "中途回话", "description": "允许智能体中途先回一条消息而不结束这一轮；命令行、RPC 和 ACP 模式默认关闭。" },
+  "out.enabled": { "label": "中途回话", "description": "允许智能体中途先回一条消息而不结束这一轮；命令行、RPC 和 ACC 模式默认关闭。" },
   "async.printWake": { "label": "打印模式等待作业结果", "description": "命令行批量模式下，等后台作业有结果时唤醒同一会话继续；关闭则直接退出。" },
 
   "skills.registryUrl": { "label": "技能仓库地址", "description": "`omp skill` 安装、搜索和发布技能用的仓库地址，格式如 `https://host[:port]`。" },

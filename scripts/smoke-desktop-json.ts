@@ -85,11 +85,11 @@ try {
   console.log("场景 5: 合法文件 → 合并写保留兄弟 section;字段级保留走调用方 read-modify-write");
   writeFileSync(
     cfgPath,
-    JSON.stringify({ acp: { enabled: true }, keepalive: { probe: 1 }, browser: { tern: "x" } }, null, 2),
+    JSON.stringify({ acc: { enabled: true }, keepalive: { probe: 1 }, browser: { tern: "x" } }, null, 2),
   );
   writeDesktopSection("browser", { ...readDesktopSection("browser"), external: true });
   const merged = JSON.parse(readFileSync(cfgPath, "utf8")) as Record<string, unknown>;
-  assert((merged.acp as Record<string, unknown>)?.enabled === true, "兄弟 section acp 保留");
+  assert((merged.acc as Record<string, unknown>)?.enabled === true, "兄弟 section acc 保留");
   assert((merged.keepalive as Record<string, unknown>)?.probe === 1, "兄弟 section keepalive 保留");
   const browser = merged.browser as Record<string, unknown>;
   assert(browser.tern === "x" && browser.external === true, "read-modify-write 后未提及字段 tern 保留且 external 写入");
@@ -102,10 +102,10 @@ try {
 
   // ---- 6. writeDesktopSections (A2): multi-key overlay for saveDesktopProjects ----
   console.log("场景 6: writeDesktopSections 多 key overlay(A2)+ 损坏文件拒绝");
-  writeFileSync(cfgPath, JSON.stringify({ acp: { enabled: true } }, null, 2));
+  writeFileSync(cfgPath, JSON.stringify({ acc: { enabled: true } }, null, 2));
   writeDesktopSections({ allProjects: ["/a"], removedProjects: [], browser: { external: true } });
   const overlay = JSON.parse(readFileSync(cfgPath, "utf8")) as Record<string, unknown>;
-  assert((overlay.acp as Record<string, unknown>)?.enabled === true, "多 key overlay 保留兄弟 section acp");
+  assert((overlay.acc as Record<string, unknown>)?.enabled === true, "多 key overlay 保留兄弟 section acc");
   assert((overlay.browser as Record<string, unknown>)?.external === true, "patch 中的 key 落盘");
   assert(overlay.ui === undefined, "patch 之外的 key 不被引入(文件原样保留)");
   writeFileSync(cfgPath, "{{{ corrupt again");

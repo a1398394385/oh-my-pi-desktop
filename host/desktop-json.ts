@@ -2,7 +2,7 @@
 // desktop state file: projects and ui/browser/computer sections).
 // Reads distinguish "file absent" (a legal empty state, {}) from "file present
 // but unreadable/corrupt" (null): merging into a scratch {} base would rewrite
-// the whole file and silently drop every non-managed section (acp, keepalive,
+// the whole file and silently drop every non-managed section (acc, keepalive,
 // ui, computerDisplay, ...). writeDesktopSection therefore refuses to write
 // when the file is unreadable/corrupt and reports, leaving the on-disk bytes
 // untouched for manual recovery. Writes merge at the file level (sibling

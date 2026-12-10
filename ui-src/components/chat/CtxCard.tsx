@@ -166,7 +166,7 @@ function KaSection({ ka, noDiv }: { ka: KaStatus; noDiv?: boolean }) {
 // Composition row dot colors, one entry per row in the order the rows are built
 // below. Single-direction hue ramp (cyan -> magenta, top to bottom) defined in
 // ui/css/global/context-card.css as --ctx-1..--ctx-6 on .ring-pop. Related rows
-// share a step so the dot reads as "which group"; the ACP pair is the exception —
+// share a step so the dot reads as "which group"; the ACC pair is the exception —
 // the compressed zone gets --ctx-6, a muted twin of the active zone's --ctx-5, so
 // folded summaries and live messages are distinguishable at a glance.
 const ROW_DOT_COLORS = [
@@ -203,18 +203,18 @@ interface CtxBreakdown {
   /** Remainder of systemContextTokens after host-split regions. */
   otherTokens?: number;
   /**
-   * ACP dual-zone split (see ContextBreakdown in types/frames.ts): present only while ACP
+   * ACC dual-zone split (see ContextBreakdown in types/frames.ts): present only while ACC
    * compaction is active on the session and its runtime has projected a request. Then the
    * messages row splits into the compressed zone and the active zone.
    */
-  acp?: { zoneTokens: number; activeTokens: number };
+  acc?: { zoneTokens: number; activeTokens: number };
 }
 
 export default function CtxCard({ anchor }: { anchor: HTMLElement | null }) {
   const ctxDetail = useAppStore((s) => s.ctxDetail); // response arrival triggers redraw (while the card is open)
   const ctxLimits = useAppStore((s) => s.ctxLimits);
   const keepaliveStatus = useAppStore((s) => s.keepaliveStatus);
-  const acpOn = useAppStore((s) => s.hostSettings?.acpEnabled === true);
+  const accOn = useAppStore((s) => s.hostSettings?.accEnabled === true);
   const cur = useAppStore((s) => (s.activePath ? s.openSessions.get(s.activePath) : undefined));
   const [open, setOpen] = useState(false);
   const [noModel, setNoModel] = useState(false); // no session and no model picked in the composer: the card shows "no model available"
@@ -332,11 +332,11 @@ export default function CtxCard({ anchor }: { anchor: HTMLElement | null }) {
   const ka = (cur ? keepaliveStatus[cur.sessionId] : undefined) as KaStatus | undefined;
   const kaThis = ka && ka.enabled ? ka : null;
   // Compact-context entry: shown only when the session is non-empty and usage > 0; disabled
-  // while streaming (races with the running turn). Hidden while ACP owns the context: a base
-  // compaction writes a boundary into the journal and degrades ACP for good (spec §5.3).
+  // while streaming (races with the running turn). Hidden while ACC owns the context: a base
+  // compaction writes a boundary into the journal and degrades ACC for good (spec §5.3).
   // Compacting is non-destructive, so it runs directly without a confirm; pending is set on
   // click, and the response toast / messages frames are finalized by existing store logic
-  const canCompact = !acpOn && !!cur && cur.items.length > 0 && !!b && b.usedTokens > 0;
+  const canCompact = !accOn && !!cur && cur.items.length > 0 && !!b && b.usedTokens > 0;
 
   return createPortal(
     <div
@@ -379,13 +379,13 @@ export default function CtxCard({ anchor }: { anchor: HTMLElement | null }) {
             const repoRules = b.repoRulesTokens ?? 0;
             const memory = b.memoryTokens ?? 0;
             const other = b.otherTokens ?? b.systemContextTokens;
-            // ACP sessions carry two zones instead of one messages block: the compressed
+            // ACC sessions carry two zones instead of one messages block: the compressed
             // zone (folded summaries) and the active zone. The request sends both, so the
             // card splits the row along them; without the split the single row stands.
-            const lastRows: [string, number][] = b.acp
+            const lastRows: [string, number][] = b.acc
               ? [
-                  [t("chat.ctxMessagesZone"), b.acp.zoneTokens],
-                  [t("chat.ctxMessagesActive"), b.acp.activeTokens],
+                  [t("chat.ctxMessagesZone"), b.acc.zoneTokens],
+                  [t("chat.ctxMessagesActive"), b.acc.activeTokens],
                 ]
               : [[t("chat.ctxMessages"), b.messagesTokens]];
             const rows: [string, number][] = [

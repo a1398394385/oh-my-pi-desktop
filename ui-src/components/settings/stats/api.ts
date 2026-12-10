@@ -1,6 +1,6 @@
 import { t } from "../../../i18n";
 import type {
-  AcpCompactionRow,
+  AccCompactionRow,
   CostDashboardStats,
   FolderStats,
   FrustrationDashboardStats,
@@ -215,12 +215,12 @@ export async function getToolDashboardStats(
   return fetchJson<ToolDashboardStats>(`/api/stats/tools?range=${encodeURIComponent(range)}`, { signal });
 }
 
-/** Per-compression ACP rows (host-owned endpoint; the base server has no ACP data). */
-export async function getAcpCompactionStats(
+/** Per-compression ACC rows (host-owned endpoint; the base server has no ACC data). */
+export async function getAccCompactionStats(
   range: TimeRange = "24h",
   signal?: AbortSignal,
-): Promise<AcpCompactionRow[]> {
-  return fetchJson<AcpCompactionRow[]>(`/api/stats/acp?range=${encodeURIComponent(range)}`, { signal });
+): Promise<AccCompactionRow[]> {
+  return fetchJson<AccCompactionRow[]>(`/api/stats/acc?range=${encodeURIComponent(range)}`, { signal });
 }
 
 export async function getProviderDashboardStats(

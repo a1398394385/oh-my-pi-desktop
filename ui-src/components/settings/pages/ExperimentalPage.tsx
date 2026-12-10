@@ -1,4 +1,4 @@
-// Settings page: experimental features (pg-experimental) — ACP context compaction, shared
+// Settings page: experimental features (pg-experimental) — ACC context compaction, shared
 // terminal tabs, session retrieval, keepalive probes (desktop port of pi-kimi-keepalive; its
 // omp-desktop.json section lives per profile), and rail music capture.
 import { useEffect, useState } from "react";
@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useAppStore, send } from "../../../store";
 import { EnabledModelPicker } from "../../ModelPicker";
 import { Toggle, Sel } from "../common";
-import type { AcpConfig } from "../../../types/frames";
+import type { AccConfig, AccTokenUnit } from "../../../types/frames";
 import {
   listDevices,
   startAudioCapture,
@@ -16,19 +16,55 @@ import {
   type AudioDevice,
 } from "../../chat/railAudio";
 
-const TIER_DEFAULTS_K = ["150", "250", "350"]; // placeholder lines when a tier value is unconfigured
+type AccNumericField =
+  | "l1"
+  | "l2"
+  | "l3"
+  | "target"
+  | "minCompress"
+  | "summaryBudgetMax"
+  | "tailTurns"
+  | "tailTokens"
+  | "tailUserMessages"
+  | "milestoneSteps"
+  | "zoneLimitRatio";
 
-/**
- * Percent mode has no model-independent default line: the tier line is a share of
- * the model window, so the placeholder shows the default line (150K/250K/350K) as
- * that share of the default model's window — typing it reproduces the default
- * exactly. No known window means no truthful number to show.
- */
-function tierPercentPlaceholder(index: number, contextWindow: number | null): string {
-  if (!contextWindow || contextWindow <= 0) return "";
-  const pct = ((Number(TIER_DEFAULTS_K[index]) * 1000) / contextWindow) * 100;
-  return String(Math.round(pct * 10) / 10);
-}
+type AccUnitField =
+  | "l1Unit"
+  | "l2Unit"
+  | "l3Unit"
+  | "targetUnit"
+  | "minCompressUnit"
+  | "summaryBudgetMaxUnit"
+  | "tailTokensUnit"
+  | "zoneLimitUnit";
+
+/** Default fixed-K values matching host ACC_DEFAULT_PARAMS (DSH-tuned; K tokens for token fields, raw counts for count fields). */
+const ACC_DEFAULT_FIXED: Record<AccNumericField, number> = {
+  l1: 200,
+  l2: 400,
+  l3: 600,
+  target: 100,
+  minCompress: 150,
+  summaryBudgetMax: 8,
+  tailTurns: 4,
+  tailTokens: 10,
+  tailUserMessages: 20,
+  milestoneSteps: 10,
+  zoneLimitRatio: 35,
+};
+
+/** Default percent-of-window values matching host ACC_DEFAULT_PERCENT_PARAMS (DSH-tuned). */
+const ACC_DEFAULT_PERCENT: Partial<Record<AccNumericField, number>> = {
+  l1: 25,
+  l2: 50,
+  l3: 80,
+  target: 10,
+  minCompress: 15,
+  summaryBudgetMax: 1,
+  tailTokens: 1,
+  zoneLimitRatio: 35,
+};
 
 /** Format ms → "8m"/"1h30m"/"45s" for display (the host-side parser accepts the same syntax for writes) */
 function fmtDur(ms: number): string {
@@ -42,21 +78,24 @@ function fmtDur(ms: number): string {
   return `${sec}s`;
 }
 
-/** Keepalive parameter row input (controlled + commit on blur + push-back refresh of the true value, following the ACP context window input pattern) */
+/** Keepalive parameter row input (controlled + commit on blur + push-back refresh of the true value, following the ACC context window input pattern) */
 function KaInput({
   value,
   placeholder,
   disabled,
   suffix,
+  unitButton,
   decimalLimit,
   onSubmit,
 }: {
   value: string;
   placeholder?: string;
   disabled?: boolean;
-  /** Unit label rendered after the input (tier rows: K / %) */
+  /** Static unit label rendered after the input */
   suffix?: string;
-  /** Max fractional digits allowed while typing (tier rows: 1); omit for no filtering */
+  /** Interactive % / K unit toggle button rendered after the input */
+  unitButton?: { label: string; ariaLabel: string; onToggle: () => void };
+  /** Max fractional digits allowed while typing; omit for no filtering */
   decimalLimit?: number;
   onSubmit: (v: string) => void;
 }) {
@@ -74,7 +113,7 @@ function KaInput({
     <div className="srow-ctl">
       <input
         className={"inp" + (disabled ? " disabled" : "")}
-        style={{ width: suffix ? 120 : 170, minWidth: 0 }}
+        style={{ width: suffix || unitButton ? 120 : 170, minWidth: 0 }}
         placeholder={placeholder}
         value={v}
         disabled={disabled}
@@ -86,7 +125,19 @@ function KaInput({
           if (e.key === "Enter") e.currentTarget.blur();
         }}
       />
-      {suffix ? <span className="text-faint">{suffix}</span> : null}
+      {unitButton ? (
+        <button
+          type="button"
+          className="acc-unit-btn"
+          disabled={disabled}
+          aria-label={unitButton.ariaLabel}
+          onClick={unitButton.onToggle}
+        >
+          {unitButton.label}
+        </button>
+      ) : suffix ? (
+        <span className="text-faint">{suffix}</span>
+      ) : null}
     </div>
   );
 }
@@ -95,8 +146,8 @@ export default function ExperimentalPage() {
   const { t } = useTranslation();
   const hostSettings = useAppStore((s) => s.hostSettings);
 
-  const known = typeof hostSettings?.acpEnabled === "boolean";
-  const enabled = known && !!hostSettings?.acpEnabled;
+  const known = typeof hostSettings?.accEnabled === "boolean";
+  const enabled = known && !!hostSettings?.accEnabled;
   const ctxKnown = typeof hostSettings?.sessionContextEnabled === "boolean";
   const ctxEnabled = ctxKnown && !!hostSettings?.sessionContextEnabled;
   const arKnown = typeof hostSettings?.autoReviewOfferMode === "boolean";
@@ -109,13 +160,6 @@ export default function ExperimentalPage() {
   const ringCount = useAppStore((s) => s.uiPrefs.ctxRingProbeCount);
   const modelNames = useAppStore((s) => s.modelNames);
   const modelCatalog = useAppStore((s) => s.modelCatalog); // chip display names (covers disabled picked targets too)
-  // Context window of the model new sessions use (the window the host converts
-  // percent tier lines against); null when it is unknown.
-  const defaultModelContext = useAppStore((s) => {
-    const id = s.defaultModelCfg;
-    if (!id) return null;
-    return s.modelCatalog.find((m) => m.id === id)?.context ?? null;
-  });
 
   // Message-rail music reactivity: Windows-only (the Rust capture module is
   // `#![cfg(windows)]`). Platform comes from the shared UA probe in
@@ -131,33 +175,89 @@ export default function ExperimentalPage() {
     void listDevices().then(setDevices);
   }, []);
 
-  const acpConfig = hostSettings?.acpConfig;
-  const tierMode = acpConfig?.tierMode ?? "absolute";
-  // Tier rows: absolute mode displays/edits K tokens (×1000 on write); percent mode stores the percentage as-is.
-  const commitTier = (key: "l1" | "l2" | "l3", raw: string) => {
-    const n = Number(raw);
-    // Invalid edits don't write; the push-back refresh on the next settings frame restores the true value.
-    if (!raw || !Number.isFinite(n) || n < 0) return;
-    updateAcp({ [key]: tierMode === "percent" ? n : Math.round(n * 1000) });
+  const accConfig = hostSettings?.accConfig;
+  const legacyPercent = accConfig?.tierMode === "percent";
+  const unitOf = (field: AccNumericField, unitField?: AccUnitField): AccTokenUnit | undefined => {
+    if (!unitField) return undefined;
+    const explicit = accConfig?.[unitField];
+    if (explicit === "fixed" || explicit === "percent") return explicit;
+    if (field === "zoneLimitRatio") return "percent";
+    if (field === "l1" || field === "l2" || field === "l3") return legacyPercent ? "percent" : "fixed";
+    return "fixed";
   };
-  const commitMinCompress = (raw: string) => {
+  const commitAccField = (field: AccNumericField, unit: AccTokenUnit | undefined, raw: string) => {
+    if (!raw) {
+      send({ type: "set_acc_config", config: { [field]: null } });
+      return;
+    }
     const n = Number(raw);
-    if (!raw || !Number.isFinite(n) || n < 0) return;
-    updateAcp({ minCompress: Math.round(n * 1000) });
+    if (!Number.isFinite(n) || n < 0) return;
+    const value = unit === "fixed" ? Math.round(n * 1000) : unit === "percent" ? n : Math.round(n);
+    updateAcc({ [field]: value });
   };
-  // Protected-tail rows: tailUserMessages/tailTurns edit whole counts; tailTokens edits K tokens (×1000 on write).
-  const commitTail = (key: "tailUserMessages" | "tailTurns" | "tailTokens", raw: string) => {
-    const n = Number(raw);
-    if (!raw || !Number.isFinite(n) || n < 0) return;
-    updateAcp({ [key]: key === "tailTokens" ? Math.round(n * 1000) : Math.round(n) });
+  const toggleAccUnit = (field: AccNumericField, unitField: AccUnitField, current: AccTokenUnit) => {
+    const next: AccTokenUnit = current === "fixed" ? "percent" : "fixed";
+    // Switching units re-interprets the stored number (tokens vs percent); clear the field value so the new unit starts from its default.
+    send({ type: "set_acc_config", config: { [unitField]: next, [field]: null } });
   };
 
-  const updateAcp = (patch: Partial<AcpConfig>) => {
-    send({ type: "set_acp_config", config: patch });
+  const updateAcc = (patch: Partial<AccConfig>) => {
+    send({ type: "set_acc_config", config: patch });
     if (typeof patch.enabled === "boolean") {
-      send({ type: "set_acp_enabled", enabled: patch.enabled });
+      send({ type: "set_acc_enabled", enabled: patch.enabled });
     }
   };
+
+  const accGroups: Array<{
+    id: string;
+    title: string;
+    showUnitTip?: boolean;
+    fields: Array<{
+      field: AccNumericField;
+      unitField?: AccUnitField;
+      staticUnit?: string;
+      decimalLimit: number;
+      label: string;
+      hint: string;
+    }>;
+  }> = [
+    {
+      id: "units",
+      title: t("settingsPage.exp.accGroupUnits"),
+      showUnitTip: true,
+      fields: [
+        { field: "l1", unitField: "l1Unit", decimalLimit: 1, label: t("settingsPage.exp.accL1Label"), hint: t("settingsPage.exp.accL1Hint") },
+        { field: "l2", unitField: "l2Unit", decimalLimit: 1, label: t("settingsPage.exp.accL2Label"), hint: t("settingsPage.exp.accL2Hint") },
+        { field: "l3", unitField: "l3Unit", decimalLimit: 1, label: t("settingsPage.exp.accL3Label"), hint: t("settingsPage.exp.accL3Hint") },
+      ],
+    },
+    {
+      id: "budget",
+      title: t("settingsPage.exp.accGroupBudget"),
+      fields: [
+        { field: "target", unitField: "targetUnit", decimalLimit: 1, label: t("settingsPage.exp.accTargetLabel"), hint: t("settingsPage.exp.accTargetHint") },
+        { field: "minCompress", unitField: "minCompressUnit", decimalLimit: 1, label: t("settingsPage.exp.accMinCompressLabel"), hint: t("settingsPage.exp.accMinCompressHint") },
+        { field: "summaryBudgetMax", unitField: "summaryBudgetMaxUnit", decimalLimit: 1, label: t("settingsPage.exp.accSummaryBudgetMaxLabel"), hint: t("settingsPage.exp.accSummaryBudgetMaxHint") },
+      ],
+    },
+    {
+      id: "tail",
+      title: t("settingsPage.exp.accGroupTail"),
+      fields: [
+        { field: "tailTurns", staticUnit: t("settingsPage.exp.accUnitTurns"), decimalLimit: 0, label: t("settingsPage.exp.accTailTurnsLabel"), hint: t("settingsPage.exp.accTailTurnsHint") },
+        { field: "tailTokens", unitField: "tailTokensUnit", decimalLimit: 1, label: t("settingsPage.exp.accTailTokensLabel"), hint: t("settingsPage.exp.accTailTokensHint") },
+        { field: "tailUserMessages", staticUnit: t("settingsPage.exp.accUnitItems"), decimalLimit: 0, label: t("settingsPage.exp.accTailUserMessagesLabel"), hint: t("settingsPage.exp.accTailUserMessagesHint") },
+      ],
+    },
+    {
+      id: "guard",
+      title: t("settingsPage.exp.accGroupGuard"),
+      fields: [
+        { field: "milestoneSteps", staticUnit: t("settingsPage.exp.accUnitItems"), decimalLimit: 0, label: t("settingsPage.exp.accMilestoneStepsLabel"), hint: t("settingsPage.exp.accMilestoneStepsHint") },
+        { field: "zoneLimitRatio", unitField: "zoneLimitUnit", decimalLimit: 1, label: t("settingsPage.exp.accZoneLimitRatioLabel"), hint: t("settingsPage.exp.accZoneLimitRatioHint") },
+      ],
+    },
+  ];
 
   // Keepalive parameter write-back: the host reads-merges-writes the keepalive section of
   // omp-desktop.json (invalid values ignore that field and push the true value back to refresh the input)
@@ -169,101 +269,69 @@ export default function ExperimentalPage() {
     <div className="set-page" id="pg-experimental">
       <div className="set-tt">{t("settingsPage.nav.experimental")}</div>
 
-      <div className="set-group-tt">{t("settingsPage.exp.acpGroup")}</div>
+      <div className="set-group-tt">{t("settingsPage.exp.accGroup")}</div>
       <div className="set-card">
         <div className="srow">
           <div className="srow-tx">
             <b className="srow-hd">
-              {t("settingsPage.exp.acpTitle")}
+              {t("settingsPage.exp.accTitle")}
               <span className="srow-wn-inline">{t("settingsPage.exp.restartCacheWarn")}</span>
             </b>
-            <span>{t("settingsPage.exp.acpDesc")}</span>
+            <span>{t("settingsPage.exp.accDesc")}</span>
           </div>
-          <Toggle on={enabled} disabled={!known} onChange={() => updateAcp({ enabled: !enabled })} />
+          <Toggle on={enabled} disabled={!known} onChange={() => updateAcc({ enabled: !enabled })} />
         </div>
 
         {enabled && (
           <div className="exp-rows">
-            <div className="srow">
-              <div className="srow-tx">
-                <b>{t("settingsPage.exp.tierModeTitle")}</b>
-                <span>{t("settingsPage.exp.tierModeDesc")}</span>
-              </div>
-              <div className="mcp-type-pills">
-                {(["absolute", "percent"] as const).map((m) => (
-                  <button
-                    type="button"
-                    key={m}
-                    className={"mcp-type-pill" + (tierMode === m ? " on" : "")}
-                    onClick={() => {
-                      if (tierMode === m) return;
-                      // Mode switch re-interprets the stored numbers (tokens vs percent);
-                      // null out the tier lines so the new mode starts from defaults.
-                      send({ type: "set_acp_config", config: { tierMode: m, l1: null, l2: null, l3: null } });
-                    }}
-                  >
-                    {t(m === "absolute" ? "settingsPage.exp.tierModeAbsolute" : "settingsPage.exp.tierModePercent")}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {(["l1", "l2", "l3"] as const).map((key, i) => {
-              const stored = acpConfig?.[key];
-              return (
-                <div className="srow" key={key}>
-                  <div className="srow-tx">
-                    <b>{t("settingsPage.exp.tierTitle", { tier: i + 1 })}</b>
-                    <span>{t("settingsPage.exp.tierDesc")}</span>
-                  </div>
-                  <KaInput
-                    value={stored === undefined ? "" : String(Math.round((tierMode === "percent" ? stored : stored / 1000) * 10) / 10)}
-                    placeholder={tierMode === "percent" ? tierPercentPlaceholder(i, defaultModelContext) : TIER_DEFAULTS_K[i]}
-                    suffix={tierMode === "percent" ? "%" : "K"}
-                    decimalLimit={1}
-                    onSubmit={(raw) => commitTier(key, raw)}
-                  />
+            {accGroups.map((group) => (
+              <div className="exp-group" key={group.id}>
+                <div className="exp-group-hd">
+                  <span>{group.title}</span>
+                  {group.showUnitTip ? (
+                    <span className="acc-unit-tip" title={t("settingsPage.exp.accUnitTip")} aria-label={t("settingsPage.exp.accUnitTip")}>
+                      i
+                    </span>
+                  ) : null}
                 </div>
-              );
-            })}
-            <div className="srow">
-              <div className="srow-tx">
-                <b>{t("settingsPage.exp.minCompressTitle")}</b>
-                <span>{t("settingsPage.exp.minCompressDesc")}</span>
+                {group.fields.map((def) => {
+                  const unit = unitOf(def.field, def.unitField);
+                  const stored = accConfig?.[def.field];
+                  const displayValue =
+                    stored === undefined
+                      ? ""
+                      : String(unit === "fixed" ? Math.round((stored / 1000) * 10) / 10 : stored);
+                  const placeholder =
+                    unit === "percent"
+                      ? String(ACC_DEFAULT_PERCENT[def.field] ?? "")
+                      : String(ACC_DEFAULT_FIXED[def.field]);
+                  return (
+                    <div className="srow" key={def.field} data-acc-field={def.field}>
+                      <div className="srow-tx">
+                        <b>{def.label}</b>
+                        <span>{def.hint}</span>
+                      </div>
+                      <KaInput
+                        value={displayValue}
+                        placeholder={placeholder}
+                        suffix={def.staticUnit}
+                        unitButton={
+                          def.unitField && unit
+                            ? {
+                                label: unit === "fixed" ? "K" : "%",
+                                ariaLabel: t("settingsPage.exp.accUnitLabel"),
+                                onToggle: () => toggleAccUnit(def.field, def.unitField!, unit),
+                              }
+                            : undefined
+                        }
+                        decimalLimit={def.decimalLimit}
+                        onSubmit={(raw) => commitAccField(def.field, unit, raw)}
+                      />
+                    </div>
+                  );
+                })}
               </div>
-              <KaInput
-                value={acpConfig?.minCompress === undefined ? "" : String(Math.round((acpConfig.minCompress / 1000) * 10) / 10)}
-                placeholder="20"
-                suffix="K"
-                decimalLimit={1}
-                onSubmit={commitMinCompress}
-              />
-            </div>
-            {/* Protected tail: user-message floor + recent turns / tokens exempt from compression */}
-            {(
-              [
-                { key: "tailUserMessages", placeholder: "4", suffix: "msg", decimalLimit: 0 },
-                { key: "tailTurns", placeholder: "2", suffix: "turn", decimalLimit: 0 },
-                { key: "tailTokens", placeholder: "20", suffix: "K", decimalLimit: 1 },
-              ] as const
-            ).map(({ key, placeholder, suffix, decimalLimit }) => {
-              const stored = acpConfig?.[key];
-              return (
-                <div className="srow" key={key}>
-                  <div className="srow-tx">
-                    <b>{t(`settingsPage.exp.${key}Title`)}</b>
-                    <span>{t(`settingsPage.exp.${key}Desc`)}</span>
-                  </div>
-                  <KaInput
-                    value={stored === undefined ? "" : String(key === "tailTokens" ? Math.round((stored / 1000) * 10) / 10 : stored)}
-                    placeholder={placeholder}
-                    suffix={suffix}
-                    decimalLimit={decimalLimit}
-                    onSubmit={(raw) => commitTail(key, raw)}
-                  />
-                </div>
-              );
-            })}
+            ))}
           </div>
         )}
       </div>

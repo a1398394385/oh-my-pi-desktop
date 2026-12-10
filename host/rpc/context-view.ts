@@ -6,8 +6,8 @@
 // session leaving the pool clears its snapshots via clearContextViewSnapshots.
 import { randomUUID } from "node:crypto";
 import { buildSessionContextView } from "../bootstrap.ts";
-import { acpParamsFromConfig } from "../acp-plan.ts";
-import { readAcpRaw } from "../profile.ts";
+import { accParamsFromConfig } from "../acc-plan.ts";
+import { readAccSection } from "../profile.ts";
 import { hostI18n } from "../i18n/host.ts";
 import { sessions, type PoolEntry } from "../state.ts";
 import { safeStderr } from "../stderr.ts";
@@ -180,13 +180,13 @@ function capture(entry: PoolEntry, sessionId: string): ContextViewIndex {
     freeTokens: breakdown.freeTokens,
     bufferTokens: breakdown.autoCompactBufferTokens,
     thresholdTokens: breakdown.thresholdTokens ?? null,
-    // ACP sessions carry the tier ladder (absolute tokens or percent x window —
+    // ACC sessions carry the tier ladder (absolute tokens or percent x window —
     // same conversion the runtime's resolveParams uses) so the viewer can mark
     // L1/L2/L3 instead of the single base auto-compact threshold.
-    ...(entry.acpRuntime && !entry.acpRuntime.degraded
+    ...(entry.accRuntime && !entry.accRuntime.degraded
       ? (() => {
-          const p = acpParamsFromConfig(readAcpRaw().acp, breakdown.contextWindow);
-          return { acpTiers: { l1: p.l1, l2: p.l2, l3: p.l3 } };
+          const p = accParamsFromConfig(readAccSection(), breakdown.contextWindow);
+          return { accTiers: { l1: p.l1, l2: p.l2, l3: p.l3 } };
         })()
       : {}),
     savedTokens: breakdown.snapcompact?.savedTokens ?? 0,

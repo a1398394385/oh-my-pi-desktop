@@ -4,7 +4,7 @@
 // Fixtures pin the heuristic: monotonic growth counts 0; a drop under half of
 // the session peak counts one break; a gradual decay counts once (not per turn);
 // tiny prompts are noise; recovery re-arms; a shrinking baseline still lets a
-// later break register; a context compaction (base entry or ACP block) drops
+// later break register; a context compaction (base entry or ACC block) drops
 // the prefix on purpose, so its drop is neither a break nor double-counted.
 import { countCacheBreaks } from "../host/session-lifecycle.ts";
 import { countCompactions, scanCacheBreaks } from "../host/session-snapshot.ts";
@@ -20,9 +20,9 @@ function compacted(): Msg {
   return { type: "compaction" };
 }
 
-/** ACP compaction block (desktop's own compaction chain, spec §9). */
-function acpBlock(): Msg {
-  return { type: "custom", customType: "acpSummary" };
+/** ACC compaction block (desktop's own compaction chain, spec §9). */
+function accBlock(): Msg {
+  return { type: "custom", customType: "accSummary" };
 }
 
 function reads(seq: number[]): Msg[] {
@@ -56,14 +56,14 @@ const cases: Array<[string, Msg[], number]> = [
   // A compaction rewrites the prefix on purpose: the drop it causes is the
   // compaction's cost, reported by its own counter, never a cache invalidation.
   ["base compaction drop is not a break", [...reads([20000, 45000]), compacted(), ...reads([3000, 6000])], 0],
-  ["ACP block drop is not a break", [...reads([20000]), acpBlock(), ...reads([2500, 5000, 9000])], 0],
+  ["ACC block drop is not a break", [...reads([20000]), accBlock(), ...reads([2500, 5000, 9000])], 0],
   ["aborted turn after compaction keeps the re-baseline pending", [...reads([20000]), compacted(), aborted(), ...reads([100])], 0],
   ["break after a compaction still registers", [...reads([20000]), compacted(), ...reads([3000, 8000, 0, 9000])], 1],
 ];
 
 const compactionCases: Array<[string, Msg[], number]> = [
   ["no compaction", reads([20000]), 0],
-  ["base + ACP blocks all counted", [compacted(), ...reads([3000]), acpBlock(), ...reads([6000]), compacted()], 3],
+  ["base + ACC blocks all counted", [compacted(), ...reads([3000]), accBlock(), ...reads([6000]), compacted()], 3],
   ["other custom entries are not compressions", [{ type: "custom", customType: "goal-continuation" }, ...reads([1])], 0],
 ];
 
