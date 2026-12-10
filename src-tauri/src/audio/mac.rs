@@ -125,27 +125,57 @@ fn wait_slot<T>(slot: &Arc<(Mutex<Option<T>>, Condvar)>) -> Option<T> {
     }
 }
 
+/// Convert Objective-C exceptions into Rust `Err` so a framework-thrown
+/// `NSException` cannot unwind across FFI and abort the process via
+/// `__rust_foreign_exception`.
+fn catch_objc<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    match objc2::exception::catch(std::panic::AssertUnwindSafe(f)) {
+        Ok(res) => res,
+        Err(exc) => {
+            let desc = exc
+                .map(|e| e.to_string())
+                .unwrap_or_else(|| "unknown Objective-C exception".into());
+            Err(format!("Objective-C exception: {desc}"))
+        }
+    }
+}
+
+fn select_display(displays: &NSArray<SCDisplay>, main_id: u32) -> Result<Retained<SCDisplay>, String> {
+    if displays.is_empty() {
+        return Err("no active displays available for ScreenCaptureKit".into());
+    }
+    for i in 0..displays.len() {
+        let d = displays.objectAtIndex(i);
+        if unsafe { d.displayID() } == main_id {
+            return Ok(d);
+        }
+    }
+    Ok(displays.objectAtIndex(0))
+}
+
 fn shareable_content() -> Result<Retained<SCShareableContent>, String> {
-    let slot = Arc::new((
-        Mutex::new(None::<Result<Retained<SCShareableContent>, String>>),
-        Condvar::new(),
-    ));
-    let s2 = slot.clone();
-    let handler = RcBlock::new(move |content: *mut SCShareableContent, err: *mut NSError| {
-        let res = if content.is_null() {
-            Err(ns_error_string(err))
-        } else {
-            // SAFETY: non-null pointer handed over by the completion handler.
-            match unsafe { Retained::retain(content) } {
-                Some(r) => Ok(r),
-                None => Err("failed to retain shareable content".into()),
-            }
-        };
-        *s2.0.lock() = Some(res);
-        s2.1.notify_all();
-    });
-    unsafe { SCShareableContent::getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler(false, false, &handler) };
-    wait_slot(&slot).unwrap_or_else(|| Err("SCShareableContent timed out".into()))
+    catch_objc(|| {
+        let slot = Arc::new((
+            Mutex::new(None::<Result<Retained<SCShareableContent>, String>>),
+            Condvar::new(),
+        ));
+        let s2 = slot.clone();
+        let handler = RcBlock::new(move |content: *mut SCShareableContent, err: *mut NSError| {
+            let res = if content.is_null() {
+                Err(ns_error_string(err))
+            } else {
+                // SAFETY: non-null pointer handed over by the completion handler.
+                match unsafe { Retained::retain(content) } {
+                    Some(r) => Ok(r),
+                    None => Err("failed to retain shareable content".into()),
+                }
+            };
+            *s2.0.lock() = Some(res);
+            s2.1.notify_all();
+        });
+        unsafe { SCShareableContent::getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler(false, false, &handler) };
+        wait_slot(&slot).unwrap_or_else(|| Err("SCShareableContent timed out".into()))
+    })
 }
 
 /// The audio tap: protocol object receiving sample buffers on the handler
@@ -172,10 +202,11 @@ define_class!(
             if r#type != SCStreamOutputType::Audio {
                 return;
             }
-            let frames = buf.num_samples() as usize;
-            if frames == 0 {
+            let frames = buf.num_samples();
+            if frames <= 0 {
                 return;
             }
+            let frames = frames as usize;
             // Non-interleaved f32 with all channels contiguous in one data
             // buffer (verified via the format description: 'lpcm' 0x29, block
             // length = frames × channels × 4). The AudioBufferList extraction
@@ -238,23 +269,25 @@ define_class!(
 );
 
 fn start_or_stop_capture(stream: &SCStream, start: bool) -> Result<(), String> {
-    let slot = Arc::new((Mutex::new(None::<Result<(), String>>), Condvar::new()));
-    let s2 = slot.clone();
-    let handler = RcBlock::new(move |err: *mut NSError| {
-        let res = if err.is_null() {
-            Ok(())
+    catch_objc(|| {
+        let slot = Arc::new((Mutex::new(None::<Result<(), String>>), Condvar::new()));
+        let s2 = slot.clone();
+        let handler = RcBlock::new(move |err: *mut NSError| {
+            let res = if err.is_null() {
+                Ok(())
+            } else {
+                Err(ns_error_string(err))
+            };
+            *s2.0.lock() = Some(res);
+            s2.1.notify_all();
+        });
+        if start {
+            unsafe { stream.startCaptureWithCompletionHandler(Some(&handler)) };
         } else {
-            Err(ns_error_string(err))
-        };
-        *s2.0.lock() = Some(res);
-        s2.1.notify_all();
-    });
-    if start {
-        unsafe { stream.startCaptureWithCompletionHandler(Some(&handler)) };
-    } else {
-        unsafe { stream.stopCaptureWithCompletionHandler(Some(&handler)) };
-    }
-    wait_slot(&slot).unwrap_or_else(|| Err("capture start/stop timed out".into()))
+            unsafe { stream.stopCaptureWithCompletionHandler(Some(&handler)) };
+        }
+        wait_slot(&slot).unwrap_or_else(|| Err("capture start/stop timed out".into()))
+    })
 }
 
 /// Screen Recording permission gate. `CGRequestScreenCaptureAccess` prompts on
@@ -277,19 +310,10 @@ fn request_permission() -> Result<(), String> {
 /// where dropping the tap mid-stream kills every callback), so the caller must
 /// keep it alive for the capture's lifetime.
 fn open_stream(ring: Arc<Mutex<VecDeque<f32>>>) -> Result<(Retained<SCStream>, Retained<AudioTap>), String> {
-    unsafe {
+    catch_objc(|| unsafe {
         let content = shareable_content()?;
         let displays = content.displays();
-        let main = CGMainDisplayID();
-        let mut display: Option<Retained<SCDisplay>> = None;
-        for i in 0..displays.len() {
-            let d = displays.objectAtIndex(i);
-            if d.displayID() == main {
-                display = Some(d);
-                break;
-            }
-        }
-        let display = display.unwrap_or_else(|| displays.objectAtIndex(0));
+        let display = select_display(&displays, CGMainDisplayID())?;
 
         let empty_windows: Retained<NSArray<SCWindow>> = NSArray::new();
         let filter = SCContentFilter::initWithDisplay_excludingWindows(
@@ -325,7 +349,7 @@ fn open_stream(ring: Arc<Mutex<VecDeque<f32>>>) -> Result<(Retained<SCStream>, R
             )
             .map_err(|e| e.localizedDescription().to_string())?;
         Ok((stream, tap))
-    }
+    })
 }
 
 pub fn run_capture(app: &AppHandle, stop: &AtomicBool, _device_id: &str) -> Result<(), String> {
@@ -375,6 +399,21 @@ mod tests {
 
     extern "C" {
         fn CGPreflightScreenCaptureAccess() -> bool;
+    }
+
+    #[test]
+    fn select_display_rejects_empty_array() {
+        let empty: Retained<NSArray<SCDisplay>> = NSArray::new();
+        let err = select_display(&empty, 0).expect_err("empty display list must fail without throwing");
+        assert!(err.contains("no active displays"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn catch_objc_converts_ns_exception_to_err() {
+        let empty: Retained<NSArray<SCDisplay>> = NSArray::new();
+        let err = catch_objc(|| Ok(empty.objectAtIndex(0)))
+            .expect_err("NSRangeException must be caught and turned into Err");
+        assert!(err.contains("Objective-C exception"), "unexpected error: {err}");
     }
 
     /// Smoke: with Screen Recording already granted, the stream must deliver
