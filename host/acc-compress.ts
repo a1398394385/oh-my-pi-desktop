@@ -37,7 +37,7 @@ export interface CompressOutcome {
 	projectedTokensAfter: number;
 	/** New tier from the post-compression projected total (spec §5.1, immediate). */
 	tier: "none" | "L1" | "L2" | "L3";
-	/** False when the folded set stayed under minCompress (spec §5.2). */
+	/** False when the folded set stayed under minCompress and the round could not exhaust a below-min manifest or land under L1 (spec §5.2). */
 	countedAsSuccess: boolean;
 	warning?: string;
 }
@@ -219,6 +219,12 @@ export function planCompression(
 	// with meta.forced=true).
 	const compressedIds = snapshot.manifest.ids.filter((id) => byId.has(id) && !keepSet.has(id));
 	const compressedTokens = compressedIds.reduce((n, id) => n + (byId.get(id)?.tokens ?? 0), 0);
+	// Physical ceiling of this round's manifest: truncation or a shrinking
+	// active zone can leave the whole visible manifest under minCompress.
+	const manifestActive = snapshot.manifest.ids.filter((id) => byId.has(id) && !protectedIds.has(id));
+	const manifestTokens = manifestActive.reduce((n, id) => n + (byId.get(id)?.tokens ?? 0), 0);
+	const manifestExhausted =
+		manifestActive.length > 0 && manifestActive.every((id) => keepSet.has(id) || compressedIds.includes(id));
 	const activeTokensBefore = activeTokens;
 	const forced = snapshot.forcedExecution;
 	const method: "normal" | "strong" = forced
@@ -302,11 +308,15 @@ export function planCompression(
 			tokensAfter: activeTokensAfter,
 		} as AccSummaryData["meta"],
 	};
-	// The projected total gates entry above; once admitted, minCompress only
-	// judges the folded set — L2 adds a warning, while L3 and forced turns do
-	// not count an undersized fold as success. A pure reset folds 0 and never counts.
+	// The projected total gates entry above; once admitted, minCompress judges
+	// the folded set — except when this round physically cannot reach it (the
+	// whole visible manifest is under minCompress and every non-kept candidate
+	// was folded). L2 adds a warning, while L3 and forced turns do not count an
+	// undersized fold as success. A pure reset folds 0 and never counts.
 	const tierBefore = computeTier(projectedTokens, p);
-	const countedAsSuccess = compressedTokens >= p.minCompress;
+	const countedAsSuccess =
+		compressedTokens >= p.minCompress ||
+		(manifestTokens < p.minCompress && manifestExhausted && compressedIds.length > 0);
 	const warning =
 		tierBefore === "L2" && !countedAsSuccess
 			? `compressed ${compressedTokens} tokens is under minCompress ${p.minCompress}; allowed with warning at ${tierBefore} tier.`

@@ -577,7 +577,7 @@ export class AccRuntimeState {
 		// A pinned test manifest suspends auto-generation and every injection.
 		const rs0 = this.#manifestOverride ? null : this.roundStatus;
 		if (rs0) {
-			this.#beginRequest();
+			this.#beginRequest(rs0);
 			let rs = rs0;
 			// The injections add tokens and the guard breach adds injections: the
 			// fixed point is bounded by the four tiers, so a short loop settles it.
@@ -670,13 +670,24 @@ export class AccRuntimeState {
 	}
 
 	/** Anchor the failure-exit machine to this request (spec §5.2 round attribution). */
-	#beginRequest(): void {
+	#beginRequest(rs: AccRoundStatus): void {
 		this.#requestSeq++;
-		if (this.#forcedFor > 0 && this.#requestSeq >= this.#forcedFor) this.#forcedRoundDelivered = true;
+		if (this.#forcedFor > 0 && this.#requestSeq >= this.#forcedFor) {
+			if (rs.tier === "none") {
+				// Compression or a provider-anchor drop brought the total back under
+				// L1: the armed round is obsolete and must not gate tools or leak into
+				// a later request.
+				this.#forcedFor = 0;
+				this.#forcedExecution = false;
+				return;
+			}
+			this.#forcedRoundDelivered = true;
+		}
 	}
 
 	/** True when this request must carry the per-request forced ephemeral and status pair. */
 	#forcedNow(rs: AccRoundStatus): boolean {
+		if (rs.tier === "none") return false;
 		return this.#forcedRoundDelivered || (this.#guardLineTokens > 0 && rs.projectedTokens > this.#guardLineTokens);
 	}
 
@@ -828,7 +839,7 @@ export class AccRuntimeState {
 
 	/** True while the current assistant turn is servicing the host-enforced L3 round. */
 	forcedRoundActive(): boolean {
-		return this.#forcedRoundDelivered;
+		return this.#forcedRoundDelivered && this.roundStatus !== null && this.roundStatus.tier !== "none";
 	}
 
 	/** True after the L3 force ladder gave up; the host drives base manual compaction. */
@@ -1167,11 +1178,6 @@ export class AccRuntimeState {
 		for (const id of plan.compressedIds) this.compressed.add(id);
 		this.manifest!.consumed = true;
 		this.#forcedExecution = false;
-		if (plan.countedAsSuccess) {
-			this.#successAt = this.#requestSeq;
-			if (this.#forcedRoundDelivered) this.#forcedRoundSuccess = true;
-			this.#forcedFailures = 0;
-		}
 		// Projected context after the write (spec §4): the anchored total moves by
 		// the local change of the projection — folded active blocks out, the new
 		// rendered zone block in (a strong reset charges the replaced zone too).
@@ -1181,6 +1187,14 @@ export class AccRuntimeState {
 			projectedTokensBefore + zoneTokensAfter + plan.activeTokensAfter - zoneTokensBefore - plan.activeTokensBefore,
 		);
 		const tierAfter = computeTier(projectedTokensAfter, this.params);
+		// Landing at or under L1 resolves the round even when the folded set
+		// stayed under minCompress: the context is back in the safe tier.
+		const countedAsSuccess = plan.countedAsSuccess || tierAfter === "none";
+		if (countedAsSuccess) {
+			this.#successAt = this.#requestSeq;
+			if (this.#forcedRoundDelivered) this.#forcedRoundSuccess = true;
+			this.#forcedFailures = 0;
+		}
 		// The same turn may call context_status next: publish the post-write total
 		// immediately (anchored base + local delta), not on the next projection.
 		this.#lastTotal = projectedTokensAfter;
@@ -1212,8 +1226,8 @@ export class AccRuntimeState {
 			activeTokensAfter: plan.activeTokensAfter,
 			projectedTokensAfter,
 			tier: tierAfter,
-			countedAsSuccess: plan.countedAsSuccess,
-			...(plan.warning ? { warning: plan.warning } : {}),
+			countedAsSuccess,
+			...(!countedAsSuccess && plan.warning ? { warning: plan.warning } : {}),
 		};
 	}
 

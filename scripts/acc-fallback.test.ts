@@ -152,6 +152,84 @@ describe("L3 force ladder exhaustion", () => {
 
 });
 
+describe("forced rounds follow the current tier", () => {
+	test("an armed round disarms and injects nothing once the context falls below L1", async () => {
+		const fx = makeFixture({
+			blocks: 10,
+			blockTokens: 100,
+			params: { l1: 300, l2: 600, l3: 900, minCompress: 30, target: 1_000_000 },
+		});
+		fx.state.projectView(fx.view);
+		assert.equal(fx.state.roundStatus!.tier, "L3");
+		fx.state.onTurnEnd(); // arm the next request
+
+		const small = fx.state.projectView(fx.view.slice(0, 1));
+		assert.equal(fx.state.roundStatus!.tier, "none", "one block sits below L1");
+		assert.equal(small.length, 1, "no synthetic status pair and no forced ephemeral injected");
+		assert.equal(fx.state.forcedRoundActive(), false, "the tool gate stays open");
+		fx.state.onTurnEnd();
+		assert.equal(fx.state.forcedFailureCount(), 0, "the obsolete arm is not counted as a failure");
+		assert.equal(fx.state.fallbackActive(), false);
+
+		fx.state.projectView(fx.view.slice(0, 5));
+		assert.equal(fx.state.roundStatus!.tier, "L1");
+		assert.equal(fx.state.forcedRoundActive(), false, "the canceled arm does not resurface");
+		const out = await fx.state.compress({ keep: [], summary: "condensed" });
+		if (!out.ok) throw new Error(`expected success, got ${out.code}`);
+		assert.equal(fx.state.zone.at(-1)!.meta.forced, undefined, "the canceled force does not execute forced-strong");
+		assert.equal(fx.state.zone.at(-1)!.meta.method, "normal");
+	});
+});
+
+describe("compression success beyond the raw minCompress floor", () => {
+	test("a fold under minCompress counts when the projected total lands below L1", async () => {
+		const fx = makeFixture({
+			blocks: 5,
+			blockTokens: 100,
+			params: { l1: 500, l2: 600, l3: 900, minCompress: 400, target: 1_000_000 },
+		});
+		fx.state.projectView(fx.view);
+		assert.equal(fx.state.roundStatus!.tier, "L1");
+		const keep = ["e0", "e1"].map((id) => fx.state.shortRef(id)!);
+		const out = await fx.state.compress({ keep, summary: "condensed" });
+		if (!out.ok) throw new Error(`expected success, got ${out.code}`);
+		assert.ok(out.compressed.tokens < 400, `compressed ${out.compressed.tokens} stays under minCompress`);
+		assert.equal(out.tier, "none", "the projected total landed below L1");
+		assert.equal(out.countedAsSuccess, true, "reaching the safe tier counts as success");
+	});
+
+	test("an exhausted manifest below minCompress counts inside a forced round", async () => {
+		const fx = makeFixture({
+			blocks: 10,
+			blockTokens: 100,
+			params: {
+				l1: 100,
+				l2: 200,
+				l3: 300,
+				minCompress: 5_000,
+				target: 1_000_000,
+				tailTurns: 8,
+				tailTokens: 0,
+				tailUserMessages: 0,
+			},
+		});
+		fx.state.projectView(fx.view);
+		assert.equal(fx.state.roundStatus!.tier, "L3");
+		assert.equal(fx.state.roundStatus!.manifestIds.length, 2, "the protected tail leaves two candidates");
+		fx.state.onTurnEnd(); // arm the forced round
+		fx.state.projectView(fx.view);
+		assert.equal(fx.state.forcedRoundActive(), true);
+		const out = await fx.state.compress({ keep: [], summary: "condensed" });
+		if (!out.ok) throw new Error(`expected success, got ${out.code}`);
+		assert.equal(out.compressed.blocks, 2, "the whole visible manifest was folded");
+		assert.ok(out.compressed.tokens < 5_000, "the folded set stays under minCompress");
+		assert.equal(out.countedAsSuccess, true, "exhausting a below-minCompress manifest counts as success");
+		fx.state.onTurnEnd();
+		assert.equal(fx.state.forcedFailureCount(), 0, "the forced round resolves as success");
+		assert.equal(fx.state.fallbackActive(), false, "no fallback is entered");
+	});
+});
+
 describe("fallback threshold reads the ACC projection", () => {
 	const model = { provider: "test", id: "fallback-model", contextWindow: 200_000 } as Model;
 
