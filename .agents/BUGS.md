@@ -174,6 +174,7 @@
 | BUG-181 | 新建会话侧栏先显示「空会话」数秒——列表帧早于 prompt 落 host 且兜底行 `firstMessage` 恒空 | 2026-11-21 |
 | BUG-183 | 消息页数学公式原样显示——`MdSurface` 未接数学渲染且官方插件语法不对齐 TUI | 2026-11-26 |
 | BUG-184 | ACP 活跃区按夹紧前的视图给图片计价——底座发请求前只保留上限内的图片，112 张截图的会话活跃区虚高 147K（124.1%） | 2026-11-28 |
+| BUG-185 | Windows 点变更卡片「打开」全机卡顿数秒——编辑器探测无条件 `spawnSync(where.exe)` 堵死宿主 + 文件页首屏同步渲染 1500 行 | 2026-12-18 |
 ---
 
 ## 详情
@@ -2806,3 +2807,21 @@ error 帧无 sessionId → `stream.ts` error handler 兜底 `toast(msg.message)`
 **验证**：`scripts/acp-projection-pairing.test.ts` 新增 2 例（上限外的最旧图片不计价、不进投影，块 tokens 与「底座夹紧后计数」逐块相等；折叠最新图片后旧图重新计价）。红绿判据：把 `projectView` 的计价输入临时换回原视图，2 例转红（e2 块 8 vs 期望 17），恢复后 13/13 绿。ACP 相关单测 9 个文件 113 pass；11 个 `smoke-acp-*.ts` 全部 exit 0。真实会话重放（真实 `AcpRuntimeState` + kimi-code/k3.1-pro + 截图时刻的 journal 前缀）：`roundStatus.activeTokens` 505,568 → 358,664，投影只剩 5 张图；provider 消息部分 395,954，差 37.3K 是 chat template 每条消息约 71 tokens 的封装开销（host 块模型不计，纯文本会话同样存在，属已知残差）。`bun run check` exit 0。未做：真机 Tauri 验证（需重建并重启 host）。
 
 **教训**：①挂在某个事件上的本地计数，必须问「这个事件之后、上线路之前，底座还会改写什么」——同一份视图在管道两端的口径可以不同；②卡片把 provider 锚定的总量与本地估算的分区混排，分区口径的偏差会直接表现为百分比失真；查看器被 usage 等比分摊掩盖不等于没有偏差（同 BUG-119）；③这类对齐复用底座函数而不是抄阈值（上限来自 catalog 且按宿主变化），并用「与底座夹紧结果逐块相等」做回归断言。
+
+### BUG-185: Windows 点变更卡片「打开」全机卡顿数秒——编辑器探测无条件 `spawnSync(where.exe)` 堵死宿主 + 文件页首屏同步渲染 1500 行
+
+**日期**：2026-12-18
+
+**状态**：已修复。
+
+**分诊**：②确认存量缺陷（Windows 特有，叠加上游 Bun 首次控制台子进程创建开销）。
+
+**现象**：Windows 上点击 agent 输出下方 diff 汇总卡片（`RunChanges`）某一项的「打开」按钮，整台电脑卡数秒、鼠标都卡。
+
+**根因**：两处叠加。①宿主主线程同步 spawn：点「打开」展开右栏 `FilePage`，标题栏 `FileTabActions` 的 `OpenWithMenu`（`prefetch=true`）立即发 `list_open_apps`；`host/editors.ts` 的 `resolveEditorDefAppPath` 注释写「先查安装路径再查 CLI shim」，实现却无条件先跑 `Bun.spawnSync(["where.exe", cmd])`（本机实测首次 `getFileOpenTargets` 耗时 3157–6102ms）。Windows 上 Bun 进程（含 `bun build --compile` 产物）首次直接创建控制台子进程会触发约 2.85s 的内核/安全软件等待（本机火绒 HIPS + Win11 26300；GUI 子进程 54ms、`cmd.exe` 24ms、后续子进程 15–50ms；`windowsHide:true` 无效），`spawnSync` 把单线程宿主事件循环整体冻结。②前端首屏长任务：`FvBody` 打开整文件首屏即同步提交 1500 行 DOM，再对最多 120K 字符跑 Shiki 主线程分词并二次提交 token spans；119KB TS 实测点击后连续 232+206+334ms 长任务（合计 772ms，最大帧间隔 550ms）。
+
+**修复**：①`host/editors.ts`：`resolveWindowsCommandPaths` 改异步 `Bun.spawn` + 3s 超时（对齐同文件 `run()`），`resolveEditorDefAppPath` 先查 `appPath`/`appPathCandidates` 命中即返回、未命中才异步回退 `where.exe`，`getInstalledEditors` 并行探测并用在途 Promise 去重，`openInEditor` 补 `await`。②`ui-src/components/main/right/FilePage.tsx`：`FvBody` 在无 `reqRange` 且未滚动时首屏窗口缩为 `INITIAL_WINDOW_LINES = 200`（上下 spacer 仍按真实总行数算，滚动条高度不变；首次滚动由既有 `onScroll` 在绘制前 `flushSync` 扩回 1500 行滑动窗口）。③新增 `ui-src/components/main/right/usePanelSettled.ts` 并接入 `FvBody` 与 `RunDiffPage`：右栏从折叠展开时，把代码行/差异行挂载与 Shiki 分词推迟到 `#right` 展开过渡结束后；面板已展开且无运行中过渡时同步就绪，切文件不增加延迟（注意 Blink 在 rAF 之后的样式重算阶段才创建新 CSS transition，需等第二帧 rAF 再用 `getAnimations()` 判定）。
+
+**验证**：新增 `scripts/editors.test.ts`（用微任务/`setImmediate` 顺序做零墙钟断言：bundle 命中不发起异步查询、CLI 回退不阻塞事件循环；修复前 2 红且 bundle 用例耗时 2967ms，修复后 2 绿）。`run-changes.test.ts` + `lightweight-diff-rows.test.ts` + `editors.test.ts` 合计 21 pass；`bun run check` 13 项门禁 + 前后端 typecheck 全绿；`bun run ui:build` 通过。`omp-desktop-test` 真宿主 + 无头 Edge CDP 实测同一 119KB 文件点「打开」：宿主 RPC >100ms 阻塞降为 0，`file_content` 15.2ms 到达，前端长任务 772ms → 56ms，最大帧间隔 550ms → 83.3ms；接入 `usePanelSettled` 后，200ms 展开滑动窗口内 >20ms 慢帧从 2–3 个（50ms + 83~100ms）降为 **0 个**（重内容在 `transitionend` 后挂载）。未做：真实 Tauri 窗口人工复测（交由用户验证）；非 git 会话且宿主此前未 spawn 过任何进程时，首次点击的 `where.exe` 回退仍有异步的 ~2.8s 系统首次 spawn 开销（不堵宿主与文件渲染，仅首次填充打开方式列表略慢）。`.md` 文件默认走 `MdSurface` 预览，27KB md 实测仍有 ~353ms 预览长任务（Streamdown 全管线，未在本次范围内改动）。
+
+**教训**：①注释声明的顺序（bundle 优先、CLI 兜底）不等于代码执行顺序——有副作用的兜底查询必须放在短路返回之后；②宿主单线程事件循环里任何 `spawnSync` 都是全 session 冻结点，Windows 首次进程创建还叠加系统级秒级开销，发现逻辑一律异步 + 超时；③虚拟滚动窗口的首屏 band 不必等于稳态 band，spacer 按总行数计算时缩小首屏 band 既不改变滚动几何，又能把首帧 DOM 与分词量降一个量级。

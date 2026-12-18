@@ -188,12 +188,19 @@ function createWindowsEditorDef(
   };
 }
 
-function resolveWindowsCommandPaths(command: string): string[] {
+// Async lookup with a cap: a sync spawn freezes the whole host event loop, and
+// on Windows the first console child spawn (or a stalled PATH network share)
+// can take seconds. `where.exe` exits 1 on a miss, which simply yields no lines.
+const COMMAND_LOOKUP_TIMEOUT_MS = 3000;
+
+async function resolveWindowsCommandPaths(command: string): Promise<string[]> {
   if (process.platform !== "win32") return [];
   try {
-    const proc = Bun.spawnSync(["where.exe", command], { stdout: "pipe", stderr: "ignore" });
-    return proc.stdout
-      .toString()
+    const proc = Bun.spawn(["where.exe", command], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+    const timer = setTimeout(() => proc.kill(), COMMAND_LOOKUP_TIMEOUT_MS);
+    const [, stdout] = await Promise.all([proc.exited, new Response(proc.stdout).text()]);
+    clearTimeout(timer);
+    return stdout
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line.length > 0 && existsSync(line));
@@ -203,9 +210,9 @@ function resolveWindowsCommandPaths(command: string): string[] {
 }
 
 // Windows PATH usually holds a bin\code.cmd shim; only the real exe can be launched directly
-function deriveWindowsAppPathsFromCommand(command: string, appNames: string[]): string[] {
+async function deriveWindowsAppPathsFromCommand(command: string, appNames: string[]): Promise<string[]> {
   const candidates: string[] = [];
-  for (const commandPath of resolveWindowsCommandPaths(command)) {
+  for (const commandPath of await resolveWindowsCommandPaths(command)) {
     const commandDir = pathWin32.dirname(commandPath);
     for (const appRoot of uniquePaths([commandDir, pathWin32.dirname(commandDir)])) {
       for (const appName of appNames) candidates.push(pathWin32.join(appRoot, appName));
@@ -268,19 +275,20 @@ function getEditorDefsForCurrentPlatform(): EditorDef[] {
 }
 
 /** Resolve the actual install path: bundle candidates first, then paths derived from the CLI shim. */
-export function resolveEditorDefAppPath(def: EditorDef): string | null {
+export async function resolveEditorDefAppPath(def: EditorDef): Promise<string | null> {
+  const bundleHit = uniquePaths([def.appPath, ...(def.appPathCandidates ?? [])]).find((candidate) => existsSync(candidate));
+  if (bundleHit) return bundleHit;
   const commandAppPaths =
     def.command && def.windowsCommandAppNames?.length
-      ? deriveWindowsAppPathsFromCommand(def.command, def.windowsCommandAppNames)
+      ? await deriveWindowsAppPathsFromCommand(def.command, def.windowsCommandAppNames)
       : [];
   const commandPaths =
     process.platform === "win32" && def.windowsCommandAppNames?.length
       ? []
       : def.command
-        ? resolveWindowsCommandPaths(def.command)
+        ? await resolveWindowsCommandPaths(def.command)
         : [];
-  const candidates = uniquePaths([def.appPath, ...(def.appPathCandidates ?? []), ...commandAppPaths, ...commandPaths]);
-  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+  return uniquePaths([...commandAppPaths, ...commandPaths]).find((candidate) => existsSync(candidate)) ?? null;
 }
 
 // ---------- App icon (.app bundle → Info.plist → .icns → embedded PNG) ----------
@@ -373,20 +381,26 @@ function getAppIconDataUrl(appPath: string): string | null {
 // ---------- Installed editors ----------
 
 let cachedEditors: EditorInfo[] | null = null;
+let installedEditorsInFlight: Promise<EditorInfo[]> | null = null;
 
 /** Windows allow-list (no per-file associations there yet), file managers pinned first. */
-export async function getInstalledEditors(): Promise<EditorInfo[]> {
-  if (cachedEditors) return cachedEditors;
-  const installed = getEditorDefsForCurrentPlatform()
-    .map((def) => ({ def, appPath: resolveEditorDefAppPath(def) }))
-    .filter((entry): entry is { def: EditorDef; appPath: string } => entry.appPath !== null);
-  const pinned = installed.filter(({ def }) => def.kind === "fileManager");
-  const rest = installed.filter(({ def }) => def.kind !== "fileManager");
-  cachedEditors = [...pinned, ...rest].map(({ def, appPath }) => {
-    const iconDataUrl = getAppIconDataUrl(appPath);
-    return { id: def.id, name: def.name, kind: def.kind, ...(iconDataUrl ? { iconDataUrl } : {}) };
+export function getInstalledEditors(): Promise<EditorInfo[]> {
+  if (cachedEditors) return Promise.resolve(cachedEditors);
+  installedEditorsInFlight ??= (async () => {
+    const installed = (
+      await Promise.all(getEditorDefsForCurrentPlatform().map(async (def) => ({ def, appPath: await resolveEditorDefAppPath(def) })))
+    ).filter((entry): entry is { def: EditorDef; appPath: string } => entry.appPath !== null);
+    const pinned = installed.filter(({ def }) => def.kind === "fileManager");
+    const rest = installed.filter(({ def }) => def.kind !== "fileManager");
+    cachedEditors = [...pinned, ...rest].map(({ def, appPath }) => {
+      const iconDataUrl = getAppIconDataUrl(appPath);
+      return { id: def.id, name: def.name, kind: def.kind, ...(iconDataUrl ? { iconDataUrl } : {}) };
+    });
+    return cachedEditors;
+  })().finally(() => {
+    installedEditorsInFlight = null;
   });
-  return cachedEditors;
+  return installedEditorsInFlight;
 }
 
 const SYS_APP_PREFIX = "sys:";
@@ -540,7 +554,7 @@ export async function openInEditor(editorId: string, target: string): Promise<vo
 
   const def = getEditorDefsForCurrentPlatform().find((editor) => editor.id === editorId);
   if (!def) throw new Error(hostI18n.t("errors.openWith.unknownApp", { app: editorId }));
-  const appPath = resolveEditorDefAppPath(def) ?? def.appPath;
+  const appPath = (await resolveEditorDefAppPath(def)) ?? def.appPath;
 
   // Editors/terminals: CLI first (the login-shell PATH is already merged in by gui-path.ts),
   // app bundle as fallback — the same two-stage launch as ZCodium

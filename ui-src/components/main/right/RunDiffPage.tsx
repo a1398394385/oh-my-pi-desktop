@@ -4,10 +4,12 @@ import { useAppStore } from "../../../store/index";
 import LightweightDiff from "../../diff/LightweightDiff";
 import { langOfPath } from "../../../lib/highlighter";
 import { splitPath } from "../../chat/util";
+import { usePanelSettled } from "./usePanelSettled";
 import { t } from "../../../i18n";
 
 export default function RunDiffPage() {
   const view = useAppStore((st) => st.runDiffView);
+  const settled = usePanelSettled();
   const { dir, name } = splitPath(view?.path ?? "");
   return (
     <>
@@ -19,7 +21,7 @@ export default function RunDiffPage() {
       <div className="rb-scroll" data-annot-file={view?.path}>
         {!view ? (
           <div className="py-3 text-faint text-ui-base">{t("right.noDiffContent")}</div>
-        ) : view.loading ? (
+        ) : view.loading || !settled ? (
           <div className="py-3 text-faint text-ui-base">{t("common.loading")}</div>
         ) : !view.diff ? (
           <div className="py-3 text-faint text-ui-base">{t("right.noDiffContent")}</div>

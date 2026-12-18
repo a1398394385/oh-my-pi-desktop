@@ -19,6 +19,7 @@ import { IMAGE_EXTS } from "../../chat/util";
 import MdSurface from "../../chat/MdSurface";
 import { copyText, SUCCESS_FLASH_MS } from "../sidebar/util";
 import MenuScrollList from "../../shared/MenuScrollList";
+import { usePanelSettled } from "./usePanelSettled";
 
 const FILE_VIEW_MAX_LINES = 800; // display window for over-long whole files: start at the request range's first line when present, otherwise from the top
 
@@ -795,6 +796,11 @@ function FvDetail() {
 // row drifts within RELINE of a window edge — a hysteresis band so normal page
 // scrolling doesn't thrash re-renders.
 const WINDOW_LINES = 1500;
+// First paint mounts a smaller band: opening a whole file otherwise commits
+// 1500 rows and Shiki-tokenizes up to 120k chars on the click's main thread
+// (~0.8s of long tasks). Spacers still cover the full file, and the first
+// scroll re-anchors into the full WINDOW_LINES band before paint.
+const INITIAL_WINDOW_LINES = 200;
 const BACKUP_LINES = 500;
 const RELINE_LINES = 300;
 
@@ -803,6 +809,13 @@ const RELINE_LINES = 300;
 // HIGHLIGHT_MAX_CHARS cap applies as before). Content is already fully in memory,
 // so window moves are pure rendering — no extra requests.
 function FvBody({ fv, bodyRef }: { fv: FileViewState; bodyRef: RefObject<HTMLDivElement | null> }) {
+  const { t } = useTranslation();
+  const settled = usePanelSettled();
+  if (!settled) return <div className="py-3 text-faint text-ui-base">{t("common.loading")}</div>;
+  return <FvBodyRows fv={fv} bodyRef={bodyRef} />;
+}
+
+function FvBodyRows({ fv, bodyRef }: { fv: FileViewState; bodyRef: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation();
   const lines = (fv.text ?? "").split("\n"); // text is always present (protocol data); the ?? "" is only a type fallback, same as the original under the protocol
   if (lines[lines.length - 1] === "") lines.pop(); // a trailing newline doesn't count as a line
@@ -813,10 +826,11 @@ function FvBody({ fv, bodyRef }: { fv: FileViewState; bodyRef: RefObject<HTMLDiv
   // (FvDetail keys FvBody by path).
   const [anchor, setAnchor] = useState<number | null>(null);
   const first = Math.max(1, anchor ?? (reqStart ?? 1));
+  const winLimit = anchor === null && reqStart == null ? INITIAL_WINDOW_LINES : WINDOW_LINES;
   const winStart = expandable
-    ? Math.max(0, Math.min(first - 1 - BACKUP_LINES, lines.length - WINDOW_LINES))
+    ? Math.max(0, Math.min(first - 1 - BACKUP_LINES, lines.length - winLimit))
     : 0;
-  const winLen = expandable ? Math.min(WINDOW_LINES, lines.length - winStart) : lines.length;
+  const winLen = expandable ? Math.min(winLimit, lines.length - winStart) : lines.length;
   const shown = expandable ? lines.slice(winStart, winStart + winLen) : lines;
   const winStartLine = winStart + 1;
   const lineNoOf = (i: number): number | null | undefined => (fv.lineNumbers ? fv.lineNumbers[i] : winStartLine + i);
