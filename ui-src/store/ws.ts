@@ -1,6 +1,6 @@
 // WS connection slice: ws/connected/connText, send, the connect retry loop, the stamped event
 // guard, and the frame dispatch entry. All frame business handling lives in store/wsHandlers/
-// (five-domain handler tables); heavy session-domain logic sank into store/session.ts, terminal
+// (per-domain handler tables); heavy session-domain logic lives in store/session.ts, terminal
 // frames are pushed straight to store/terminal.ts.
 import type { StateCreator } from "zustand";
 import type { AppStore } from "./index";

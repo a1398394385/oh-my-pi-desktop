@@ -4,7 +4,7 @@ import { rangeMeta, TIME_RANGES } from "./data/range";
 import { LiveChip } from "./LiveChip";
 import { type DashboardSection, useNav } from "./nav";
 import {
-  AcpRoute,
+  AccRoute,
   CostsRoute,
   ErrorsRoute,
   FrustrationRoute,
@@ -114,8 +114,8 @@ export function StatsShell() {
         return <ProjectsRoute active={active} range={range} />;
       case "gain":
         return <GainRoute active={active} range={range} />;
-      case "acp":
-        return <AcpRoute active={active} range={range} />;
+      case "acc":
+        return <AccRoute active={active} range={range} />;
       case "spotlight":
         return <SpotlightRoute active={active} range={range} />;
     }

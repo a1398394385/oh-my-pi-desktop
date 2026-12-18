@@ -102,8 +102,6 @@ pub fn run_capture(app: &AppHandle, stop: &AtomicBool, device_id: &str) -> Resul
             return Err("capture read failed".into());
         };
 
-        // Mono mixdown into the analysis window, zero-padded when the buffer is
-        // shorter than the FFT window.
         mono.fill(0.0);
         let samples = (frames as usize).saturating_mul(channels).min(FFT_SIZE);
         for i in 0..samples {

@@ -37,7 +37,6 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        // Pill language: same as .sel (transparent background + radius 999 + hover/open --panel-2 background)
         "group/sel inline-flex flex-none shrink-0 cursor-pointer items-center gap-[7px] text-left rounded-full border-0 bg-transparent px-[10px] py-[5px] text-dim outline-none",
         "transition-[background-color,color] duration-[var(--dur-snap)] ease-[var(--swift)]",
         "hover:bg-hover-fill hover:text-text data-[state=open]:bg-panel-2 data-[state=open]:text-text",
@@ -59,9 +58,8 @@ function SelectTrigger({
 
 // Popover: popper positioning (the original .sel>.menu sat 6px below the
 // anchor, end-aligned, z-90); entrance uses the global popIn (dropping-down
-// variants slide in from 6px above). Shadow keeps the dark-theme value (a
-// lighter light-theme opacity awaits a unified pass in style.css, as noted in
-// the report).
+// variants slide in from 6px above). No shadow of its own — the in-place
+// settings expansion strips box-shadow from the portalled content.
 function SelectContent({
   className,
   children,

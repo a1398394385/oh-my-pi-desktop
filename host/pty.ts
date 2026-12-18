@@ -75,7 +75,6 @@ export interface PtySession {
 const sessions = new Map<string, PtySession>();
 const byOwner = new WeakMap<object, Set<string>>();
 
-// Create a session: start a native PTY via pi-natives.
 // onData receives the raw pty output (UTF-8 string); onExit is called once
 // after the child process exits.
 export async function createTerminal(

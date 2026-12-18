@@ -1,6 +1,6 @@
 // Settings center slice: open state/current page, host settings and schema, model catalog and roles,
 // provider management views, login flow state, asset editor (skills/agents/mcp/memory) reply
-// landing. Moved over from store.ts (P3 wave 2).
+// landing.
 import type { StateCreator } from "zustand";
 import type { AppStore } from "./index";
 import { REMOTE } from "./ws";
@@ -41,7 +41,7 @@ export interface RemoteConfigState {
 
 export interface SettingsSlice {
   settingsOpen: boolean; // fullscreen overlay open state
-  settingsPage: string; // current settings page id
+  settingsPage: string;
   settingsModelManage: boolean; // legacy manage-view flag retained for compatibility
   modelsOpen: boolean; // top-level ActivityRail model manager view
   extensionsOpen: boolean; // top-level ActivityRail extension center view
@@ -57,15 +57,15 @@ export interface SettingsSlice {
   mpDetailProv: AllProviderEntry | null; // current provider on the provider detail page (written by card clicks)
   allProvidersCache: AllProviderEntry[] | null; // all_providers reply cache (add-view card grid)
   mpManualView: boolean; // manual-add wizard view (nested under mpAddView)
-  manualProbe: { models: ManualProbeModel[]; failed: boolean; message?: string; at: number } | null; // latest probe reply
-  manualProbing: boolean; // probe request in flight
-  manualSaving: boolean; // save request in flight
+  manualProbe: { models: ManualProbeModel[]; failed: boolean; message?: string; at: number } | null;
+  manualProbing: boolean;
+  manualSaving: boolean;
   manualModelSaving: string | null; // per-model metadata save in flight (model id)
   providerMeta: { provider: string; exists: boolean; rows: Record<string, { saved: ManualProbeCatalogMatch | null; catalog: ManualProbeCatalogMatch | null }> } | null; // provider_model_meta reply (detail-list editor prefill)
   modelTestResults: Record<string, { status: "running" | "ok" | "fail"; latencyMs?: number; message?: string; reply?: string; ts: number }>; // per-model connectivity test (provider_model_test reply)
   loginBusy: boolean;
   loginReqId: number;
-  loginBanner: string | null; // OMP login progress banner text
+  loginBanner: string | null;
   loginUrl: string | null; // authorization URL of the current login, for the manual copy fallback
   loginPromptData: LoginPromptFrame | null; // login_prompt paste-code dialog data
   agentAssets: AgentAssetsPayload | null;
@@ -213,9 +213,8 @@ export const createSettingsSlice: StateCreator<AppStore, [], [], SettingsSlice> 
       console.warn("[update] startup check failed", error);
     }
   },
-  // The data-request burst when the settings center opens (moved over from the old
-  // refreshSettingsData; send silently drops while not connected, and the connect onopen
-  // refetches once the connection is ready)
+  // The data-request burst when the settings center opens (send silently drops while not
+  // connected, and the connect onopen refetches once the connection is ready)
   refreshSettingsData() {
     if (!get().settingsSchema) get().send({ type: "get_settings_schema" });
     get().send({ type: "get_settings" });

@@ -23,7 +23,7 @@ const rows: TapRow[] = [];
 
 const label = (el: EventTarget | null): string => {
   if (!(el instanceof Element)) return String(el);
-  // getAttribute covers both HTML and SVG (className is deprecated on Element).
+  // getAttribute covers both HTML and SVG: SVGElement.className is an SVGAnimatedString, not a string.
   const cls = (el.getAttribute("class") ?? "")
     .split(/\s+/)
     .filter(Boolean)

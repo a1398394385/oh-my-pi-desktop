@@ -1,6 +1,5 @@
 // File and git domain RPC: file page reads (text/image/dir tree), single-file
 // diff, git status/branches/write operations.
-// Moved over from the main.ts message dispatch (third slice).
 //
 // Git argv/env/timeout all come from host/git.ts — this file holds only git
 // *semantics* (which command, what to do with the output), so the process-level
@@ -132,7 +131,6 @@ export const filesHandlers: Record<string, RpcHandler> = {
     );
   },
   async read_file(ws, msg) {
-    // Full file content for the file page (shared by read-line clicks / file-tree click details); text files capped at 2MB
     const p = String(msg.path ?? "");
     if (!p) throw new Error(hostI18n.t("errors.param.missingPath"));
     const remote = await remoteTargetFor(p);
@@ -175,10 +173,8 @@ export const filesHandlers: Record<string, RpcHandler> = {
     ws.send(JSON.stringify({ type: "file_content", path: p, text: buf.toString("utf8") }));
   },
   async read_image(ws, msg) {
-    // Image binary read (conversation attachment previews etc.): extension
-    // whitelist + 8MB cap, returned as base64;
-    // path validation matches read_file's looseness (only requires non-empty
-    // and is-a-file)
+    // Path validation stays as loose as read_file's (non-empty + is-a-file):
+    // the extension whitelist and the 8MB cap are the only extra gates.
     const p = String(msg.path ?? "");
     if (!p) throw new Error(hostI18n.t("errors.param.missingPath"));
     const MIME: Record<string, string> = {
@@ -235,7 +231,6 @@ export const filesHandlers: Record<string, RpcHandler> = {
     ws.send(JSON.stringify({ type: "file_copied", path: to }));
   },
   async list_dir(ws, msg) {
-    // Single-level file tree listing: directories first, alphabetical; hides .git/.DS_Store
     const dir = String(msg.path ?? "");
     if (!dir) throw new Error(hostI18n.t("errors.param.missingPath"));
     const remote = await remoteTargetFor(dir);
@@ -268,9 +263,9 @@ export const filesHandlers: Record<string, RpcHandler> = {
     ws.send(JSON.stringify({ type: "dir_list", path: dir, entries }));
   },
   async git_stage(ws, msg) {
-    // Stage: git add -- <paths> (argument array passed straight through; -- prevents path injection).
-    // Deliberately NOT blocked mid-rebase/merge: `git add` on a resolved conflict is
-    // how the user finishes that operation.
+    // `--` keeps paths out of option position. Deliberately NOT blocked
+    // mid-rebase/merge: `git add` on a resolved conflict is how the user
+    // finishes that operation.
     const cwd = typeof msg.cwd === "string" && msg.cwd ? msg.cwd : defaultCwd;
     const line = lineSelection(msg);
     if (line) {
@@ -284,8 +279,8 @@ export const filesHandlers: Record<string, RpcHandler> = {
     ws.send(JSON.stringify(r.ok ? { type: "git_staged", cwd, ok: true } : { type: "git_staged", cwd, error: gitError(r) }));
   },
   async git_unstage(ws, msg) {
-    // Unstage: git reset HEAD -- <paths>. Refused while a rebase/merge is open —
-    // resetting the index there silently rewrites the operation's own state.
+    // Refused while a rebase/merge is open — resetting the index there silently
+    // rewrites the operation's own state.
     const cwd = typeof msg.cwd === "string" && msg.cwd ? msg.cwd : defaultCwd;
     const line = lineSelection(msg);
     if (line) {
@@ -309,9 +304,8 @@ export const filesHandlers: Record<string, RpcHandler> = {
     ws.send(JSON.stringify(r.ok ? { type: "git_unstaged", cwd, ok: true } : { type: "git_unstaged", cwd, error: gitError(r) }));
   },
   async git_discard(ws, msg) {
-    // Discard working-tree changes (destructive, already double-confirmed on
-    // the UI side, host executes directly): tracked files restore via one
-    // batched checkout --, untracked files delete via one batched clean -f --
+    // Destructive, already double-confirmed on the UI side. Tracked files restore
+    // via one batched checkout --, untracked files delete via one batched clean -f --
     // (same shape as git_stage; a per-path loop costs 2 spawns per file).
     // One ls-files -z run partitions the list; a pathspec naming a directory
     // still counts as tracked when any listed file sits beneath it.
@@ -359,10 +353,10 @@ export const filesHandlers: Record<string, RpcHandler> = {
     ws.send(JSON.stringify(err ? { type: "git_discarded", cwd, error: err } : { type: "git_discarded", cwd, ok: true }));
   },
   async git_commit(ws, msg) {
-    // Commit: message goes through the argument array (no shell
-    // concatenation, injection-proof); paths omitted = commit everything
-    // staged, given = pathspec commit (git auto-stages those paths' changes
-    // and commits only them). The reply carries the new commit sha.
+    // Message goes through the argument array (no shell concatenation,
+    // injection-proof); paths omitted = commit everything staged, given =
+    // pathspec commit (git auto-stages those paths' changes and commits only
+    // them).
     const cwd = typeof msg.cwd === "string" && msg.cwd ? msg.cwd : defaultCwd;
     const message = String(msg.message ?? "");
     if (!message.trim()) throw new Error(hostI18n.t("errors.param.missingMessage"));
@@ -426,7 +420,6 @@ export const filesHandlers: Record<string, RpcHandler> = {
     let ahead = 0;
     let behind = 0;
     let upstream = "";
-    // One NUL per record; split keeps empty tails out.
     const recs = p.stdout.split("\0");
     const addFile = (code: string, filePath: string, origPath?: string) => {
       const [x, y] = code;

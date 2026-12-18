@@ -37,7 +37,6 @@ export default function SearchPalette() {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  // Aggregate all disk sessions (unnamed/untitled sessions display with the firstMessage fallback label, aligned with the sidebar SessionRow)
   const allSessions = useMemo(
     () => collectSessionMatches(diskProjects, archivedSessions, t("sidebar.emptySession")),
     [diskProjects, archivedSessions, t],
@@ -57,7 +56,7 @@ export default function SearchPalette() {
   // In flight: the current keyword hasn't been answered yet (the stale frame from the previous keyword is ignored above)
   const textSearching = tab === "sessions" && kw.length >= 2 && sessionTextSearch?.query !== kw;
 
-  // Current tab's visible rows: a flat hit list (keyboard nav order) plus its group caption
+  // Current tab's visible rows, flattened for keyboard nav, plus its group caption
   const { groupLabel, hits }: { groupLabel: string; hits: PaletteHit[] } = useMemo(() => {
     if (tab === "sessions") {
       const matches = mergeSearchMatches(allSessions, textHits, kw, t("sidebar.untitledSession"));
@@ -97,7 +96,7 @@ export default function SearchPalette() {
     listRef.current?.scrollTo({ top: 0 });
   }, [kw, tab]);
 
-  // During keyboard up/down navigation, auto-scroll the highlighted item into view
+  // Only arrow-key navigation scrolls the list; a hovered row must not yank the scroll position
   useEffect(() => {
     if (!isKeyboardNavRef.current) return;
     const activeEl = listRef.current?.querySelector<HTMLElement>(".palette-item.on");
@@ -122,7 +121,6 @@ export default function SearchPalette() {
 
   if (!open) return null;
 
-  // Open the session detail page: switch to the session, expand its project, and close the welcome screen
   const handleOpenSession = (path: string, cwd?: string) => {
     // Narrow: the chat page replaces the session list (ZCode remote navigation)
     useAppStore.getState().setMobileCol("main");
@@ -143,8 +141,6 @@ export default function SearchPalette() {
     close();
   };
 
-  // Activate the highlighted row: settings items jump to their settings page,
-  // sessions open the session detail page.
   const activateHit = (hit: PaletteHit) => {
     if (hit.kind === "settings") {
       openSettings(hit.pageId);

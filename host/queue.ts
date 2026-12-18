@@ -68,7 +68,6 @@ function parkFollowUpTail(entry: PoolEntry) {
   agent.replaceQueue("followUp", queue.filter((_, i) => i < start));
 }
 
-// Extract the pi-th user message from the parked staging (with its leading hidden companions); returns the extracted elements
 function extractParkedAt(entry: PoolEntry, pi: number): any[] {
   const parked = entry.parkedFollowUp;
   let n = -1;
@@ -88,7 +87,7 @@ function extractParkedAt(entry: PoolEntry, pi: number): any[] {
   return extracted;
 }
 
-// Release the parked head (with leading companions) back into the agent queue. Queue entries keep their original enqueued structure, so returning them directly preserves images etc.
+// Queue entries keep their original enqueued structure, so returning them directly preserves images etc.
 function releaseOneParked(entry: PoolEntry): any[] {
   const u = entry.parkedFollowUp.findIndex((m) => isUserQueuedMessage(m));
   if (u < 0) return [];
@@ -137,7 +136,6 @@ export function driveQueuedFollowUp(entry: PoolEntry): void {
   );
 }
 
-// Remove the index-th user message and its immediately preceding hidden companions (image descriptions etc.); returns the filtered new array
 function removeUserMessage(queue: readonly any[], index: number): any[] {
   let n = -1;
   let target = -1;
@@ -196,10 +194,7 @@ function handleDropQueued(
   agent.replaceQueue(which, next);
 }
 
-// Send now: turn the index-th followUp entry (full view, including parked
-// staging) into a steer injection;
-// park all remaining queued messages so this run injects only the clicked
-// one
+// Park all remaining queued messages so this run injects only the clicked one.
 async function handleSendNow(_ws: { send(data: string): unknown }, sessionId: string, index: number) {
   const entry = sessions.get(sessionId);
   if (!entry) throw new Error(hostI18n.t("errors.session.notFound", { sessionId }));
@@ -274,7 +269,6 @@ function handleReorderQueued(ws: { send(data: string): unknown }, sessionId: str
   agent.replaceQueue("followUp", rest.slice(0, cut));
 }
 
-// Requeue: move the index-th steer-queue entry back to the top of followUp (dropping the steer marker)
 function handleRequeue(_ws: { send(data: string): unknown }, sessionId: string, index: number) {
   const entry = sessions.get(sessionId);
   if (!entry) throw new Error(hostI18n.t("errors.session.notFound", { sessionId }));

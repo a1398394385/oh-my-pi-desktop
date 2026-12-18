@@ -99,7 +99,6 @@
   overflow: hidden; min-height: 2.8em;
 }
 
-/* Bottom row: status/schedule badge left, delivery + run-count pills grouped right */
 .al-card-meta { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
 /* One skeleton for all three bottom pills (box, radius, inset, type) so they line up at the
    same height; only ink and fill differ per status. */
@@ -124,7 +123,6 @@
    The auto left margin parks it against the row's right end, just left of the run count. */
 .al-delivery { flex: none; margin-left: auto; color: var(--dim); background: var(--card-hl); }
 
-/* Run-count pill: pinned to the row's right end */
 .al-runcount { flex: none; color: var(--faint); background: var(--card-hl); }
 /* shortcut: the pill fill rides --card-hl because its dark value is the requested #222222;
    give the pills their own token if the two ever need to diverge. */
@@ -144,7 +142,6 @@
 .al-menu .mi.al-danger { color: var(--err); }
 .al-menu .mi.al-danger .al-mi-ic { color: var(--err); }
 
-/* Empty states: plain "no automations" text and the slim filtered placeholder */
 .al-filter-empty {
   margin-top: 8px; padding: 12px 14px;
   border: 1px solid var(--line-soft); border-radius: 10px;

@@ -9,7 +9,6 @@ import { H } from "../state.ts";
 import { RUNS_PER_AUTOMATION_KEEP } from "./types.ts";
 import type { Automation, AutomationRun, AutomationsFile } from "./types.ts";
 
-/** Read the automations document (missing/corrupt file -> empty state). */
 export function readAutomations(): AutomationsFile {
   try {
     // Host-written file: trust the outer shape, fall back per section.

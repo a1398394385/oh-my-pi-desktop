@@ -1,13 +1,12 @@
-// Tool rows: tool name → label kind mapping and per-label row rendering. Migrated from
-// ui/tool-labels.js (renderToolItem/toolKind + the render functions). Adding or removing a
+// Tool rows: tool name → label kind mapping and per-label row rendering. Adding or removing a
 // tool label only touches this file.
-import { memo, useLayoutEffect, useState } from "react";
+import { memo, useState } from "react";
 import type { ReactNode } from "react";
 import type { ToolItem } from "../../types/session";
 import { bumpGroupExpand, useGroupExpandVersion, cmdExpand, devExpand } from "../../store/groupExpand";
 export { cmdExpand, devExpand };
 import Icon from "../../Icon";
-import { Ellip, FileChip, LinkedText, FadeBox, useLift, openReadFileInSidebar, uniqueFiles, splitPath, ReadRow, Spin, patchActiveItem, patchGroupSub } from "./parts";
+import { Ellip, FileChip, LinkedText, FadeBox, DetailCard, useLift, openReadFileInSidebar, uniqueFiles, splitPath, ReadRow, Spin, patchActiveItem, patchGroupSub } from "./parts";
 import EditRow, { renderChange, renderReadGroup } from "./EditRow";
 import { isDevicePath, deviceNameOf, yieldSummary } from "./util";
 import { fmtTokens } from "../../store/utils";
@@ -19,12 +18,12 @@ import { t } from "../../i18n";
 // ---------- Terminal row (bash/shell/eval) and background tool row (hub): expand card with command on top, output below ----------
 function CmdCard({ command, item, liftRef }: { command?: string; item: ToolItem; liftRef?: (el: HTMLElement | null) => void }) {
   return (
-    <div ref={liftRef} className="cmd-card drop">
+    <DetailCard className="cmd-card drop" liftRef={liftRef}>
       <FadeBox className="cmd-card-cmd">{command || t("chat.noCommand")}</FadeBox>
       <FadeBox className="cmd-card-out" as="pre">
         {item.output || (item.running ? <Spin /> : t("chat.noOutput"))}
       </FadeBox>
-    </div>
+    </DetailCard>
   );
 }
 // The row shows the intent and `command` becomes the tooltip + card body: measured over 45k
@@ -129,7 +128,7 @@ export function renderCmdGroup(item: ToolItem) {
   const subs = (item.group ?? []) as ToolItem[];
   return <CmdGroup subs={subs} />;
 }
-// hub summary: op + target + params/command/text (same interaction as the terminal row, label "Background", icon 13)
+// hub summary: op + target + params/command/text (same interaction as the terminal row)
 function hubSummary(args: NonNullable<ToolItem["args"]>) {
   const op = args.op || "hub";
   const target = args.name || args.application || "";
@@ -156,7 +155,7 @@ function renderTodo(item: ToolItem) {
     </div>
   );
 }
-// ---------- The read row has migrated to ReadRow in parts.tsx (shared by standalone / in-lookup-group, supports click-to-expand content) ----------
+// ---------- Read rows render via ReadRow in parts.tsx (shared by standalone / in-lookup-group) ----------
 // ---------- grep / glob row: pattern + directory (truncated with ellipsis) ----------
 function renderGrep(item: ToolItem) {
   const pat = item.args?.pattern || item.text || "";
@@ -189,8 +188,8 @@ function renderGlob(item: ToolItem) {
   );
 }
 
-// Wait row: coordination wait (background jobs / peer messages), mirrors the TUI's waitToolRenderer
-// summary. The full job snapshot is available via the expandable card (details JSON / output text).
+// Wait row: coordination wait (background jobs / peer messages), mirrors the TUI's
+// waitToolRenderer summary; the expandable card carries the full job snapshot.
 function renderWait(item: ToolItem) {
   const details = item.details as { jobs?: { status?: string }[]; agents?: unknown[]; waited?: { body?: unknown } | null } | undefined;
   let summary = "";
@@ -246,9 +245,7 @@ function taskSummary(item: ToolItem): string {
   return typeof args.task === "string" ? args.task.split("\n")[0].trim() : "";
 }
 function renderTask(item: ToolItem) {
-  // The spawn count rides next to the label ("Subagent ×3"); the summary keeps the
-  // assignment gist (agent type / first line). No `item.text` fallback: that is the bare
-  // tool name ("task"), which the label already says.
+  // No `item.text` fallback: that is the bare tool name ("task"), which the label already says.
   return <ExpandableRow item={item} iconName="agents" label={t("chat.labelTask")} count={taskSpawnCount(item)} summary={taskSummary(item)} />;
 }
 // Yield row: a subagent submitting its structured result (the base's YieldTool). The summary
@@ -369,48 +366,6 @@ function AskArgs({ questions }: { questions: NonNullable<NonNullable<ToolItem["a
     </div>
   );
 }
-// Args JSON body. A payload of 5–10 rendered lines folds to 4 whole lines with a left-aligned
-// "show all" row instead of an inner scrollbar: that range is short enough to read in one go,
-// and a nested scroll inside the stream's scroll chain costs a second gesture for two lines.
-// Past 10 lines the shipped 4.5-line internal scroll stays. Line count is measured, not
-// predicted: the JSON wraps at word breaks, so only the rendered height knows.
-const ARGS_FOLD_ROWS = 4;
-const ARGS_FOLD_LIMIT = 10;
-function ArgsBox({ text }: { text: string }) {
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  const [rows, setRows] = useState(0);
-  const [open, setOpen] = useState(false);
-  useLayoutEffect(() => {
-    if (!el) return;
-    const measure = () => {
-      const cs = getComputedStyle(el);
-      const lineHeight = Number.parseFloat(cs.lineHeight) || 18;
-      const inner = el.scrollHeight - (Number.parseFloat(cs.paddingTop) || 0) - (Number.parseFloat(cs.paddingBottom) || 0);
-      setRows(Math.round(inner / lineHeight));
-    };
-    measure();
-    // A width change (window/zoom) rewraps the payload, so the line count moves with it
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [el, text]);
-  const fold = rows > ARGS_FOLD_ROWS && rows <= ARGS_FOLD_LIMIT;
-  return (
-    <>
-      <FadeBox elRef={setEl} className={"cmd-card-cmd" + (fold ? " folded" : "") + (fold && open ? " open" : "")}>
-        {text}
-      </FadeBox>
-      {fold ? (
-        <div className="cmd-card-foot">
-          <button type="button" onClick={() => setOpen(!open)}>
-            {open ? t("chat.argsCollapse") : t("chat.argsExpand")}
-            <Icon name={open ? "chevronUp" : "chevronDown"} size={12} />
-          </button>
-        </div>
-      ) : null}
-    </>
-  );
-}
 // input: the row's former summary (icon/label/parameters) moved into the card head, so the
 // collapsed row can lead with the model-written intent; callers that pass it keep their own
 // layout instead of the raw args JSON
@@ -424,7 +379,7 @@ function ContentCard({ item, liftRef, noInput, input }: { item: ToolItem; liftRe
     detailText ||
     (item.details ? truncateText(JSON.stringify(item.details, null, 2)) : "");
   return (
-    <div ref={liftRef} className="cmd-card drop">
+    <DetailCard className="cmd-card drop" liftRef={liftRef}>
       {noInput ? null : input ? (
         input
       ) : item.name === "task" ? (
@@ -432,14 +387,14 @@ function ContentCard({ item, liftRef, noInput, input }: { item: ToolItem; liftRe
       ) : item.name === "ask" && Array.isArray(item.args?.questions) ? (
         <AskArgs questions={item.args.questions} />
       ) : (
-        <ArgsBox text={truncateText(item.args ? JSON.stringify(item.args, null, 2) : t("chat.noParams"))} />
+        <FadeBox className="cmd-card-cmd">{truncateText(item.args ? JSON.stringify(item.args, null, 2) : t("chat.noParams"))}</FadeBox>
       )}
       {item.name !== "task" && (
         <FadeBox className="cmd-card-out" as="pre">
           {outText ? <LinkedText text={outText} /> : item.running ? <Spin /> : t("chat.noOutput")}
         </FadeBox>
       )}
-    </div>
+    </DetailCard>
   );
 }
 // `count` renders a dim spawn-count badge right after the row label (task rows: "Subagent ×3");
@@ -481,7 +436,6 @@ function renderFind(item: ToolItem) {
     />
   );
 }
-// Web search row
 function renderWebSearch(item: ToolItem) {
   const query = item.args?.query || item.text || "";
   return (
@@ -511,12 +465,12 @@ function renderSessionContext(item: ToolItem) {
     : `${String(args.sessionId || "")}${args.fromTurn !== undefined || args.toTurn !== undefined ? ` · ${args.fromTurn ?? 0}–${args.toTurn ?? "end"}` : ""}`;
   return <ExpandableRow item={item} iconName="search" label={t("chat.labelSessionContext")} summary={summary || item.text || ""} />;
 }
-// ---------- ACP context-management rows (host/acp-status-tool.ts · acp-assembly.ts) ----------
+// ---------- ACC context-management rows (host/acc-status-tool.ts · acc-assembly.ts) ----------
 // context_status dashboard: `[context-status] tier=L1 compress=normal zone=N tokens active=N tokens projected=N tokens activeBlocks=N`
-const ACP_REPORT_RE = /tier=(\S+)\s+compress=\S+\s+zone=\d+ tokens active=(\d+) tokens projected=\d+ tokens activeBlocks=(\d+)/;
+const ACC_REPORT_RE = /tier=(\S+)\s+compress=\S+\s+zone=\d+ tokens active=(\d+) tokens projected=\d+ tokens activeBlocks=(\d+)/;
 function renderContextStatus(item: ToolItem) {
-  const m = ACP_REPORT_RE.exec(item.output || "");
-  // context_status takes no parameters (`parameters: type({})` in host/acp-status-tool.ts), so the
+  const m = ACC_REPORT_RE.exec(item.output || "");
+  // context_status takes no parameters (`parameters: type({})` in host/acc-status-tool.ts), so the
   // model has nowhere to write the `i` intent every other tool row carries — the row leads with a
   // fixed action label instead. Behind it: the tier (dropped when `none`, the no-prompt tier), the
   // active-block count and the active-zone occupancy.
@@ -595,11 +549,10 @@ function renderCompressContext(item: ToolItem) {
   if (parsed?.ok === false) {
     return <div className="act err">{`✗ ${t("chat.compressFailed", { error: parsed.error || "" })}`}</div>;
   }
-  // Real projected-context change when the host reported one (delta, negated = the request
-  // got smaller); outcomes journaled before that field existed only carry the folded-block
-  // counts, so the row degrades to those.
-  // Folded counts are the positive-norm numbers the row advertises; delta (negated when the
-  // request shrank) is only the fallback for outcomes that carry no compressed counts.
+  // Real projected-context change when the host reported one; outcomes journaled before that
+  // field existed only carry folded-block counts, so the row degrades to those. Compressed
+  // counts are the positive-norm numbers the row advertises, delta (negated when the request
+  // shrank) is only the fallback.
   const d = parsed?.compressed ?? parsed?.delta;
   const blocks = d?.blocks;
   const tokens = d?.tokens;
@@ -613,7 +566,6 @@ function renderCompressContext(item: ToolItem) {
       : t("chat.labelCompressContext");
   return <CompressPhase item={item} text={text} />;
 }
-// Debug row: action and target (launch program / file:line)
 function renderDebug(item: ToolItem) {
   const args = item.args || {};
   const action = args.action ? String(args.action).replaceAll("_", " ") : "request";
@@ -630,7 +582,6 @@ function renderDebug(item: ToolItem) {
     />
   );
 }
-// GitHub row: operation and object (repo/path/query/title)
 function renderGithub(item: ToolItem) {
   const args = item.args || {};
   const op = args.op || "";
@@ -647,7 +598,6 @@ function renderGithub(item: ToolItem) {
     />
   );
 }
-// LSP row: action and symbol/file
 function renderLsp(item: ToolItem) {
   const args = item.args || {};
   const action = args.action || "";
@@ -768,7 +718,7 @@ function DeviceEntry({ sub }: { sub: ToolItem }) {
 
 // "Device · tui · N calls" title row: merged group of consecutive same-device calls, click to expand each call downward
 function DeviceGroup({ subs }: { subs: ToolItem[] }) {
-  useGroupExpandVersion(); // group expand state lives on a module-level WeakMap; the groupExpand channel bumps to trigger re-render
+  useGroupExpandVersion();
   const [closing, close, liftRef] = useLift();
   const open = devExpand.has(subs[0]) && !closing;
   const toggle = () => {
@@ -847,13 +797,13 @@ function toolKind(item: ToolItem) {
   if (name === "web_search") return "websearch";
   if (name === "ask") return "ask";
   if (name === "read_session_context") return "sessionctx";
-  // ACP context management (host/acp-assembly.ts · acp-status-tool.ts).
+  // ACC context management (host/acc-assembly.ts · acc-status-tool.ts).
   // They are also reachable as `write` + xd://<name> device calls — the harness journals
   // those under `write` with the device path as the argument — so resolve the name from the
   // device path first, otherwise they fall through to the device row below.
-  const acpTarget = isDevicePath(item.args?.path) ? deviceNameOf(item.args?.path) : name;
-  if (acpTarget === "context_status") return "ctxstatus";
-  if (acpTarget === "compress_context") return "ctxcompress";
+  const accTarget = isDevicePath(item.args?.path) ? deviceNameOf(item.args?.path) : name;
+  if (accTarget === "context_status") return "ctxstatus";
+  if (accTarget === "compress_context") return "ctxcompress";
   if (name === "debug") return "debug";
   if (name === "github") return "github";
   if (name === "lsp") return "lsp";

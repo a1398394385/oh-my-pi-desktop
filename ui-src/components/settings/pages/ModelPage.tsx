@@ -1,12 +1,9 @@
-// Settings · Model page (ported from ui/settings/models.js 419 lines + providers.js 289 lines):
-// left column = model role entry + ctrl+p quick-switch entry + authenticated provider group
-// list (credentials on top / models.yml config below);
-// right card five views = provider detail (model enable/disable + quota + logout) /
-// model roles (@role two-level cascading assignment + custom-role creation) /
-// quick-switch cycle-order editor / add provider (card grid) / provider detail page (login / API
-// key, either one).
-// View switches and selections reuse store fields (mpAddView / mpRolesView / mpCycleView /
-// mpDetailProv / selectedProvider); login banner and paste-code dialog come from ../common.jsx.
+// Settings · Model page: left column = model role entry + ctrl+p quick-switch entry + provider
+// group list (credentials on top / models.yml config below); the right card switches between a
+// provider's models, model roles, the cycle-order editor, the add-provider grid, the manual
+// wizard and the provider detail page. View switches and selections reuse store fields (mpAddView /
+// mpRolesView / mpCycleView / mpManualView / mpDetailProv / selectedProvider) instead of local
+// state; login banner and paste-code dialog come from ../common.tsx.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, setBump, send, toast } from "../../../store";
@@ -38,11 +35,7 @@ interface ProviderLimits {
   accounts?: Array<Partial<ProviderLimits> & { id?: string | number; label?: string; accountLabel?: string }>;
 }
 
-// Purpose blurb keys for built-in roles live in ../role-desc (shared with the
-// scripts/check-model-roles.ts sync gate); custom roles show a generic blurb.
-
-
-// One quota detail section (ui/ringpop.js buildLimitsSection ported to a component): semantics/colors use the shared definitions in lib/limits.
+// One quota detail section: semantics/colors come from the shared definitions in lib/limits;
 // prov/accountId wire the per-account disable action into the card head (settings page only;
 // the composer ctx card has its own LimitsSection and stays untouched).
 function LimitsSection({ limits, prov, accountId, rank, total }: { limits: ProviderLimits; prov?: string; accountId?: string | number; rank?: number; total?: number }) {
@@ -167,9 +160,8 @@ function LimitsSection({ limits, prov, accountId, rank, total }: { limits: Provi
   );
 }
 
-// Provider quota section: consumes providerLimits (provider_limits_result landed by store.js).
-// Old stale-response guard ported: render data only when the provider matches; otherwise fall
-// back to the "loading quota…" placeholder.
+// Provider quota section: renders only when providerLimits belongs to this provider (a reply for
+// the previous provider would flash the wrong numbers), otherwise the "loading quota…" placeholder.
 function QuotaSection({ provider }: { provider: string }) {
   const { t } = useTranslation();
   const lim = useAppStore((s) => s.providerLimits);
@@ -236,15 +228,16 @@ function AccountsSection({ prov }: { prov: string }) {
   );
 }
 
-// Right card: model roles view (srow rows + two-level cascading model selector + delete button for custom roles)
+// Right card: model roles view. Purpose blurbs for built-in roles live in ../role-desc (shared
+// with the scripts/check-model-roles.ts sync gate); custom roles show a generic blurb.
 function RolesView() {
   const { t } = useTranslation();
   // Full catalog including disabled models (role values may point at a disabled catalog entry);
   // RolePicker narrows it per role by accepted model kinds, the host re-validates on write
   const allModels = useAppStore((s) => s.modelCatalog);
   const modelRoles = useAppStore((s) => s.modelRoles);
-  // Custom-role creation: name + model picked in the inline expand form, persisted through the
-  // host's set_model_role (any valid name creates a custom role; same regex as the host side)
+  // Custom roles persist through the host's set_model_role: any valid name creates one, so this
+  // regex must stay in sync with the host side
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
   const [newModel, setNewModel] = useState<string | null>(null);
@@ -367,10 +360,10 @@ function RolesView() {
   );
 }
 
-// Right card: ctrl+p quick-switch editor — the settings cycleOrder as an ordered role list
-// (reorder / remove / add), written through set_setting (the host validates the string array,
-// rebuilds the scoped catalog and pushes settings + models frames; keys.ts' roleCycleEntries
-// reads the same values for the preview menu)
+// Right card: ctrl+p quick-switch editor — the settings cycleOrder as an ordered role list,
+// written through set_setting (the host validates the string array, rebuilds the scoped catalog
+// and pushes settings + models frames; keys.ts' roleCycleEntries reads the same values for the
+// preview menu)
 const DEFAULT_CYCLE_ORDER = ["smol", "default", "slow"];
 function CycleView() {
   const { t } = useTranslation();
@@ -479,30 +472,21 @@ function CycleView() {
   );
 }
 
-// Start the OMP login flow (ported from ui/settings/providers.js startProviderLogin)
 function startProviderLogin(id: string) {
   if (useAppStore.getState().loginBusy) {
     toast(t("settingsPage.model.loginBusy"));
     return;
   }
   const reqId = useAppStore.getState().loginReqId + 1;
-  // Old showLoginBanner("…starting login…"); React version keeps banner data in store.loginBanner, rendered by the component
+  // Banner state lives in the store and is rendered by the Settings shell root, so a page switch
+  // cannot strand it
   setBump({ loginBusy: true, loginReqId: reqId, loginBanner: t("settingsPage.model.loginStarting", { id }), loginUrl: null });
   send({ type: "provider_login", provider: id, reqId });
 }
 
-// "Add provider" view: two-column rounded cards in the right card, listing all supported
-// providers (ported from renderAddProviderView).
-// Pure render, no requests: credential counts are fetched explicitly via send get_all_providers
-// at each view entry (sending here too would ping-pong with the
-// all_providers response handler into infinite re-render).
-
-// Same-family providers merged: the add list collapses each family into one card (title/note),
-// the detail page blocks by member
-// (block head id + region tag + method tag, method derived from the member's login). Key order
-// of members is the block order; member ids not in allProvidersCache
-// are silently skipped (the UI list source grows and shrinks with the base).
-// note holds an i18n key (brand-family blurb, bilingual); resolved via t() at render.
+// Same-family providers collapse into one add-list card and one detail page blocked by member.
+// Member key order is the block order; members missing from allProvidersCache are skipped (the
+// list source grows and shrinks with the base). `note` is an i18n key resolved at render.
 const PROVIDER_FAMILIES: Record<string, { title: string; note: string; members: Record<string, string> }> = {
   zai: {
     title: "Z.AI",
@@ -557,10 +541,15 @@ for (const [fid, fam] of Object.entries(PROVIDER_FAMILIES)) {
 // vendors and get their own dedicated config pages. Their models remain in modelCatalog
 // so the role pickers (tiny/memory/web candidate pools) keep working.
 const HIDDEN_PROVIDERS: Record<string, true> = { local: true, web: true };
+
+// Pure render, no requests: credential counts are fetched explicitly via send get_all_providers at
+// each view entry (sending here too would ping-pong with the all_providers response handler into
+// infinite re-render).
 function AddProviderView() {
   const { t } = useTranslation();
   const allProvidersCache = useAppStore((s) => s.allProvidersCache);
-  // Flat sequence + family folding: family members collapse into the family card (position = first member's original slot, member order = FAMILIES definition order)
+  // Flat sequence + family folding: the family card sits at its first member's slot and its
+  // members keep the PROVIDER_FAMILIES order
   type Row =
     | { kind: "plain"; p: AllProviderEntry }
     | { kind: "family"; fid: string; members: AllProviderEntry[] };
@@ -875,7 +864,6 @@ function ThinkSel({ modelId }: { modelId: string }) {
   );
 }
 
-// Right card: selected provider detail (model enable/disable + quota + logout)
 function ProviderModelsView({ prov, models }: { prov: string; models: CatalogModel[] }) {
   const { t } = useTranslation();
   const providerMeta = useAppStore((s) => s.providerMeta);
@@ -1047,14 +1035,13 @@ export default function ModelPage({ onBack }: { onBack?: () => void } = {}) {
     selectedProvider = groups.keys().next().value ?? null;
     useAppStore.setState({ selectedProvider });
   }
-  // Grouping: login/API key credentials on top, models.yml config below, with a divider + group label between
   const credEntries: Array<[string, CatalogModel[]]> = [];
   const configEntries: Array<[string, CatalogModel[]]> = [];
   for (const entry of groups) {
     (entry[1][0]?.authSource === "config" ? configEntries : credEntries).push(entry);
   }
   const sel = selectedProvider;
-  const models = (sel ? groups.get(sel) : undefined) || []; // sel null yields undefined → [], equivalent
+  const models = (sel ? groups.get(sel) : undefined) || [];
   // Leaving the add view (left-column provider click, login_done) must also close the wizard
   useEffect(() => {
     if (!mpAddView) setBump({ mpManualView: false });
@@ -1108,7 +1095,6 @@ export default function ModelPage({ onBack }: { onBack?: () => void } = {}) {
       </div>
       <div className="set-card mp">
         <div className="mp-l">
-          {/* Model role entry: global @role → model assignment, placed above the provider list */}
           <div
             className={"pv" + (mpRolesView ? " on" : "")}
             onClick={() => {
@@ -1119,7 +1105,6 @@ export default function ModelPage({ onBack }: { onBack?: () => void } = {}) {
             <span className="pv-ic"><Icon name="sliders" size={14} /></span>
             <span className="flex-1 min-w-0 truncate font-semibold">{t("settingsPage.model.roleEntry")}</span>
           </div>
-          {/* Ctrl+P quick-switch cycle order, a subpage right under the model roles */}
           <div
             className={"pv" + (mpCycleView ? " on" : "")}
             onClick={() => {
@@ -1171,7 +1156,7 @@ export default function ModelPage({ onBack }: { onBack?: () => void } = {}) {
           ) : mpCycleView ? (
             <CycleView />
           ) : showProvDetail ? (
-            // sel is guaranteed chosen under protocol data (this branch exists only when groups is non-empty), the ! assertion passes it through like the original
+            // This branch requires a non-empty groups map, so a provider is always selected
             <ProviderModelsView prov={sel!} models={models} />
           ) : (
             <div className="set-group-desc">
@@ -1180,7 +1165,7 @@ export default function ModelPage({ onBack }: { onBack?: () => void } = {}) {
           )}
         </div>
       </div>
-      {/* Login-in-progress banner + paste-code dialog hoisted to the Settings shell root (common.jsx); page switches don't interrupt login */}
+      {/* Login-in-progress banner + paste-code dialog hoisted to the Settings shell root (common.tsx); page switches don't interrupt login */}
     </div>
   );
 }

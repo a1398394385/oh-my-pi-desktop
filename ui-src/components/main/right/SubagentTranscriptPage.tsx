@@ -1,7 +1,6 @@
-// Subagent transcript: the "submsg" right tab renders one child agent's transcript read-only
-// while the middle column keeps the user's active session. The session is loaded through
-// loadSessionInBackground (the session_created frame skips activation for it), so this page
-// only projects the already-landed items.
+// Subagent transcript: the "submsg" right tab renders one child agent's transcript read-only while
+// the middle column keeps the user's active session. The session loads through
+// loadSessionInBackground, so this page only projects the already-landed items.
 import { useEffect, useMemo } from "react";
 import { useAppStore, loadSessionInBackground } from "../../../store";
 import { renderItems } from "../../chat/items";

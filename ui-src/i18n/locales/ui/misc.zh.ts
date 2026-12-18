@@ -1,19 +1,15 @@
 // zh copy for the misc domain. Keys are prefixed `misc.` — see ui-src/i18n/README.md.
 export const miscZh = {
   closeSr: "关闭",
-  // App.tsx
   newTask: "新建任务",
   collapseSidebar: "收起侧边栏 ({{mod}}B)",
-  // MainHeader.tsx: terminal dock toggle (next to the title)
   bottomTerminalToggle: "切换底部终端 ({{mod}}J)",
   collapseRightPanel: "收起右侧面板",
   dragResize: "拖动调整宽度",
   dragResizeHeight: "拖动调整高度",
-  // WindowControls.tsx
   minimize: "最小化",
   restoreDown: "向下还原",
   maximize: "最大化",
-  // ConnBanner.tsx
   connDiagTitle: "OMP Desktop 连接诊断",
   connDiagWait: "等待时长: {{sec}}s",
   connDiagStatus: "状态: {{text}}",
@@ -23,16 +19,13 @@ export const miscZh = {
   retryNow: "立即重试",
   restartHost: "重启宿主",
   copyDiag: "复制诊断",
-  // ErrorBoundary.tsx
   renderError: "界面渲染出错（已拦截黑屏）",
   reload: "重新加载",
-  // chat/FindBar.tsx
   findPlaceholder: "在会话中查找…",
   noResults: "无结果",
   prevMatch: "上一个 (⇧↵)",
   nextMatch: "下一个 (↵)",
   closeFind: "关闭 (Esc)",
-  // Welcome.tsx
   greetMorning: "早上好呀，接下来交给我吧",
   greetNoon: "中午好呀，接下来交给我吧",
   greetAfternoon: "下午好呀，接下来交给我吧",
@@ -41,19 +34,16 @@ export const miscZh = {
   projectDirTitle: "项目目录: {{path}}",
   gitBranchTitle: "Git 分支: {{branch}}",
   defaultProject: "默认项目",
-  // welcome/ProjectMenu.tsx
   pickProjectFolder: "选择项目文件夹",
   projectPathPrompt: "请输入项目文件夹绝对路径：",
   searchWorkspaces: "搜索工作区",
   noWorkspaceMatch: "无匹配工作区",
   openFolder: "打开文件夹",
   remoteConn: "远程连接",
-  // keys.ts runtime toasts
   thinkingExpandOn: "思考过程：运行时展开",
   thinkingExpandOff: "思考过程：运行时保持收起",
   toolExpandOn: "工具输出：运行时展开",
   toolExpandOff: "工具输出：运行时保持收起",
-  // keys.ts shortcut registry (SHORTCUT_GROUPS)
   keysGroupGeneral: "通用",
   keysGroupGeneralDesc: "全局快捷键，在任何界面都可以使用。",
   keysEscRoute: "Esc 路由：无字双击开树 / 树页单击回对话 / 有字双击清空",
@@ -97,9 +87,7 @@ export const miscZh = {
   keysSystemQuit: "退出应用",
   keysSystemHide: "隐藏应用",
   keysSystemMinimize: "最小化窗口",
-  // BottomTerminal.tsx
   bottomPanelTerminal: "终端",
-  // TerminalPage.tsx: dock terminal tabs
   terminalTab: "终端 {{n}}",
   newTerminalTab: "新建终端标签页",
   // Host boot error codes (store/ws.ts translateHostError; codes emitted by src-tauri/src/lib.rs)
@@ -111,7 +99,6 @@ export const miscZh = {
   bootHostRestartStopped: "宿主反复异常退出，已停止自动重启",
   bootHostNotReady: "宿主进程 60s 内未就绪，查看终端日志定位",
   bootNotifyFailed: "发送通知失败",
-  // BootSplash.tsx
   bootConnecting: "正在连接…",
   skipBoot: "跳过",
 };

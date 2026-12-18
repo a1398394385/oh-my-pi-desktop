@@ -1,18 +1,15 @@
-// Source badge on asset pages (skills/MCP): inline marker linked with the extension center.
-// Data side: store.extensionsByScope (accumulated list_extensions replies per scope); row
-// entries match extension entries by kind + path/name, and a hit renders the source badge
-// (provider name + level title); when the extension center side is not active (disabled/
-// shadowed), a yellow warning badge is appended; a miss renders the fallback (e.g. the
-// provider name the skill row carries itself).
+// Source badge for asset rows (skills / MCP), resolved against the extension center's
+// per-scope snapshots: match by exact path, else kind + name (active wins); when the center
+// side is disabled/shadowed a warning badge is appended, and a miss renders the fallback.
 import { useEffect, type ReactNode } from "react";
 import { useAppStore, send } from "../../store";
 import { t } from "../../i18n";
 import type { ExtensionItem } from "../../types/frames";
 
-// level → i18n key (unknown levels pass through as-is)
 const LEVEL_LABEL_KEYS: Record<string, string> = { user: "settingsPage.shared.levelUser", project: "settingsPage.shared.levelProject", native: "settingsPage.shared.levelNative" };
 
-// Fetch extension data for all scopes when entering an asset page: profile first (its reply carries the scopes list), then each project scope
+// Fetch extension data for all scopes when entering an asset page: profile first, because
+// its reply carries the scopes list, then each project scope.
 export function useExtSources(): void {
   const scopes = useAppStore((s) => s.extensionsByScope["profile"]?.scopes);
   useEffect(() => {
@@ -39,7 +36,6 @@ export function refreshExtSources(): void {
   }
 }
 
-// Match an extension entry across scopes: exact path first, then kind+name; when several share a name, active wins
 function matchExt(items: ExtensionItem[], kind: string, name: string, path?: string): ExtensionItem | undefined {
   const candidates = path
     ? items.filter((x) => x.kind === kind && x.path === path)

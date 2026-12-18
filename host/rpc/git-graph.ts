@@ -11,10 +11,9 @@
 // Caching: a commit graph is a pure function of (repo, scope, limit) until the
 // refs move, so results are memoized for GRAPH_TTL_MS — reopening the page or
 // re-filtering a branch then costs zero subprocesses. The memo is keyed by the
-// caller's cwd so a hit needs no rev-parse either; same cwd + scope + limit
-// hits. Commit details and per-file diffs are immutable (keyed by oid/path)
-// and only evicted by size. `force: true` (the refresh button) bypasses the
-// graph cache.
+// caller's cwd so a hit needs no rev-parse either. Commit details and per-file
+// diffs are immutable (keyed by oid/path) and only evicted by size.
+// `force: true` (the refresh button) bypasses the graph cache.
 import { hostI18n } from "../i18n/host.ts";
 import type { RpcHandler } from "./types";
 // Every git call routes through the shared process layer (argv/env/timeout in
@@ -158,7 +157,7 @@ function parseDetail(stdout: string): { commit: CommitDetail; files: CommitFile[
   };
 }
 
-/** Ref names under one namespace, sorted; symbolic HEAD entries dropped. */
+/** Ref names under one namespace, sorted; symbolic `HEAD` entries are dropped. */
 function groupRefs(refs: RefRow[], prefix: string): string[] {
   const ns = prefix + "/";
   return refs
@@ -187,7 +186,6 @@ interface GraphWorktree {
   current: boolean;
 }
 
-/** Graph payload, cached per (repo, scope, limit). */
 interface GraphPayload {
   root: string;
   branch: string;
@@ -279,8 +277,6 @@ export const gitGraphHandlers: Record<string, RpcHandler> = {
     ws.send(JSON.stringify({ ...base, ok: true, ...payload }));
   },
 
-  // One commit's detail: header fields + full body, the numstat file rows, and
-  // how many commits are reachable from it (the "N commits" footer).
   async git_commit_detail(ws, msg) {
     const reqId = reqIdOf(msg);
     const cwd = typeof msg.cwd === "string" ? msg.cwd : "";

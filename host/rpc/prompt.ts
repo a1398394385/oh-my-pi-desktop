@@ -1,7 +1,6 @@
 // Message-send domain RPCs: prompt (attachment assembly / slash dispatch /
 // queue trimming), queued-message operations, local bash, and composer sigil
-// candidates (slash command list / @ file matches). Relocated from the
-// message dispatch in main.ts (third cut).
+// candidates (slash command list / @ file matches).
 import os from "node:os";
 import path from "node:path";
 import { readdir, stat } from "node:fs/promises";
@@ -32,7 +31,7 @@ import { PHASE_TEXT } from "../translate.ts";
 import { entriesToTranscript } from "../translate-history.ts";
 import { noteTitlePrompt } from "../titles.ts";
 import { readPluginsEnabled } from "../plugin-assets.ts";
-import { readAcpEnabled } from "../profile.ts";
+import { readAccEnabled } from "../profile.ts";
 import { pushContext } from "../session-lifecycle.ts";
 import { handlePlanCommand } from "../plan.ts";
 import { computerModeActive, readComputerProvider, setComputerMode } from "../computer-mode.ts";
@@ -78,7 +77,7 @@ const REMOVED_SLASH_COMMANDS: Record<string, string> = {
   fork: "errors.removedCmd.useForkButton",
 };
 
-/** Hint text for removed commands; returns null for commands that were not removed */
+/** Hint text for removed commands, or null when the command was not removed. */
 function removedSlashHint(text: string): string | null {
   const parsed = parseSlashCommand(text.trim());
   if (!parsed) return null;
@@ -162,12 +161,12 @@ function sendCommandsFrame(
   hideSessionCommands: boolean,
 ) {
   const computerGateOpen = settingsGet(H.settings, "computer.enabled") === true;
-  // ACP compaction owns the context while its switch is on: a base /compact writes a
-  // compaction boundary into the journal and degrades ACP for the rest of the session
+  // ACC compaction owns the context while its switch is on: a base /compact writes a
+  // compaction boundary into the journal and degrades ACC for the rest of the session
   // (spec §5.3), so the command is not offered there.
-  const acpOn = readAcpEnabled();
+  const accOn = readAccEnabled();
   const commands = list
-    .filter((c) => !REMOVED_SLASH_COMMANDS[c.name] && (!hideSessionCommands || !NEW_SESSION_HIDDEN_SLASH_COMMANDS[c.name]) && (computerGateOpen || c.name !== "computer") && (!acpOn || c.name !== "compact"))
+    .filter((c) => !REMOVED_SLASH_COMMANDS[c.name] && (!hideSessionCommands || !NEW_SESSION_HIDDEN_SLASH_COMMANDS[c.name]) && (computerGateOpen || c.name !== "computer") && (!accOn || c.name !== "compact"))
     .concat(GOAL_SLASH_COMMAND, PLAN_SLASH_COMMAND, BTW_SLASH_COMMAND);
   ws.send(
     JSON.stringify({
@@ -361,7 +360,7 @@ async function dirIsEmpty(abs: string): Promise<boolean> {
 }
 
 // ---------- Local slash-command dispatch ----------
-// Order matches ACP #runPromptOrCommand: /skill: → builtin
+// Order matches ACC #runPromptOrCommand: /skill: → builtin
 // (executeAcpBuiltinSlashCommand) → pass through to prompt as-is.
 // Returning null = consumed locally (no prompt call, no user transcript
 // push); returning a string = continue through prompt with that text.
@@ -467,7 +466,7 @@ async function dispatchSlashInput(
     entryBus(entry).send(JSON.stringify({ type: "command_output", sessionId, text: out, command: trimmed }));
   };
 
-  // 1) /skill:<name>: the base's prompt() does not handle it, the host must dispatch (matching ACP #tryRunSkillCommand)
+  // 1) /skill:<name>: the base's prompt() does not handle it, the host must dispatch (matching ACC #tryRunSkillCommand)
   const parsed = parseSkillInvocation(trimmed);
   if (parsed && runSkillInvocation(entry, sessionId, parsed)) return null;
 
@@ -478,11 +477,11 @@ async function dispatchSlashInput(
     ws.send(JSON.stringify({ type: "command_result", sessionId, text: trimmed, consumed: true }));
     return null;
   }
-  // 2.1) /compact under ACP: the base compaction would write a boundary into the
-  // journal and degrade ACP for good (spec §5.3) — hand-typed input is closed too.
-  if (readAcpEnabled() && parseSlashCommand(trimmed)?.name === "compact") {
+  // 2.1) /compact under ACC: the base compaction would write a boundary into the
+  // journal and degrade ACC for good (spec §5.3) — hand-typed input is closed too.
+  if (readAccEnabled() && parseSlashCommand(trimmed)?.name === "compact") {
     sendCommandOutput(
-      hostI18n.t("errors.removedCmd.template", { command: "compact", hint: hostI18n.t("errors.removedCmd.compactAcpOn") }),
+      hostI18n.t("errors.removedCmd.template", { command: "compact", hint: hostI18n.t("errors.removedCmd.compactAccOn") }),
     );
     ws.send(JSON.stringify({ type: "command_result", sessionId, text: trimmed, consumed: true }));
     return null;
@@ -558,7 +557,7 @@ async function dispatchSlashInput(
   }
 
 
-  // 3) builtin: the 41 commands executable without a TUI. The desktop's
+  // 3) builtin: the commands executable without a TUI. The desktop's
   // prompt RPC returns immediately and all turn output flows through the
   // resident event subscription (isomorphic to RPC mode), so no
   // keepTurnOpenUntilIdle; but provider-backed commands like /compact,

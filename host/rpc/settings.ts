@@ -1,5 +1,5 @@
 // Settings domain RPC: base settings read/write, experimental switches
-// (acp/sessionContext/hooks/plugins/skills), desktop env (proxy/certs),
+// (acc/sessionContext/hooks/plugins/skills), desktop env (proxy/certs),
 // profile switching, approval mode and approval responses, plan-mode toggle.
 // Moved over from the main.ts message dispatch (third slice).
 import path from "node:path";
@@ -15,7 +15,8 @@ import { H, sessions, eachUiWs, settleApprovalResponse, type DesktopEnv } from "
 import { rebuildScopedModels } from "../models.ts";
 import { settingsFrame, modelsFrame, pushSettings } from "../frames.ts";
 import {
-  writeAcpEnabled,
+  readAccSection,
+  writeAccEnabled,
   writeAutomationAgentEnabled,
   writeAutomationDialogTimeouts,
   writeSessionContextEnabled,
@@ -100,7 +101,6 @@ export const settingsHandlers: Record<string, RpcHandler> = {
     } else if (t === "record") {
       if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(hostI18n.t("errors.setting.mustBeObject", { key }));
     }
-    // Per-key extra validation: ask.timeout must be non-negative
     if (key === "ask.timeout" && (typeof value !== "number" || value < 0)) throw new Error(hostI18n.t("errors.setting.askTimeoutNonNegative"));
     // Voice gate: enabling dictation requires the resolved STT model to be
     // fully cached — otherwise the first push-to-talk would stall on a
@@ -124,7 +124,6 @@ export const settingsHandlers: Record<string, RpcHandler> = {
           pushComputerMode(ws, sid, entry); // force-close every live opt-in: the composer button must go dark
         }
     }
-    // Model-related keys: rebuild the scoped catalog and push a models frame
     const isModelKey = ["enabledModels", "enabledProviders", "disabledProviders", "modelRoleStorage", "modelTags", "modelProviderOrder", "cycleOrder"].includes(key);
     if (isModelKey) rebuildScopedModels();
     await H.settings.flush();
@@ -196,18 +195,22 @@ export const settingsHandlers: Record<string, RpcHandler> = {
     writeExternalBrowserEnabled(!!msg.enabled);
     pushSettings();
   },
-  async set_acp_enabled(ws, msg) {
-    // Experimental features page switch: writes acp.enabled in
+  async set_acc_enabled(ws, msg) {
+    // Experimental features page switch: writes acc.enabled in
     // omp-desktop.json (affects only sessions created afterwards — the tool
     // surface and context extension are injected in createSessionCore and
     // cannot be hot-swapped into already-open sessions)
-    await writeAcpEnabled(!!msg.enabled);
+    await writeAccEnabled(!!msg.enabled);
     pushSettings();
   },
-  async set_acp_config(ws, msg) {
-    // Experimental features page: update the acp config section of omp-desktop.json
+  async set_acc_config(ws, msg) {
     const patch = (msg.config && typeof msg.config === "object" ? msg.config : {}) as Record<string, unknown>;
-    writeDesktopSection("acp", { ...readDesktopSection("acp"), ...patch });
+    const next: Record<string, unknown> = { ...readAccSection() };
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null || v === undefined) delete next[k];
+      else next[k] = v;
+    }
+    writeDesktopSection("acc", next);
     pushSettings();
   },
   async set_session_context_enabled(ws, msg) {

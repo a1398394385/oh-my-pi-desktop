@@ -1,20 +1,17 @@
-// In-session entry tree projection (TUI /tree data source):
-// SessionTreeNode forest (manager.getTree()) → frontend display nodes.
-// Split out of translate.ts (row-limit).
+// In-session entry tree projection (TUI /tree data source): SessionTreeNode
+// forest (manager.getTree()) → frontend display nodes (split out of
+// translate.ts, row-limit). Row text scope aligns with the base
+// tree-selector's #getEntryDisplayText: a one-line summary per entry type,
+// bookkeeping entries keep only the type label; the two kinds hidden in the
+// default view (settings-kind entries / textless non-leaf assistants) are
+// flagged with isSettings / emptyAssistant, and the filtering happens in the
+// frontend (same filter semantics as the base).
 import os from "node:os";
 import { hostI18n } from "./i18n/host.ts";
 import { stripDcpTags } from "./translate.ts";
 
-// ---------- In-session entry tree (TUI /tree data source) ----------
-// SessionTreeNode forest (manager.getTree()) → frontend display nodes. Row
-// text scope aligns with the base tree-selector's #getEntryDisplayText: a
-// one-line summary per entry type, bookkeeping entries keep only the type
-// label; the two kinds hidden in the default view (settings-kind entries /
-// textless non-leaf assistants) are flagged with isSettings /
-// emptyAssistant, and the filtering happens in the frontend (same filter
-// semantics as the base). In the installed base this function lives at
-// pi-tui/chat/transcript-entry (only newer versions moved it to
-// session-context — follow the installed one)
+// In the installed base these helpers live at pi-tui/chat/transcript-entry
+// (only newer versions moved them to session-context — follow the installed one)
 import { isUserRequestEntry, userTurnDraft } from "@oh-my-pi/pi-tui/chat/transcript-entry";
 import type { SessionEntry, SessionTreeNode } from "@oh-my-pi/pi-coding-agent/session/session-entries";
 
@@ -71,15 +68,15 @@ function treeContentText(content: unknown): string {
   );
 }
 
-// Tool call row summary (aligned with the base tree-selector
-// #formatToolCall): a toolResult row shows its corresponding call
-// (command/path/pattern), truncated with an ellipsis when too long, so the
-// right pane tells at a glance what was done
 function treeShortenPath(p: string): string {
   const home = os.homedir();
   return p.startsWith(home) ? "~" + p.slice(home.length) : p;
 }
 
+// Tool call row summary (aligned with the base tree-selector
+// #formatToolCall): a toolResult row shows its corresponding call
+// (command/path/pattern), truncated with an ellipsis when too long, so the
+// right pane tells at a glance what was done
 function treeFormatToolCall(name: string, args: Record<string, unknown>): string {
   const str = (v: unknown) => String(v ?? "");
   const pathOf = () => treeShortenPath(str(args.path || args.file_path));

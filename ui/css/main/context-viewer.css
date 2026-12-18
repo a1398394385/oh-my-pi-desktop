@@ -65,7 +65,6 @@
 .cv-btn:hover:not(:disabled) { border-color: var(--dim); }
 .cv-btn:disabled { opacity: .45; cursor: default; }
 
-/* Status badge: border, no fill. */
 .cv-chip {
   display: inline-flex;
   align-items: center;

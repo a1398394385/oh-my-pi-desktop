@@ -1,7 +1,6 @@
 // Upper half of the Git page's center column: the commit graph with lane
-// topology, its filter bar (text/regex/case, branch, author, date, sort) and
-// the row virtualization. The filter re-derives lanes over the whole loaded
-// page, so hidden rows never leave gaps in the graph.
+// topology plus its filter bar. The filter re-derives lanes over the whole
+// loaded page, so hidden rows never leave gaps in the graph.
 //
 // The page owns the loaded frame and the selection; this component owns
 // everything that only affects how those rows are displayed.
@@ -18,7 +17,7 @@ import CommitRow from "./CommitRow";
 const GRAPH_OVERSCAN = 12;
 /** Commit-filter debounce: a keystroke burst re-derives lanes for the whole loaded page. */
 const FILTER_DEBOUNCE_MS = 150;
-/** Date chip presets (commit author time, ms cutoffs computed per render). */
+/** Date chip presets, as ms before now, measured on the commit author time. */
 type DateRange = "all" | "today" | "7d" | "30d";
 const DATE_CUTOFF_MS: Record<Exclude<DateRange, "all">, number> = {
   today: 24 * 60 * 60 * 1000,
@@ -146,7 +145,6 @@ export default function CommitGraph({
     Math.ceil((graphView.top + (graphView.height || 640)) / ROW_H) + GRAPH_OVERSCAN,
   );
 
-  /** Author chip options: distinct authors of the loaded page, in graph order. */
   const authorOptions = useMemo(() => {
     const seen = new Set<string>();
     const out: string[] = [];
@@ -168,7 +166,6 @@ export default function CommitGraph({
           ? t("gitPage.date30d")
           : t("gitPage.dateAll");
 
-  /** Every ref the branch chip can scope to (locals, remotes, tags). */
   const branchRefs = useMemo(
     () => [
       ...(graph?.branches?.local ?? []),

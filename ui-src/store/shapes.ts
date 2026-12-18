@@ -1,5 +1,4 @@
 // Store shape types (pure type module): container shapes needed when AppStore composes the slices.
-// Moved over from store.ts, which re-exports them so external import paths stay unchanged.
 import type {
   DirEntry,
   FileMatchesFrame,

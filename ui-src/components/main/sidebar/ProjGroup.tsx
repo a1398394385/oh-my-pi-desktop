@@ -1,8 +1,6 @@
-// Project group (ported from the project branch of ui/sidebar.js renderList): group head
-// (folder icon/name/＋/⋯ or the manage-mode "remove" button) + expanded session container.
-// Clicking the head toggles collapse/expand (grid 0fr↔1fr transition + staggered kids-in row
-// entrance); the expanded set is written to the host omp-desktop.json; the head participates in
-// drag reorder via Pointer Events, with displacement computed centrally by Sidebar.
+// Project group: group head + expanded session container. The expanded set persists to the
+// host's omp-desktop.json; drag reorder is Pointer Events driven, with the displacement
+// computed centrally by Sidebar (each group only applies its own ty).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,9 +27,8 @@ export interface ProjectIconSource {
   isRepoGroup?: boolean;
 }
 
-// Project entry (structural subset of getAvailableProjects/diskProjects elements;
-// the full store-side type is defined by the P2F batch — this declares only the fields this
-// batch consumes; structural compatibility suffices)
+// Project entry: structural subset of the store's project rows, declaring only the fields this
+// module consumes — structural compatibility is all that is needed here.
 export interface ProjectInfo extends ProjectIconSource {
   cwd: string;
   name?: string;
@@ -41,10 +38,9 @@ export interface ProjectInfo extends ProjectIconSource {
   sessions: SessionInfo[];
 }
 
-// Project icons keep the same state semantics as ZCode's WorkspaceSidebarItem: cloud for
-// remote, house for the local home, and a folder switching with expanded state for ordinary
-// projects. The host's project data currently has no separate remote/home fields; keep the
-// future-field compatibility while retaining the ssh/http-path and ~-directory detection.
+// Icon semantics mirror ZCode's WorkspaceSidebarItem: server for remote, house for the local
+// home, a folder that opens with expanded state. The host's project rows carry no remote/home
+// fields yet, so the ssh/http prefix and "~" detection is what actually resolves those cases.
 export function projectIconName(p: ProjectIconSource, expanded: boolean): string {
   const cwd = p.cwd || "";
   if (p.isDefault) return "comment"; // app-owned backing dir, not a folder
@@ -57,9 +53,6 @@ export function projectIconName(p: ProjectIconSource, expanded: boolean): string
   return expanded ? "folderOpen" : "folder";
 }
 
-// Expanded session container (old buildProjKids): on mount plays the 0fr→1fr expand animation;
-// when animate, rows enter staggered with kids-in.
-// Manage mode shows all sessions; default 5, "show more" loads 5 more per click.
 export function ProjKids({ p, animate, closing, ty, dragging, isDragSelf, rowProps, renaming, shortcuts, ctxKey }: {
   p: ProjectInfo;
   animate: boolean;
@@ -78,9 +71,9 @@ export function ProjKids({ p, animate, closing, ty, dragging, isDragSelf, rowPro
   const isProjectManageMode = useAppStore((s) => s.isProjectManageMode);
   const projectLimits = useAppStore((s) => s.projectLimits);
   useLayoutEffect(() => {
-    const el = ref.current!; // exists right after mount (the old JS dereferenced directly; same assumption kept)
+    const el = ref.current!; // non-null: the subtree is mounted before the layout effect runs
     el.style.gridTemplateRows = "0fr";
-    // Double rAF: ensure 0fr lands in layout first, then transition back to 1fr (CSS transition)
+    // Double rAF: the 0fr start state has to land in layout before the transition back to 1fr runs
     requestAnimationFrame(() => requestAnimationFrame(() => { el.style.gridTemplateRows = ""; }));
   }, []);
   const limit = isProjectManageMode ? Infinity : (projectLimits.get(p.cwd) ?? 5);
@@ -114,7 +107,7 @@ export function ProjKids({ p, animate, closing, ty, dragging, isDragSelf, rowPro
           <button
             className={"more-link" + (animate ? " kids-in" : "")}
             onClick={() => {
-              // Loosen the row limit: container to fresh reference + _v bump (equivalent of old mutate+notify)
+              // fresh Map reference so projectLimits subscribers re-render
               useAppStore.setState((st) => ({
                 projectLimits: new Map(st.projectLimits).set(p.cwd, visibleSessions.length + 5),
               }));
@@ -151,7 +144,7 @@ export default function ProjGroup({ p, ty, isDragSelf, dragging, onPointerDownHe
   const isProjectManageMode = useAppStore((s) => s.isProjectManageMode);
   const narrow = useAppStore((s) => s.narrow);
   const expanded = expandedProjects.has(p.cwd);
-  const [showKids, setShowKids] = useState(expanded); // render immediately on first mount without animation (mirrors the old renderList rebuild)
+  const [showKids, setShowKids] = useState(expanded); // start mounted when already expanded: no entry animation
   const [closing, setClosing] = useState(false);
 
   // Mount kids on expand / delay unmount on collapse (remove only after the 0.3s collapse
@@ -182,7 +175,7 @@ export default function ProjGroup({ p, ty, isDragSelf, dragging, onPointerDownHe
   const toggle = () => {
     const st = useAppStore.getState();
     const wasExpanded = st.expandedProjects.has(p.cwd);
-    const nextExpanded = new Set(st.expandedProjects); // container to fresh reference + _v bump (equivalent of old mutate+notify)
+    const nextExpanded = new Set(st.expandedProjects); // fresh Set reference so expandedProjects subscribers re-render
     const nextLimits = wasExpanded ? st.projectLimits : new Map(st.projectLimits);
     if (wasExpanded) nextExpanded.delete(p.cwd);
     else {
@@ -193,10 +186,8 @@ export default function ProjGroup({ p, ty, isDragSelf, dragging, onPointerDownHe
     useAppStore.setState({ expandedProjects: nextExpanded, projectLimits: nextLimits });
   };
 
-  // Remote SSH workspace stubs show host:path (the stub path stays in the tooltip);
-// the default row shows a fixed label instead of its dir name ("default").
+  // Remote SSH stubs show host:path; the default row shows a fixed label instead of its internal dir name.
   const name = p.isDefault ? t("misc.defaultProject") : p.name || p.remoteLabel || pathBase(p.cwd) || p.cwd;
-  // Narrow card meta line: newest session activity inside the project
   const updated = p.sessions.reduce((m, s) => (s.modified && s.modified > m ? s.modified : m), "");
   return (
     <>

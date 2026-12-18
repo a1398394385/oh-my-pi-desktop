@@ -3,7 +3,7 @@
 // Layout replicates the ZCode ConversationQueuePanel: relative z-0 + negative
 // margin-bottom pull-up + padding-bottom fallback keeping content visible +
 // top-only rounded corners; the .dock below presses on its bottom 28px with
-// z-100 (see the "site-wide z-scale" in the ui/style.css file header).
+// z-100 (see the "site-wide z-index scale" header in ui/css/global/scrollbars.css).
 // App renders it as an adjacent sibling before .dock (ZCode bottom dock order
 // queue -> composer).
 // Messages sent while streaming queue here; the 1st is auto-consumed once the
@@ -60,7 +60,7 @@ export default function QueueCard() {
   const items = s?.queued ?? [];
   // Image preview target (queue rows show chips, not thumbnails)
   const [viewer, setViewer] = useState<{ images: LightboxImage[]; index: number } | null>(null);
-  if (!s || items.length === 0) return null; // without a session items is always empty; the merged early return matches the original logic
+  if (!s || items.length === 0) return null;
   return (
     <div className="queue-card" id="queueCard">
       {items.map((m, i) => {

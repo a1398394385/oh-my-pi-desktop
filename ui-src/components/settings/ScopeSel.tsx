@@ -1,9 +1,6 @@
-// Unified settings-page scope dropdown (profile / project two levels, the sole implementation
-// app-wide): Profile pinned as the first item + workspace project list.
-// Visuals and interaction follow the skills page's original implementation (.sel capsule +
-// .menu.scope-menu, click-outside close, checkmark on selection, icon switches per level
-// between scopeProfile/folder). No user-level omp exists — only Profile and project levels.
-// Base class .scope-sel-btn is defined once in style.css; pages must not write private button classes.
+// Unified settings-page scope dropdown (profile / project, the sole implementation app-wide).
+// There is no user-level omp, so only the Profile and project levels exist. `.scope-sel-btn` is
+// defined once in ui/css/settings/common.css; pages must not write private button classes.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../../Icon";
@@ -25,7 +22,6 @@ export default function ScopeSel({ value, onChange, profile, projects }: {
   const [open, setOpen] = useState(false);
   const selRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  // In-place expansion, same treatment as the settings Sel (see anchorMenuToSelection).
   useLayoutEffect(() => {
     if (!open || !selRef.current || !menuRef.current) return;
     anchorMenuToSelection(selRef.current, menuRef.current);
@@ -34,7 +30,6 @@ export default function ScopeSel({ value, onChange, profile, projects }: {
   useLayoutEffect(() => {
     if (selRef.current && menuRef.current) sizeTriggerToMenu(selRef.current, menuRef.current);
   });
-  // Close on click outside the menu (same as each page's original document-level listener)
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);

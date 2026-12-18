@@ -185,7 +185,6 @@ export interface TickOpts {
   spawn?: SpawnFn;
 }
 
-/** Fresh definition factory used by the create RPC. */
 export function newAutomationId(): string {
   return `automation-${randomUUID()}`;
 }

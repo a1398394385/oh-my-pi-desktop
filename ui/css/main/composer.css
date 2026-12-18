@@ -307,7 +307,7 @@ html[data-motion="off"] .dock.has-session-accent:focus-within .dock-ring { displ
 .edit-hint-cancel:hover { background: var(--tint-white-25); color: var(--text); }
 :is([data-theme="light"], [data-theme-mode="light"]) .edit-hint-cancel:hover { background: var(--tint-black-50); }
 
-/* TODO: standalone card at the top right of the middle column, collapsible to a pill.
+/* Standalone card at the top right of the middle column, collapsible to a pill.
    z-index 60 (the in-panel fixed-overlay tier): the sticky user message bar is also a fixed overlay but only gets 20;
    at the same 20, DOM order would let the sticky bar cover this card (the TODO card must stay readable and clickable at all times) */
 #statusWrap:not(:has(#statusCard:not(.hidden), #capsule:not(.hidden))) { display: none; }
@@ -341,11 +341,9 @@ html[data-motion="off"] .dock.has-session-accent:focus-within .dock-ring { displ
 /* Selected attachments row: files laid out left to right, text input starts a new line */
 .attach-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 6px; }
 
-/* The working status row has merged into .chat-loading (see ChatLoading.jsx); the old .work-line styles were removed with it */
+/* display:flex would override the UA's [hidden]; declare it explicitly */
 .chat-loading[hidden] { display: none; }
 
-/* display:flex would override the UA's [hidden]; declare it explicitly */
-/* Streaming status text (intent/thinking): follows the activity icon, small dim, single-line truncation so wrapping never grows the flow */
 /* Streaming status row (replicating ZCode ChatLoading / TurnChatLoadingSlot): last slot in the message flow, right above the input,
    min-height 20px so its presence or absence never shifts height; the activity glyph (thinking / running tool) is static, dim
    (ZCode's text-foreground-subtle) — no spin, the glyph itself carries the state. Visibility is decided by ChatLoading per s.streaming */
@@ -382,9 +380,9 @@ html[data-motion="off"] .dock.has-session-accent:focus-within .dock-ring { displ
 }
 html[data-motion="off"] .shimmer { animation: none; background-image: none; color: var(--dim); }
 
-/* Queued message card: ZCode's stacked second-level card recipe (ConversationQueuePanel) — relative z-0 +
+/* Queued message card: ZCode's stacked second-level card recipe (ConversationQueuePanel) — relative z-1 +
    negative margin-bottom pulling up 28px + padding-bottom 28px keeping the content uncovered + top corners rounded only.
-   the .dock below (z-20) covers its bottom edge, baring the upper half of the card; an empty queue makes the component return null so no card appears */
+   the .dock below (z-100) covers its bottom edge, baring the upper half of the card; an empty queue makes the component return null so no card appears */
 /* Below-dock slot: the stats row and the base notice strip share one grid cell, so a notice
    replaces the row in place instead of growing the bottom of #main (that would shrink the
    message scroll area mid-turn). Both children carry their own width; the notice oversizes
@@ -505,7 +503,6 @@ html[data-motion="off"] .shimmer { animation: none; background-image: none; colo
   min-width: 0;
 }
 
-/* Compact icon buttons inside queue rows */
 .qc-row .q-btn { width: 18px; height: 18px; }
 
 /* Edge rows in the expanded pair keep hover silent and dimmed */
@@ -592,7 +589,6 @@ html[data-motion="off"] .shimmer { animation: none; background-image: none; colo
   height: 100%;
 }
 
-/* fades in when the mouse hovers the Agent processing area or the action bar itself */
 .turn-section:has(.turn-flow:hover) .turn-acts,
 .turn-acts:hover,
 .turn-acts:focus-within {
@@ -633,8 +629,6 @@ html[data-motion="off"] .shimmer { animation: none; background-image: none; colo
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
-
-/* turn end time: follows the fork button, tabular numerals avoid per-turn width jitter */
 
 .atchip {
   position: relative;
@@ -719,7 +713,6 @@ html[data-motion="off"] .shimmer { animation: none; background-image: none; colo
 #composer.bar-7 #planBtn, #composer.bar-7 #planSep,
 #composer.bar-7 #computerBtn { display: none; }
 
-/* background task terminal button */
 .bg-task-btn {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 5px 8px; border-radius: 999px;
@@ -767,7 +760,6 @@ html[data-motion="off"] .shimmer { animation: none; background-image: none; colo
 
 .plan-btn .plan-ic > span:nth-child(2) { display: none; }
 
-/* X hidden by default, replaces the plan icon on hover */
 .plan-btn:hover .plan-ic > span:nth-child(1) { display: none; }
 
 .plan-btn:hover .plan-ic > span:nth-child(2) { display: inline-flex; }
@@ -791,7 +783,6 @@ html[data-motion="off"] .shimmer { animation: none; background-image: none; colo
 /* hover plate = --panel-2, the same fill as every other composer-toolbar button */
 .ctx-ring:hover { background: var(--hover-fill); }
 
-/* hover-highlight rounded square plate */
 .ctx-ring svg { display: block; }
 
 .ctx-ring .track { fill: none; stroke: var(--panel-3); stroke-width: 2.5; }
@@ -972,7 +963,6 @@ html[data-motion="off"] .shimmer { animation: none; background-image: none; colo
 /* main-chat thinking-body entrance gets its own 0.2s (same set as the chat area's expand/collapse) */
 .think-body.kids-in { animation-duration: .2s; }
 
-/* ============================== P7 (Composer -> Lexical) ============================== */
 /* contentEditable inherits the old textarea's #input styles: height adapts to content (clamped by #input's
    max-height at <=12.5 lines, inner scroll beyond — the textarea-era resizeInput JS is no longer needed), wrapping semantics aligned with
    the textarea's pre-wrap + break-word; overflow-y added explicitly (divs get no UA default scrolling) */

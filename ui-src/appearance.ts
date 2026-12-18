@@ -3,7 +3,7 @@
 // is the single source of truth, mirrored into localStorage as the first-frame
 // render cache (write-through on save, reconciled against the file on every
 // ready/settings frame). Shared by the settings pages (Settings container),
-// global shortcuts (keys.js) and the frame handlers (wsHandlers/config).
+// global shortcuts (keys.ts) and the frame handlers (wsHandlers/config).
 import i18next from "./i18n";
 import { useAppStore, send } from "./store";
 import { invoke, REMOTE } from "./store/ws";
@@ -44,7 +44,6 @@ export function saveUiLocale(): void {
   mirrorPrefsCache(useAppStore.getState().uiPrefs);
 }
 
-// Appearance preferences -> documentElement CSS variables and dataset switches
 export function applyAppearance(): void {
   const { uiPrefs } = useAppStore.getState();
   const root = document.documentElement;
@@ -83,7 +82,7 @@ function prefsProjection(src: unknown): Partial<UiPrefs> {
   if (!src || typeof src !== "object") return out;
   const s = src as Record<string, unknown>;
   // The "all" style was removed; land its stored value on the nearest surviving style
-  // ("complete") instead of dropping the preference.
+  // ("expanded") instead of dropping the preference.
   if (s.agentProcessStyle === "all") out.agentProcessStyle = "expanded";
   if (s.agentProcessStyle === "standard" || s.agentProcessStyle === "detailed" || s.agentProcessStyle === "expanded" || s.agentProcessStyle === "concise") {
     out.agentProcessStyle = s.agentProcessStyle;
@@ -105,14 +104,6 @@ function prefsProjection(src: unknown): Partial<UiPrefs> {
   return out;
 }
 
-/**
- * Reconcile uiPrefs against the ready/settings frame's uiConfig (read from
- * omp-desktop.json on the host — the authoritative view). Per dimension:
- * file value wins -> apply + refresh the localStorage cache; file empty but
- * cache warm -> one-time migration upload (the ack frame then lands as a
- * normal reconcile). The locale dimension additionally repairs the "detected
- * language was pushed over the file's explicit choice" startup window.
- */
 // Default prefs baseline (migration check: only upload when a cached value differs)
 const DEFAULT_PREFS: Record<string, unknown> = {
   agentProcessStyle: "standard",
@@ -129,6 +120,14 @@ const DEFAULT_PREFS: Record<string, unknown> = {
   terminalFontSize: 13,
 };
 
+/**
+ * Reconcile uiPrefs against the ready/settings frame's uiConfig (read from
+ * omp-desktop.json on the host — the authoritative view). Per dimension:
+ * file value wins -> apply + refresh the localStorage cache; file empty but
+ * cache warm -> one-time migration upload (the ack frame then lands as a
+ * normal reconcile). The locale dimension additionally repairs the "detected
+ * language was pushed over the file's explicit choice" startup window.
+ */
 export function applyUiConfig(cfg: unknown): void {
   if (!cfg || typeof cfg !== "object") return;
   const c = cfg as { locale?: unknown; theme?: unknown; motion?: unknown; prefs?: unknown };

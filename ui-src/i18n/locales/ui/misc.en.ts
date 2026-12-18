@@ -1,19 +1,15 @@
 // en counterpart of misc.zh.ts — keep keys in sync.
 export const miscEn = {
   closeSr: "Close",
-  // App.tsx
   newTask: "New task",
   collapseSidebar: "Toggle sidebar ({{mod}}B)",
-  // MainHeader.tsx: terminal dock toggle (next to the title)
   bottomTerminalToggle: "Toggle bottom terminal ({{mod}}J)",
   collapseRightPanel: "Toggle right panel",
   dragResize: "Drag to resize",
   dragResizeHeight: "Drag to resize height",
-  // WindowControls.tsx
   minimize: "Minimize",
   restoreDown: "Restore down",
   maximize: "Maximize",
-  // ConnBanner.tsx
   connDiagTitle: "OMP Desktop connection diagnostics",
   connDiagWait: "Wait time: {{sec}}s",
   connDiagStatus: "Status: {{text}}",
@@ -23,16 +19,13 @@ export const miscEn = {
   retryNow: "Retry now",
   restartHost: "Restart host",
   copyDiag: "Copy diagnostics",
-  // ErrorBoundary.tsx
   renderError: "UI render error (black screen prevented)",
   reload: "Reload",
-  // chat/FindBar.tsx
   findPlaceholder: "Find in session…",
   noResults: "No results",
   prevMatch: "Previous (⇧↵)",
   nextMatch: "Next (↵)",
   closeFind: "Close (Esc)",
-  // Welcome.tsx
   greetMorning: "Good morning, leave it to me",
   greetNoon: "Good afternoon, leave it to me",
   greetAfternoon: "Good afternoon, leave it to me",
@@ -41,19 +34,16 @@ export const miscEn = {
   projectDirTitle: "Project directory: {{path}}",
   gitBranchTitle: "Git branch: {{branch}}",
   defaultProject: "Default project",
-  // welcome/ProjectMenu.tsx
   pickProjectFolder: "Choose project folder",
   projectPathPrompt: "Enter the absolute path of the project folder:",
   searchWorkspaces: "Search workspaces",
   noWorkspaceMatch: "No matching workspaces",
   openFolder: "Open folder",
   remoteConn: "Remote connection",
-  // keys.ts runtime toasts
   thinkingExpandOn: "Thinking: expanded while running",
   thinkingExpandOff: "Thinking: collapsed while running",
   toolExpandOn: "Tool output: expanded while running",
   toolExpandOff: "Tool output: collapsed while running",
-  // keys.ts shortcut registry (SHORTCUT_GROUPS)
   keysGroupGeneral: "General",
   keysGroupGeneralDesc: "Global shortcuts, available anywhere.",
   keysEscRoute: "Esc routing: double-press with empty input opens tree / single press on tree page returns to chat / double-press with text clears",
@@ -97,9 +87,7 @@ export const miscEn = {
   keysSystemQuit: "Quit app",
   keysSystemHide: "Hide app",
   keysSystemMinimize: "Minimize window",
-  // BottomTerminal.tsx
   bottomPanelTerminal: "Terminal",
-  // TerminalPage.tsx: dock terminal tabs
   terminalTab: "Terminal {{n}}",
   newTerminalTab: "New terminal tab",
   // Host boot error codes (store/ws.ts translateHostError; codes emitted by src-tauri/src/lib.rs)
@@ -111,7 +99,6 @@ export const miscEn = {
   bootHostRestartStopped: "Host keeps exiting unexpectedly; automatic restart stopped",
   bootHostNotReady: "Host not ready within 60s; check the terminal logs",
   bootNotifyFailed: "Failed to send the notification",
-  // BootSplash.tsx
   bootConnecting: "Connecting…",
   skipBoot: "Skip",
 };

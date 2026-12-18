@@ -1,6 +1,5 @@
 // Right panel slice: tab/view mode, the file page, the three Git diff caches, right panel runtime
 // state (file tree / branch tree / git write receipts).
-// Moved over from store.ts (P3 wave 2). The briefDiffCache LRU gate is kept as-is.
 import type { StateCreator } from "zustand";
 import type { AppStore } from "./index";
 import { useAppStore } from "./index";
@@ -12,7 +11,7 @@ import type { RightState } from "./shapes";
 
 export interface RightSlice {
   rightTab: string | null;
-  rightTabs: string[]; // open tabs (ordered)
+  rightTabs: string[];
   rightRecentClosed: { name: string; at: number }[]; // recently closed (new→old, max 5): data source of the overview popover's "recently closed" group
   gitViewMode: string; // "tree" | … (right-panel Git Diff view)
   selectedFile: string | null;
@@ -31,7 +30,7 @@ export interface RightSlice {
     loading: boolean;
     state: GitOperationState;
     ahead: number; // commits ahead of upstream (0 without one)
-    behind: number; // commits behind upstream
+    behind: number;
     upstream: string; // tracking branch, empty without one
   };
   fileDiffCache: { path: string | null; diff: string; loading: boolean };
@@ -106,7 +105,6 @@ export const createRightSlice: StateCreator<AppStore, [], [], RightSlice> = (set
     });
   },
 
-  // Git diff prefetch (moved over from right.js refreshGitDiff)
   refreshGitDiff(force = false) {
     const s = activeOpen();
     if (!s || !s.isGit) return; // not a git repo: skip the request so the host doesn't error
@@ -131,7 +129,6 @@ export const createRightSlice: StateCreator<AppStore, [], [], RightSlice> = (set
 // that run when the slot is disposed (session delete / disk gone / LRU eviction /
 // profile switch).
 
-/** One session's right-panel slot. */
 interface RightSlot {
   tabs: string[];
   active: string | null;
@@ -254,7 +251,6 @@ export function saveRightSlot(path: string | null): void {
   persistRightSlots();
 }
 
-/** LRU trim: while over cap, dispose the least-recently-touched slot (eldest insert). */
 function trimRightSlots(): void {
   while (rightSlots.size > RIGHT_SLOT_MAX) disposeRightSlot(rightSlots.keys().next().value as string);
 }

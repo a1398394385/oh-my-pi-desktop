@@ -1,6 +1,6 @@
-// Settings page: model config (pg-model). Schema rows hold the model-behavior
-// groups (thinking, sampling, prompt, retry/fallback, advisor, prewalk, vision).
-// The catalog/roles model manager lives as a top-level ActivityRail page (ModelPage).
+// Settings page: model config (id pg-model-settings, placement key pg-model). Schema rows hold
+// the model-behavior groups, with the advisor block swapped in from AdvisorSection; the
+// catalog/roles model manager lives as a top-level ActivityRail page (ModelPage).
 import { useTranslation } from "react-i18next";
 import SchemaRows from "../SchemaRows";
 import { PAGE_PLACEMENT } from "../placement";

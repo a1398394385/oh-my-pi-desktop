@@ -89,8 +89,6 @@ export function AutomationEditView({ initial, onBack, onSaved }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allProjects, removedProjects, draft.cwd]);
 
-  // Model selector: EnabledModelPicker below (same pool as the composer model menu).
-
   const scheduleInput = useMemo(() => buildScheduleInput(draft), [draft]);
   const cronBad = draft.schedKind === "cron" && draft.cronExpr.trim() !== "" && !isPlausibleCronExpr(draft.cronExpr);
   const endAt = draft.endMode === "date" ? endDateToMs(draft.endDate) : null;

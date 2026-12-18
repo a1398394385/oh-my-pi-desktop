@@ -4,14 +4,14 @@
 // ui/tool-labels.js. Clicking a row expands/collapses the inline diff (ed-brief); the body
 // prefers this call's own diff (ownDiffOf, arrives with tool_update) and only falls back to
 // the git diff fetched from the host on demand (response re-renders via briefDiffCache).
-import { memo, useLayoutEffect, useRef } from "react";
+import { memo } from "react";
 import type { ToolItem } from "../../types/session";
 import { useAppStore } from "../../store/index";
 import { bumpGroupExpand, useGroupExpandVersion, rdExpand, chgExpand } from "../../store/groupExpand";
 export { rdExpand, chgExpand };
 import Icon from "../../Icon";
 import LightweightDiff from "../diff/LightweightDiff";
-import { FileChip, FileCounts, Counts, EditBrief, useLift, openFileDiffInSidebar, uniqueFiles, Ellip, ReadRow, Spin, patchActiveItem, patchGroupSub, ownDiffOf } from "./parts";
+import { FileChip, FileCounts, Counts, EditBrief, DetailCard, useLift, openFileDiffInSidebar, uniqueFiles, Ellip, ReadRow, Spin, patchActiveItem, patchGroupSub, ownDiffOf } from "./parts";
 import { splitPath } from "./util";
 import { useTypewriter, useLineReveal } from "./typewriter";
 import { t } from "../../i18n";
@@ -43,30 +43,16 @@ function expandDiff(item: ToolItem, path: string, apply: (fn: (it: ToolItem) => 
   requestDiff(item, path);
 }
 
-// Live body of a `write` call whose arguments still stream: plain text, appended line by
-// line. The container scrolls itself so rows already on screen stay put and new lines enter
-// from the bottom (the old fixed 12-row window replaced the whole body each frame, which read
-// as one block changing rather than printing). Highlighting a growing buffer every frame is
-// the O(n^2) trap behind BUG-007; the call's own diff renders (highlighted) once it settles.
+// Highlighting a growing buffer every frame is the O(n^2) trap behind BUG-007; the call's own
+// diff renders (highlighted) once it settles.
 const STREAM_TAIL_LINES = 200; // DOM cap: keep the newest lines only
 
-// Scroll a growing body's inner list to its tail after each render; the list is the scroll
-// container, so the newest line is what the user sees.
-function useTailScroll(ref: React.RefObject<HTMLDivElement | null>, key: string | undefined) {
-  useLayoutEffect(() => {
-    const el = ref.current?.querySelector(".ldiff");
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [ref, key]);
-}
-
 function StreamBody({ text }: { text: string }) {
-  const box = useRef<HTMLDivElement>(null);
   const typed = useTypewriter(text);
   const all = typed.split("\n");
   const lines = all.length > STREAM_TAIL_LINES ? all.slice(-STREAM_TAIL_LINES) : all;
-  useTailScroll(box, typed);
   return (
-    <div className="ed-brief" ref={box}>
+    <DetailCard className="ed-brief">
       <div className="ldiff">
         <div className="ldiff-scroll">
           {lines.map((ln, i) => (
@@ -76,7 +62,7 @@ function StreamBody({ text }: { text: string }) {
           ))}
         </div>
       </div>
-    </div>
+    </DetailCard>
   );
 }
 
@@ -84,21 +70,18 @@ function StreamBody({ text }: { text: string }) {
 // patch prints line by line with the settled rows' own rendering. No language: the diff is
 // recomputed per frame, and highlighting it per frame is the BUG-007 cost.
 function StreamDiff({ preview }: { preview: NonNullable<ToolItem["streamDiff"]> }) {
-  const box = useRef<HTMLDivElement>(null);
   const diff = useLineReveal(preview.diff || "");
-  useTailScroll(box, diff);
   return (
-    <div className="ed-brief" ref={box}>
+    <DetailCard className="ed-brief">
       {diff ? (
         <LightweightDiff diff={diff} />
       ) : (
         <div className="text-faint text-ui-base py-[12px] px-[10px]">{preview.error}</div>
       )}
-    </div>
+    </DetailCard>
   );
 }
 
-// Edit row: pencil + "Edit/Write" label + file chip (clickable to open the right-panel diff) + line-count changes + expand arrow
 // Scalar props are captured mutation snapshots (T2; see ToolRow) — the body reads item.*
 export default memo(function EditRow({ item, streamText, streamDiff }: { item: ToolItem; files?: string[]; added?: number; removed?: number; running?: boolean; diffContent?: string; streamText?: string; streamDiff?: ToolItem["streamDiff"] }) {
   const path = filesOf(item)[0] || "";
@@ -158,7 +141,6 @@ function FileChipLane({ item, files }: { item: ToolItem; files: string[] }) {
   );
 }
 
-// In-group row UI of the change group: the full edit label (label text + file + line counts + expand arrow), minus the leading pencil icon
 function ChangeRowUI({ sub, open, onToggle }: { sub: ToolItem; open: boolean; onToggle: () => void }) {
   const files = filesOf(sub);
   const path = files[0] || "";
@@ -201,7 +183,6 @@ function ChangeEntry({ sub }: { sub: ToolItem }) {
 
 // Change group expand state: keyed by the first item object in the group (defined in groupExpand.ts)
 
-// "Changes · N files" title row: merged group of consecutive edit events, click to expand each edit downward
 function ChangeGroup({ subs }: { subs: ToolItem[] }) {
   useGroupExpandVersion(); // group expand state lives on a module-level WeakMap; the groupExpand channel bumps to trigger re-render
   const fileCount = uniqueFiles(subs.flatMap((g) => filesOf(g))).length; // 0 → "multiple files" fallback
@@ -291,12 +272,10 @@ export function renderChange(item: ToolItem) {
 // ---------- Lookup group (consecutive reads merged, same mechanism as the change group) ----------
 // Expand state: a dedicated WeakMap (defined in groupExpand.ts)
 
-// A single read row inside a group: shares ReadRow from parts.tsx (click to expand the read content)
 function ReadEntry({ sub }: { sub: ToolItem }) {
   return <ReadRow item={sub} inGroup />;
 }
 
-// "Read · N files" title row: click to expand each read downward
 function ReadGroup({ subs }: { subs: ToolItem[] }) {
   useGroupExpandVersion(); // group expand state lives on a module-level WeakMap; the groupExpand channel bumps to trigger re-render
   const fileCount = uniqueFiles(subs.flatMap((s) => filesOf(s))).length; // 0 → "multiple files" fallback

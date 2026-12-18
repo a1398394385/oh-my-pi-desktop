@@ -5,7 +5,6 @@
   /* Same as ZCode: menu pops upward but the chevron stays pointing down (ChevronDownIcon), no expand rotation */
 }
 
-/* Composer pills (model/thinking/permission): chevrons follow the wb rule, pointing down */
 .pill-btn .caret-svg {
   transition: transform var(--dur-snap) var(--swift);
 }
@@ -22,7 +21,7 @@
 
 /* Sigil completion card (@ file candidates / line start / command candidates): the exact same rounded card as the composer (content swapped for the candidate
    list), the two cards stacked — same width, 2px apart, max height = 2.6x the composer card (positioning and height capping
-   computed by placePaletteCard in place.js). Colors and shadows match the #composer.in-welcome card item by item. */
+   computed by placePaletteCard in ui-src/components/composer/place.ts). Colors and shadows match the #composer.in-welcome card item by item. */
 .menu.palette {
   min-width: 0;
   max-width: none;
@@ -143,12 +142,10 @@
   .slash-footer { gap: 12px; padding: 0 12px; }
 }
 
-/* Permission mode menu (single-line rows: icon + title, shrunk to 172px) */
 .menu.mode { min-width: min(172px, 100%); padding: 6px; }
 
 .menu.mode .mi.big { display: flex; gap: 8px; align-items: center; padding: 7px 9px; }
 
-/* Row separation: 4px between adjacent mode rows (the plan row is followed by .mode-sep) */
 .menu.mode .mi.big + .mi.big { margin-top: 4px; }
 
 .menu.mode .mi-ic { font-size: var(--ui-fs-base); width: 18px; text-align: center; flex: none; }
@@ -167,7 +164,6 @@
 
 .menu.mode .mi.off:hover { background: none; }
 
-/* file-view image preview: max-width adaptive, --panel-2 base (transparent pngs look right in both themes), token border radius */
 /* --- send button stop state (streaming with empty input / Esc alert window): persistent red highlight --- */
 .send.stopping {
   background: var(--send-stop);

@@ -1,5 +1,5 @@
-/* --- C2 message fork button + branch tree tab --- */
-/* the fork button moved to a turn's output tail (.turn-acts); only the queue action group remains beside the bubble */
+/* Branch tree tab (C2). The message fork button moved to a turn's output tail
+   (.turn-acts); only the queue action group remains beside the bubble. */
 /* branch tree list: hover highlight only on fully clickable rows (session switching); the current branch's row is not clickable, marked only by the accent border */
 .bt-row {
   display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;

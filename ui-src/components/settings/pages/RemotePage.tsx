@@ -1,9 +1,7 @@
-// Settings page: remote control (pg-remote, spec §4.6).
-// Enable toggle + listen port + access key (masked, copy access link, regenerate) + service
-// status. State SSOT: store.remoteConfig (remote_config / remote_key replies), seeded from the
-// settings frame's remote segment until the first reply lands. Styling reuses the shared
-// settings language only: set-page / set-tt / set-group-desc / set-card / .srow.set-row /
-// .tg / .inp / .save-btn(.danger) / .srow-wn (settings/common.css + global/controls.css).
+// Settings page: remote control (pg-remote, spec §4.6). State SSOT: store.remoteConfig
+// (remote_config / remote_key replies), seeded from the settings frame's remote segment until the
+// first reply lands. Styling reuses the shared settings language only (settings/common.css +
+// global/controls.css), never page-private rules.
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send } from "../../../store";
@@ -62,7 +60,6 @@ export default function RemotePage() {
     <div className="set-page" id="pg-remote">
       <div className="set-tt">{t("settingsPage.nav.remote")}</div>
       <div className="set-card">
-        {/* 1. Master switch */}
         <div className="srow set-row">
           <div className="srow-tx">
             <b>{t("settingsPage.remote.enabledTitle")}</b>
@@ -75,7 +72,6 @@ export default function RemotePage() {
           />
         </div>
 
-        {/* 2. Listen port (numeric input + explicit save) */}
         <div className={"srow set-row" + (known ? "" : " disabled")}>
           <div className="srow-tx">
             <b>{t("settingsPage.remote.portTitle")}</b>
@@ -99,7 +95,6 @@ export default function RemotePage() {
           </div>
         </div>
 
-        {/* 3. Access key: masked display + copy full access link + regenerate (danger) */}
         <div className={"srow set-row" + (known ? "" : " disabled")}>
           <div className="srow-tx">
             <b>{t("settingsPage.remote.keyTitle")}</b>
@@ -117,7 +112,7 @@ export default function RemotePage() {
           </div>
         </div>
 
-        {/* 4. Phone stats bar: narrow clients hide the session stats bar under the composer
+        {/* Phone stats bar: narrow clients hide the session stats bar under the composer
             unless this is on (the switch is a client display preference, not server state) */}
         <div className="srow set-row">
           <div className="srow-tx">
@@ -131,7 +126,6 @@ export default function RemotePage() {
           />
         </div>
 
-        {/* 5. Service status: listening / disabled, or the last start-rebind error */}
         <div className="srow set-row">
           <div className="srow-tx">
             <b>{t("settingsPage.remote.statusTitle")}</b>
@@ -150,7 +144,7 @@ export default function RemotePage() {
           </div>
         </div>
 
-        {/* 6. Device history last: a growing list, so everything above stays put while it grows.
+        {/* Device history last: a growing list, so everything above stays put while it grows.
             The list extends downward inside the row (not into the control column), so long
             device names get the full card width instead of a squeezed 55% strip. */}
         <div className="srow set-row remote-hist">

@@ -6,8 +6,8 @@
 // session leaving the pool clears its snapshots via clearContextViewSnapshots.
 import { randomUUID } from "node:crypto";
 import { buildSessionContextView } from "../bootstrap.ts";
-import { acpParamsFromConfig } from "../acp-plan.ts";
-import { readAcpRaw } from "../profile.ts";
+import { accParamsFromConfig } from "../acc-plan.ts";
+import { readAccSection } from "../profile.ts";
 import { hostI18n } from "../i18n/host.ts";
 import { sessions, type PoolEntry } from "../state.ts";
 import { safeStderr } from "../stderr.ts";
@@ -21,23 +21,19 @@ import type {
 import type { ContextViewEntry } from "@oh-my-pi/pi-tui/chrome/context-view-model";
 import type { RpcHandler } from "./types.ts";
 
-/** Entry summaries per list page. */
 const PAGE_ENTRIES = 200;
-/** Characters per entry-body page. */
 const PAGE_CHARS = 20_000;
-/** Characters of body kept for the in-list preview. */
 const PREVIEW_CHARS = 480;
 /** Per-entry and whole-snapshot body caps; a snapshot is a transient copy, not a second transcript. */
 const ENTRY_BYTES = 256 * 1024;
 const SNAPSHOT_BYTES = 8 * 1024 * 1024;
-/** Hard entry-count cap per snapshot. */
 const MAX_ENTRIES = 2000;
 
 interface StoredEntry {
   summary: ContextViewEntrySummary;
   text: string;
   sourceMarkers: ContextViewSourceMarker[];
-  /** Lowercased label + info + path + text, built once because snapshots are immutable. */
+  /** Built once because snapshots are immutable. */
   lowered: string;
   truncated: boolean;
 }
@@ -184,13 +180,13 @@ function capture(entry: PoolEntry, sessionId: string): ContextViewIndex {
     freeTokens: breakdown.freeTokens,
     bufferTokens: breakdown.autoCompactBufferTokens,
     thresholdTokens: breakdown.thresholdTokens ?? null,
-    // ACP sessions carry the tier ladder (absolute tokens or percent x window —
+    // ACC sessions carry the tier ladder (absolute tokens or percent x window —
     // same conversion the runtime's resolveParams uses) so the viewer can mark
     // L1/L2/L3 instead of the single base auto-compact threshold.
-    ...(entry.acpRuntime && !entry.acpRuntime.degraded
+    ...(entry.accRuntime && !entry.accRuntime.degraded
       ? (() => {
-          const p = acpParamsFromConfig(readAcpRaw().acp, breakdown.contextWindow);
-          return { acpTiers: { l1: p.l1, l2: p.l2, l3: p.l3 } };
+          const p = accParamsFromConfig(readAccSection(), breakdown.contextWindow);
+          return { accTiers: { l1: p.l1, l2: p.l2, l3: p.l3 } };
         })()
       : {}),
     savedTokens: breakdown.snapcompact?.savedTokens ?? 0,

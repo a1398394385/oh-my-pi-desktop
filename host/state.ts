@@ -49,12 +49,12 @@ export type PoolEntry = {
   // this entry (attachEntry re-runs on pool reuse; a repeat dispatch resets
   // extension state — keepalive would drop its capture)
   extSessionStarted?: boolean;
-  // ACP dual-zone runtime handle (host/acp-runtime.ts), present only when the
+  // ACC dual-zone runtime handle (host/acc-runtime.ts), present only when the
   // master switch was on at session creation. Read-only here: get_context_detail
   // reports the compressed-zone / active-zone split from the runtime's latest
   // round status. Structural type so this shared state module does not depend on
-  // the ACP graph.
-  acpRuntime?: {
+  // the ACC graph.
+  accRuntime?: {
     degraded: boolean;
     roundStatus: {
       tier: "none" | "L1" | "L2" | "L3";
@@ -148,8 +148,8 @@ export type PoolEntry = {
   subagentRegistry?: unknown;
   // The session's SessionManager instance: used by rename (setSessionName) and to rebuild the transcript after compact
   manager: any;
-  // User-renamed title (lazily created, unpersisted sessions are invisible to
-  // listAll, so the fallback entry in list_sessions renders through this;
+  // User-renamed title (lazily created: unpersisted sessions are invisible to
+  // listAll, so the fallback entry in list_sessions renders through this field).
   title: string | null;
   // Subagent session identity (derived from parent session file on disk)
   isSubagent?: boolean;

@@ -57,7 +57,7 @@ function upsertRegistry(sessionId: string, name: string, status: McpMountStatus)
   mountedRegistry.set(sessionId, { servers, tools: mounts ? flattenMounts(mounts).length : 0 });
 }
 
-/** Fenced generation check: true when the session was released/remounted mid-flight (7 lockstep call sites) */
+/** Fenced generation check: true when the session was released/remounted mid-flight (every await point re-checks it) */
 const stale = (entry: PoolEntry, gen: number): boolean => entry.mcpMountGen !== gen;
 
 function pushMcpFrame(sessionId: string, entry: PoolEntry): void {

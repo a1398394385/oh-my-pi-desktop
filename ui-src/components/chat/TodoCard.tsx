@@ -1,7 +1,5 @@
-// TODO process card + capsule: the streaming task's phases/todo list (statusCard) and its
-// collapsed state (capsule).
-// Migrated from renderStatusCard in ui/right.js + initRight's card interactions (DOM
-// position at #statusWrap).
+// TODO process card (#statusCard: the streaming task's phases/todo list) and its collapsed
+// capsule (#capsule).
 import { Fragment, useRef } from "react";
 import { useAppStore, setBump } from "../../store/index";
 import Icon from "../../Icon";
@@ -28,8 +26,6 @@ interface TodoPhase {
   tasks: TodoTask[];
 }
 
-// Status icon and text of a todo row (completed → struck-through text; blocked appends the
-// blocker reason).
 function TodoRow({ t }: { t: TodoTask }) {
   const st = t.status;
   const text = t.content + (st === "blocked" && t.blocker ? `（${t.blocker}）` : "");
@@ -139,7 +135,6 @@ export default function TodoCard() {
           ref={cardRef}
           style={size ? { width: size.w } : undefined}
           onClick={() => {
-            // Clicking the card's blank area collapses it into the capsule
             setBump({ todoCollapsed: true });
           }}
         >

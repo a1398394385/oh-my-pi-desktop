@@ -7,7 +7,6 @@
 import { createCodePlugin } from "@streamdown/code";
 import { getThemeById } from "../theme-registry";
 
-// Plugin instances: each key holds a [light, dark] theme pair
 export const CODE_PLUGINS = {
   default: createCodePlugin({ themes: ["light-plus", "dark-plus"] }),
   nord: createCodePlugin({ themes: ["light-plus", "nord"] }),

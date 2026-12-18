@@ -1,11 +1,7 @@
-// Sole renderer of settings rows: expands placement sections into settings rows; row structure
-// reuses .srow, the control layer uses Radix primitives
-// (Switch/Select/Input/Textarea, ui/components/ui/, visually aligned with the old .tg/.sel/.inp).
-// Labels resolve per language: zh-CN looks up the zh pack, en resolves through
-// the empty en pack and falls back to the schema's own ui.label/description
-// (so new upstream keys never render blank); keys without ui (advanced page)
-// fall back to "key name + type/default". Controls dispatch on def.type,
-// writes go back via set_setting.
+// Sole renderer of settings rows: expands placement sections into settings rows over .srow, with
+// Radix controls (ui/components/ui/) aligned to the legacy .tg/.sel/.inp look. Labels resolve per
+// language and fall back to the schema's own ui.label/description, so new upstream keys never
+// render blank; keys without ui (advanced page) fall back to "key name + type/default".
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { useAppStore, send, toast } from "../../store";
 import { t } from "../../i18n";
@@ -18,8 +14,7 @@ import { Sel, type SelOption } from "./common";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 
-// def.type → i18n key (falls back to the raw type string; zh values match the old
-// ZH_TYPE table verbatim)
+// def.type → i18n key (falls back to the raw type string when the pack has no entry)
 const TYPE_LABEL_KEYS: Record<string, string> = {
   boolean: "settingsPage.schema.typeBoolean",
   number: "settingsPage.schema.typeNumber",
@@ -29,7 +24,6 @@ const TYPE_LABEL_KEYS: Record<string, string> = {
   record: "settingsPage.schema.typeRecord",
 };
 
-/** Resolve the available option list of a setting from the schema and omp source code */
 function resolveSettingOptions(k: string, def: SchemaDef, opts: Record<string, Record<string, string>>): SelOption[] {
 
   if (Array.isArray(def.ui?.options) && def.ui.options.length > 0) {
@@ -67,7 +61,6 @@ interface SchemaSelProps {
   onPick: (v: unknown) => void;
 }
 
-// Dropdown: shared settings selector; send on pick
 function SchemaSel({ settingKey, settingType, current, options, onPick }: SchemaSelProps) {
   const lang = useAppStore((s) => s.uiPrefs.lang);
   // Special compatibility for compaction.thresholdPercent and compaction.thresholdTokens: values of -1 or "" map to "default"
@@ -107,9 +100,9 @@ function SchemaSel({ settingKey, settingType, current, options, onPick }: Schema
 }
 
 interface SchemaRowProps {
-  k: string; // settings key name (a key of SETTINGS_SCHEMA)
+  k: string;
   def: SchemaDef;
-  value: unknown; // current value from a WS reply; shape depends on def.type but is unknown here, so typed as unknown
+  value: unknown;
 }
 
 function SchemaRow({ k, def, value }: SchemaRowProps) {
@@ -127,27 +120,24 @@ function SchemaRow({ k, def, value }: SchemaRowProps) {
     warn = def.ui.warning;
   } else {
     label = k;
-    // Auto-generated fallback: type name + default, both from the language pack
-    // (zh keeps the original formatting verbatim).
+    // Auto-generated fallback for keys without ui metadata, both parts from the language pack
     desc = t("settingsPage.schema.advDesc", { type: TYPE_LABEL_KEYS[def.type] ? t(TYPE_LABEL_KEYS[def.type]) : def.type, def: JSON.stringify(def.default) });
     adv = true;
   }
 
   const type = def.type;
   const cred = def.credential === true;
-  // A base array setting with ui.editor === "json" (tools.restrictedFolders,
-  // contextFiles.extra, task.perCallModelAllow) is a JSON list, not a
-  // comma-separated one: a path or a file name may contain a comma, and the
-  // base's own panel edits those as JSON text (pi-tui settings-defs.ts maps
-  // an array with a JSON editor to a text field parsed as JSON).
+  // A base array setting with ui.editor === "json" (tools.restrictedFolders, contextFiles.extra,
+  // task.perCallModelAllow) is a JSON list, not a comma-separated one: a path or a file name may
+  // contain a comma, and the base's own panel edits those as JSON text (pi-tui settings-defs.ts).
   const jsonArray = type === "array" && def.ui?.editor === "json";
-  // Rows typed as a free number instead of the schema's preset list: `ui.options` only feeds
-  // the submenu (the registry accepts any finite number), and these two want exact values.
+  // Rows typed as a free number instead of the schema's preset list: ui.options only feeds the
+  // submenu (the registry accepts any finite number), and these two want exact values.
   // task.maxRuntimeMs is additionally entered in minutes and stored in ms.
   const freeNumber = k === "task.maxRuntimeMs" || k === "task.softRequestBudget";
   const inMinutes = k === "task.maxRuntimeMs";
 
-  // Local edit state for input controls + refill guard (only refill inputs that aren't focused; never disturb while focused)
+  // Refill guard: only refill an input that isn't focused, so a live frame never clobbers typing
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const fmt = (v: unknown): string =>
     type === "array"
@@ -229,7 +219,6 @@ function SchemaRow({ k, def, value }: SchemaRowProps) {
   } else if (type === "number") {
     ctl = <Input type="number" min={freeNumber ? 0 : undefined} step={freeNumber ? 1 : undefined} className="w-[130px]" ref={inputRef as RefObject<HTMLInputElement | null>} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />;
   } else {
-    // string / string+credential(password) / array(comma-separated)
     ctl = (
       <Input
         type={cred ? "password" : "text"}
@@ -255,20 +244,18 @@ function SchemaRow({ k, def, value }: SchemaRowProps) {
 }
 
 interface SchemaRowsProps {
-  sections?: Section[] | null; // placement sections for the page; when absent, render nothing
+  sections?: Section[] | null;
 }
 
-// Rows only (no heading, no card): for pages that merge schema rows into their
-// own .set-card so one rounded card holds the whole section. Returns a fragment
-// so the rows stay direct .set-card children (the :first-child/:last-child
-// radius rules in global.css need that).
+// Rows only (no heading, no card), for pages that merge schema rows into their own .set-card.
+// Returns a fragment so the rows stay direct .set-card children: the :first-child/:last-child
+// radius rules in global.css need that.
 export function SchemaRowsBare({ sections }: SchemaRowsProps) {
   const rows = useSchemaRows(sections);
   return <>{rows}</>;
 }
 
-// Section heading only (no card): pairs with SchemaRowsBare when a page owns the
-// card chrome itself. Resolves the same title/hint chain as SchemaRows.
+// Section heading only (no card); pairs with SchemaRowsBare when a page owns the card chrome.
 export function SchemaGroupTitle({ sections }: SchemaRowsProps) {
   const lang = useAppStore((s) => s.uiPrefs.lang);
   const groups = lang === "zh-CN" ? GROUPS_ZH : GROUPS_EN;
@@ -292,7 +279,6 @@ export function SchemaGroupTitle({ sections }: SchemaRowsProps) {
   );
 }
 
-// Expand sections into bare .srow elements (schema values pulled live from the store)
 function useSchemaRows(sections?: Section[] | null): ReactElement[] {
   const schema = useAppStore((s) => s.settingsSchema);
   const hostSettings = useAppStore((s) => s.hostSettings);
@@ -304,7 +290,7 @@ function useSchemaRows(sections?: Section[] | null): ReactElement[] {
     if (section.when && values[section.when.key] !== section.when.equals) continue;
     for (const k of expandSection(section, schema).filter((k) => {
       const cond = schema[k].ui?.condition;
-      // Conditional hiding: don't render when the condition is known and false; render when unknown/absent
+      // Render when the condition is unknown/absent; hide only when it is known false
       return !(cond && conditions[cond] === false);
     })) {
       rows.push(<SchemaRow key={k} k={k} def={schema[k]} value={values[k]} />);
@@ -327,12 +313,10 @@ export default function SchemaRows({ sections }: SchemaRowsProps) {
     if (section.when && values[section.when.key] !== section.when.equals) continue;
     const keys = expandSection(section, schema).filter((k) => {
       const cond = schema[k].ui?.condition;
-      // Conditional hiding: don't render when the condition is known and false; render when unknown/absent
+      // Render when the condition is unknown/absent; hide only when it is known false
       return !(cond && conditions[cond] === false);
     });
     if (keys.length === 0) continue;
-    // Group title: per-language section title (titleZh / titleEn) ?? language
-    // group dictionary ?? raw group name; hint likewise falls back zh → en.
     let title = lang === "zh-CN" ? section.titleZh : (section.titleEn ?? section.titleZh);
     if (!title && section.from) {
       const group = section.from.slice(section.from.indexOf("/") + 1);

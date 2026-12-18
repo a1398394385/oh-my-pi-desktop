@@ -40,9 +40,9 @@ import type { RailEntry } from "../../chat/chat-types";
 import { computeBranchNav, getPendingBranchScroll, clearPendingBranchScroll } from "../../chat/branch-nav";
 import { motionEnabled, updateRailVisibility } from "../../../shell";
 
-// Bottom fade reserve: #stream::after (main-composer.css) is a sticky 36px spacer that
+// Bottom fade reserve: #stream::after (main/composer.css) is a sticky 36px spacer that
 // counts as real scrollable height, and the sticky user bubble's own bottom fade is 36px
-// (main-chat.css .sticky-user-wrap::after)
+// (main/chat/messages.css .sticky-user-wrap::after)
 const FADE_RESERVE = 36;
 
 // CDS useClaudeScrollPinning tolerances: the stream counts as pinned within 40px of the
@@ -60,16 +60,16 @@ const SWITCH_SETTLE_MS = 1000;
 // Scroll-gesture ownership across wheel-eating overlays. Two mechanisms:
 // 1. Inline expand cards (.ed-brief/.chg-body/... inside the stream): while a wheel-driven
 //    stream scroll is in progress the stream carries a .wheel-through class that makes the
-//    cards pointer-transparent (CSS, main-chat.css) — the wheel passes through to the
+//    cards pointer-transparent (CSS, main/chat/messages.css) — the wheel passes through to the
 //    stream natively, no preventDefault involved, so behavior is identical in every web
 //    engine (the desktop shell hosts a WKWebView, whose wheel-cancel semantics differ from
 //    Chromium). The class is armed by wheels targeting the stream and expires 1s after the
 //    last one; content-growth scrolls (streaming bottom-follow) never arm it, so cards
 //    stay scrollable while output streams. Keep the CSS selector in sync with
 //    INLINE_CARD_SELECTOR below.
-//    Same gesture, card-owned: when the wheel starts inside an inline card, the innermost
-//    actual scrollport becomes the .wheel-owner — the only scrollport kept addressable — so
-//    nested tool output keeps scrolling while sibling expansions stay pointer-transparent.
+//    Same gesture, card-owned: when the wheel starts inside an inline card, the nearest
+//    actual scrollport becomes the .wheel-owner — the only scrollport kept addressable.
+//    Non-scrolling nested groups are skipped so their outer .ro-body keeps the gesture.
 //    After the idle gap, pointer transparency lifts and all inner scrollers work normally.
 // 2. Floating popups (popcards .ring-pop / menus, portaled outside the stream): a
 //    document-capture wheel listener redirects their wheels back to the stream while the
@@ -87,9 +87,9 @@ const SWITCH_SETTLE_MS = 1000;
 const GESTURE_IDLE_MS = 1000;
 const POPUP_SELECTOR = ".ring-pop, .menu, .ctx-menu";
 // Inline expand cards with their own vertical scroll (same list as the bleed-through
-// guard in the stream wheel listener and the .wheel-through CSS in main-chat.css; keep
+// guard in the stream wheel listener and the .wheel-through CSS in main/chat/messages.css; keep
 // all three in sync)
-const INLINE_CARD_SELECTOR = ".ed-brief, .cmd-card, .bash-out, .think-body, .chg-body, .ro-body, .approval-card, .rchg, #todoList";
+const INLINE_CARD_SELECTOR = ".chg-body, .ro-body, #todoList";
 // Message-content scrollers own their wheels when hovered directly (a wheel on them must
 // not arm .wheel-through, otherwise the arming tick would flip them pointer-transparent
 // and the next tick hijacks the gesture into the stream). Deliberately NOT part of
@@ -98,17 +98,13 @@ const INLINE_CARD_SELECTOR = ".ed-brief, .cmd-card, .bash-out, .think-body, .chg
 // Both selectors ARE part of the .wheel-through CSS transparency list (superset).
 const SCROLL_OWNER_SELECTOR = `${INLINE_CARD_SELECTOR}, .md-code-block-frame [data-streamdown="code-block-body"], .sticky-user-wrap .user-msg-text`;
 
-// Resolve the actual scrollport, not its card wrapper: nested tool output can scroll inside
-// a scrolling group, and disabling the inner target during wheel capture hands the gesture
-// to the outer stream before the browser performs the default scroll.
+// Resolve the nearest actual scrollport, not the nearest card wrapper: a same-type group
+// inside .ro-body is intentionally non-scrolling, so the walk must continue to the outer fold.
 function inlineScrollOwner(target: HTMLElement): HTMLElement | null {
-  const card = target.closest<HTMLElement>(INLINE_CARD_SELECTOR);
-  if (!card) return null;
   let el: HTMLElement | null = target;
-  while (el) {
+  while (el && el.id !== "stream") {
     const oy = window.getComputedStyle(el).overflowY;
     if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1) return el;
-    if (el === card) break;
     el = el.parentElement;
   }
   return null;

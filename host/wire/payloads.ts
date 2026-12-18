@@ -42,20 +42,40 @@ export interface SettingsSnapshot {
   conditions: Record<string, boolean>;
 }
 
-/** ACP context compaction config object (l1/l2/l3: token counts in absolute mode, percentages of the model context window in percent mode) */
-export interface AcpConfig {
+/** Unit of a token-based ACC config field: "fixed" (tokens) or "percent" (% of model context window). */
+export type AccTokenUnit = "fixed" | "percent";
+
+/** ACC context compaction config object (token fields store raw token counts in fixed mode and percentages in percent mode). */
+export interface AccConfig {
   enabled: boolean;
+  /** Legacy global unit mode for l1/l2/l3; superseded by per-field *Unit when present. */
   tierMode?: "absolute" | "percent";
   l1?: number;
+  l1Unit?: AccTokenUnit;
   l2?: number;
+  l2Unit?: AccTokenUnit;
   l3?: number;
+  l3Unit?: AccTokenUnit;
+  /** Verbatim keep ceiling after one compression */
+  target?: number;
+  targetUnit?: AccTokenUnit;
   /** Active-zone floor for context tools and minimum folded size for a successful compression */
   minCompress?: number;
+  minCompressUnit?: AccTokenUnit;
+  /** Hard ceiling for summary token budget */
+  summaryBudgetMax?: number;
+  summaryBudgetMaxUnit?: AccTokenUnit;
   /** Protected tail: recent turns/tokens never compressed (host defaults 2 / 20000) */
   tailTurns?: number;
   tailTokens?: number;
+  tailTokensUnit?: AccTokenUnit;
   /** Protected tail floor: at least this many recent user messages stay uncompressed (0 = off) */
   tailUserMessages?: number;
+  /** Milestone notices spread evenly between l2 and l3 (0 = silent) */
+  milestoneSteps?: number;
+  /** Compression zone ceiling (percent of window when zoneLimitUnit="percent", or fixed tokens when "fixed") */
+  zoneLimitRatio?: number;
+  zoneLimitUnit?: AccTokenUnit;
 }
 
 /** Cache keepalive probe parameters (host/keepalive-config.ts ProbeConfig; the keepalive section of omp-desktop.json is the source of truth, independent per profile) */
@@ -90,8 +110,8 @@ export interface UiConfigPayload {
 
 /** Settings frame payload = base snapshot + host-side experimental toggles (host/frames.ts settingsFrame) */
 export type SettingsPayload = SettingsSnapshot & {
-  acpEnabled: boolean;
-  acpConfig?: AcpConfig;
+  accEnabled: boolean;
+  accConfig?: AccConfig;
   sessionContextEnabled: boolean;
   /** omp-desktop.json automations.agentTools: new sessions get automations_list/automations_manage (off by default) */
   automationAgentEnabled?: boolean;
@@ -612,9 +632,9 @@ export type UiEvent =
   | { kind: "ttsr"; rules: TtsrRule[] } // a TTSR rewind injected these rules here (read-only row; base event ttsr_triggered)
   | { kind: "run_changes"; entryId: string; files: RunChangeFile[] } // run-final file-change card, anchored to the run-tail assistant entry; re-sent after a revert with the reverted flags updated
   | { kind: "error"; text: string } // provider/request failure (quota, auth, transport): rendered as a standalone row
-  | { kind: "notice"; level: "info" | "warning" | "error"; message: string; source?: string }
+  | { kind: "notice"; level: "info" | "warning" | "error"; message: string; source?: string } // base UI-only notice (e.g. the xd:// mount hint): never persisted, never in the model context — the UI shows a session-scoped transient
   | { kind: "assistant_rerender"; ts: number; block: number; text: string } // an extension re-drew one reply block (ctx.ui.rerenderMessage)
-  | { kind: "prediction"; choices: string[] }; // composer predictions (host/prediction.ts): ghost candidates, most likely first; empty clears // base UI-only notice (e.g. the xd:// mount hint): never persisted, never in the model context — the UI shows a session-scoped transient
+  | { kind: "prediction"; choices: string[] }; // composer predictions (host/prediction.ts): ghost candidates, most likely first; empty clears
 
 /** Whole-session stats (expanded fields of the session_stats frame, host/session-lifecycle.ts buildSessionStats) */
 export interface SessionStatsPayload {
@@ -634,7 +654,7 @@ export interface SessionStatsPayload {
   cacheMissTokens: number;
   /** USD list price of {@link cacheMissTokens}; absent when the model catalog has no input rate. */
   cacheMissUsd?: number;
-  /** Context compactions this session ran (base compaction entries + ACP compaction blocks).
+  /** Context compactions this session ran (base compaction entries + ACC compaction blocks).
       Their cacheRead drop is excluded from {@link cacheBreaks} (host/session-snapshot.ts countCacheBreaks). */
   compactions: number;
   advisorCost: number;
@@ -668,11 +688,11 @@ export type ContextBreakdown = Record<string, unknown> & {
   /** systemContextTokens minus the host-split regions (excluding SDK instructionFilesTokens when already separated). */
   otherTokens: number;
   /**
-   * ACP dual-zone split (present only while ACP compaction is active on this session, and
+   * ACC dual-zone split (present only while ACC compaction is active on this session, and
    * only after its runtime has projected a request): the compressed-zone and active-zone
    * token shares the request actually carries. The card splits its messages row along them.
    */
-  acp?: { zoneTokens: number; activeTokens: number };
+  acc?: { zoneTokens: number; activeTokens: number };
 };
 
 /** Inner stats of the context_detail frame (host/host.ts) */
@@ -715,8 +735,8 @@ export interface ContextViewIndex {
   sessionId: string; snapshotId: string; capturedAt: string;
   contextWindow: number; usedTokens: number; freeTokens: number; bufferTokens: number;
   thresholdTokens: number | null; savedTokens: number; truncated: boolean;
-  /** ACP tier lines in tokens (absolute config, or percent x contextWindow) when ACP owns compaction for this session. */
-  acpTiers?: { l1: number; l2: number; l3: number } | null;
+  /** ACC tier lines in tokens (absolute config, or percent x contextWindow) when ACC owns compaction for this session. */
+  accTiers?: { l1: number; l2: number; l3: number } | null;
   categories: ContextViewCategorySummary[];
   notices?: string[];
 }

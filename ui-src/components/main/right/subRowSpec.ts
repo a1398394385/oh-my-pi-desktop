@@ -1,7 +1,7 @@
-// Subagent tool-call row specs: tool name → icon + label + one-line summary, shared by the
-// Agent Hub detail page's activity feed (HubDetailPage) — mirrors chat/ToolRow.tsx's
-// toolKind dispatch. Labels are i18n keys (chat.*) resolved at render, except "MCP" / the
-// raw tool-name fallback which are already display text.
+// Subagent tool-call row specs: tool name → icon + label + one-line summary, shared by the Agent
+// Hub detail page's activity feed (HubDetailPage) and mirroring chat/ToolRow.tsx's toolKind
+// dispatch. Labels are i18n keys (chat.*) resolved at render; "MCP" and the raw tool-name
+// fallback are already display text.
 import { uniqueFiles, splitPath, yieldSummary } from "../../chat/util";
 import type { SubagentToolCall } from "../../../types/session";
 
@@ -65,6 +65,5 @@ export function rowSpec(call: SubagentToolCall): RowSpec {
   if (name === "memory_edit" || name === "retain" || name === "recall" || name === "reflect" || name === "learn")
     return { icon: "memory", label: "chat.labelMemory", summary: a.query || a.memory || "" };
   if (name === "hub") return { icon: "termBox", label: "chat.labelBackground", summary: a.command || a.op || a.text || "" };
-  // Generic fallback: the tool name is the label, body carries everything
   return { icon: "plug", label: name || "tool", summary: "" };
 }

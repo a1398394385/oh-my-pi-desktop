@@ -1,7 +1,5 @@
 .ask-q { display: flex; flex-direction: column; gap: 10px; }
 
-/* Head (approval-head, ask variant): bold header pill + bold question text,
-   left of the pager / collapse buttons */
 .ask-head-main { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
 
 .ask-head-pill { flex: none; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-weight: 600; font-size: var(--ui-fs-sm); }

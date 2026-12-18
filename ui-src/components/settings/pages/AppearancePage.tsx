@@ -38,7 +38,6 @@ function themeLabel(themeId: string): ReactNode {
   );
 }
 
-// Font display-name key table: values are i18n keys resolved via t() at render time
 const FONT_LABEL_KEYS: Record<string, string> = {
   default: "settingsPage.appearance.fontDefault",
   zcode: "settingsPage.appearance.fontZcode",
@@ -58,7 +57,7 @@ const THEME_LABEL_KEYS: Record<string, string> = {
   coral: "settingsPage.appearance.themeCoral",
 };
 
-// Agent process display style labels (dropdown order = increasing verbosity)
+// Dropdown order = increasing verbosity
 const PROCESS_STYLE_LABEL_KEYS: Record<AgentProcessStyle, string> = {
   concise: "settingsPage.appearance.processStyleConcise",
   standard: "settingsPage.appearance.processStyleStandard",
@@ -66,7 +65,7 @@ const PROCESS_STYLE_LABEL_KEYS: Record<AgentProcessStyle, string> = {
   expanded: "settingsPage.appearance.processStyleExpanded",
 };
 
-// Font-size stepping (old stepFont: clamp -> save -> apply; uiPrefs written as a fresh object + bump)
+// Font-size stepping (clamp -> save -> apply; uiPrefs is written as a fresh object to bump it)
 function stepFont(key: "uiFontSize" | "codeFontSize", delta: number, min: number, max: number): void {
   useAppStore.setState((st) => ({
     uiPrefs: { ...st.uiPrefs, [key]: Math.min(max, Math.max(min, st.uiPrefs[key] + delta)) },
@@ -83,7 +82,6 @@ export default function AppearancePage() {
   const [codeFs, setCodeFs] = useState(useAppStore.getState().uiPrefs.codeFontSize);
   const [lineNo, setLineNo] = useState(!!useAppStore.getState().uiPrefs.lineNumbers);
   const [wrap, setWrap] = useState(!!useAppStore.getState().uiPrefs.codeWrap);
-  // Preview card "currently active" tag follows the actual light/dark state.
   const [dark, setDark] = useState(document.documentElement.dataset.themeMode === "dark");
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -151,7 +149,7 @@ export default function AppearancePage() {
     useAppStore.setState((st) => ({ uiPrefs: { ...st.uiPrefs, agentProcessStyle: v } }));
     saveUiPrefs();
   };
-  // Font-size stepping (range keeps the old clamp in settings/index.js: UI 11-18, code 10-18)
+  // Ranges mirror the legacy clamp: UI 11-18, code 10-18
   const stepUiFs = (d: number) => {
     stepFont("uiFontSize", d, 11, 18);
     setUiFs(useAppStore.getState().uiPrefs.uiFontSize);

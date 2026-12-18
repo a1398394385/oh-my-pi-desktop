@@ -1,11 +1,9 @@
-// Settings · Shell page: Bash group (schema rows + graphical approval rules
-// editor for the fixed-structure JSON array bash.patterns), the bash-interceptor
-// card (enabled toggle + graphical rules editor for bashInterceptor.patterns),
-// the shell-minimizer group, then eval & runtimes. The interceptor section carries an
-// id in PAGE_PLACEMENT (skipped by SchemaRows) — this page lays it out so the toggle
-// and the rule list share one card. Rule rows follow the memory-page row language
-// (.srow + .on highlight + .mem-caret); the edit form reuses the shared form language
-// (.mem-expand / .sem-body.form / .frm-rows + FormRow).
+// Settings · Shell page: Bash group (schema rows + the bash.patterns approval rules editor), the
+// bash-interceptor card (bashInterceptor.patterns), the shell-minimizer group, then eval &
+// runtimes. The interceptor section carries an id in PAGE_PLACEMENT (skipped by SchemaRows) so
+// this page can lay its toggle and rule list out in one card. Rule rows follow the memory-page row
+// language (.srow + .on + .mem-caret); the editor reuses .mem-expand / .sem-body.form / .frm-rows +
+// FormRow.
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send, toast } from "../../../store";

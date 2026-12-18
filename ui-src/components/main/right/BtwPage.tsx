@@ -1,7 +1,6 @@
-// /btw Side Chat, modeled on the dsh subagent chat's operation logic: a topic directory,
-// then one conversation view per topic that holds every follow-up. The host serializes
-// turns inside a topic, so a running topic disables the composer and offers Stop — new
-// topics stay available from the directory.
+// /btw Side Chat: a topic directory, then one conversation view per topic that holds every
+// follow-up. The host serializes turns inside a topic, so a running topic disables the composer
+// and offers Stop — new topics stay available from the directory.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send } from "../../../store";
@@ -13,7 +12,7 @@ import MdSurface from "../../chat/MdSurface";
 import type { BtwRecord, BtwTurn } from "../../../types/frames";
 import { splitInject } from "./btwInject";
 
-/** Opening turn first, then follow-ups: the transcript order of one topic. */
+/** The topic record doubles as its opening turn. */
 function turnsOf(topic: BtwRecord): readonly BtwTurn[] {
   return topic.followUps?.length ? [topic, ...topic.followUps] : [topic];
 }
@@ -348,7 +347,6 @@ export default function BtwPage() {
 
   useEffect(() => {
     if (activeSessionId) btwLoad(activeSessionId);
-    // Session switch: drop the open topic and any half-typed text from the previous session.
     setActiveId(null);
     btwSetDraft("");
   }, [activeSessionId, btwLoad, btwSetDraft]);

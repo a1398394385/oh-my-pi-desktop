@@ -72,7 +72,6 @@ async function completeToken(token: string, isFirst: boolean, cwd: string): Prom
       .slice(0, MAX_ITEMS)
       .map<BashCompleteItem>((c) => ({ label: c + " ", kind: "cmd" }));
   }
-  // Path completion: split into directory part + base prefix (both / and \)
   const sep = Math.max(token.lastIndexOf("/"), token.lastIndexOf("\\"));
   const dirPart = sep >= 0 ? token.slice(0, sep + 1) : "";
   const base = sep >= 0 ? token.slice(sep + 1) : token;

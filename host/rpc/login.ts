@@ -1,7 +1,6 @@
 // Login and credential domain RPC: browser-authorized login (onPrompt
 // relayed through a UI dialog), logout, API key writing, login cancel and
-// prompt replies, opening models.yml. Moved over from the main.ts message
-// dispatch (third slice).
+// prompt replies, opening models.yml.
 import { Database } from "bun:sqlite";
 import type { AuthCredential } from "@oh-my-pi/pi-ai";
 import { openExternal } from "../open-external.ts";
@@ -211,7 +210,6 @@ export const loginHandlers: Record<string, RpcHandler> = {
     else throw new Error(hostI18n.t("errors.login.noneInFlight"));
   },
   async provider_set_key(ws, msg) {
-    // Configure an API key: write to authStorage (api_key credential), then refresh the model catalog
     const provider = String(msg.provider ?? "");
     const key = String(msg.key ?? "").trim();
     if (!provider) throw new Error(hostI18n.t("errors.param.missingProvider"));
@@ -274,8 +272,8 @@ interface WsLike {
   send(data: string): void;
 }
 
-// provider_accounts reply frame: active rows via credentials.list, disabled
-// rows via credentials.listDisabled (identity slice only, never token material)
+// provider_accounts reply frame: disabled rows come from credentials.listDisabled
+// as an identity slice only, never token material
 async function pushProviderAccounts(ws: WsLike, provider: string) {
   const active = H.authStorage.credentials.list(provider).map((c) => ({
     id: c.id,

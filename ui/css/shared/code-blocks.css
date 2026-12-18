@@ -5,7 +5,7 @@
   border: 1px solid var(--tint-white-80);
   border-radius: 9px;
   overflow: hidden;
-  position: relative; /* anchor for absolutely positioned actions */
+  position: relative;
 }
 
 :is([data-theme="light"], [data-theme-mode="light"]) .md-code-block {

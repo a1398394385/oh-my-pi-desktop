@@ -1,9 +1,5 @@
-// Settings hub container: fullscreen overlay (left setNav navigation + right setBody page routing).
-// Open/page state all comes from the store (settingsOpen / settingsPage selectors +
-// openSettings/closeSettings); the container keeps no local open state of its own.
-// The appearance side-effect trio (applyAppearance / saveUiPrefs / applyHostAppearance) and
-// the font tables live in ui-src/appearance.js (shared by the settings page and global
-// shortcuts); re-exported here to preserve the existing export surface.
+// Settings hub container: fullscreen overlay (left setNav + right setBody page routing). Open/page
+// state lives in the store, so the container keeps no local open state of its own.
 import { lazy, Suspense, useEffect, useRef, useState, useMemo, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, openSettings, closeSettings, refreshSettingsData, effZoom } from "../../store";
@@ -16,11 +12,9 @@ import { LoginBanner, LoginPrompt } from "./common";
 import { MOD, modDown } from "../../platform";
 import { headerbarDoubleClickOnly } from "../../lib/titlebar-drag";
 
-// Settings pages are lazy chunks: 27 static page imports dragged every settings
-// surface and its dependency subtree (SchemaRows' locale dictionaries, the
-// stats live provider, ...) into the startup closure for a rarely opened hub.
-// The shell below stays eager; only the page body suspends (a fallback flash
-// on first open of each page is expected).
+// Pages are lazy chunks: static imports dragged every settings surface (SchemaRows' locale
+// dictionaries, the stats live provider, ...) into the startup closure for a rarely opened hub.
+// The shell stays eager; only the page body suspends.
 const GeneralPage = lazy(() => import("./pages/GeneralPage"));
 const AppearancePage = lazy(() => import("./pages/AppearancePage"));
 const KeyboardPage = lazy(() => import("./pages/KeyboardPage"));
@@ -44,8 +38,7 @@ const ToolsPage = lazy(() => import("./pages/ToolsPage"));
 const DeveloperPage = lazy(() => import("./pages/DeveloperPage"));
 const AdvancedPage = lazy(() => import("./pages/AdvancedPage"));
 
-// Side navigation items: page id → icon / label (1:1 with the old DOM data-page).
-// title/label hold i18n keys; the renderer resolves them via t() per language.
+// Side navigation items: page id → icon / label. title/label hold i18n keys, resolved via t().
 const NAV_SECTIONS = [
   {
     title: "settingsPage.nav.sectionBasic",
@@ -91,8 +84,8 @@ const NAV_SECTIONS = [
   },
 ];
 
-// Current page → page component (integration contract: 14 default-export components under pages/)
-// Indexed by page id string with a GeneralPage fallback, hence the wide Record type.
+// Current page → page component. Indexed by page id string with a GeneralPage fallback,
+// hence the wide Record type.
 const PAGES: Record<string, ComponentType> = {
   "pg-general": GeneralPage,
   "pg-appearance": AppearancePage,
@@ -118,8 +111,8 @@ const PAGES: Record<string, ComponentType> = {
   "pg-advanced": AdvancedPage,
 };
 
-// page id → page-title i18n key (extracted from NAV_SECTIONS, plus top-level rail pages
-// so settings search results display their destination title accurately).
+// page id → page-title i18n key (extracted from NAV_SECTIONS, plus the top-level rail pages so
+// settings search results display their destination title accurately).
 const PAGE_LABELS: Record<string, string> = {};
 for (const sec of NAV_SECTIONS) {
   for (const it of sec.items) {
@@ -133,9 +126,9 @@ PAGE_LABELS["pg-models"] = "settingsPage.model.manageTitle";
 // duration in ui/css/settings/common.css (kept in sync there by SEARCH_FLASH_MS in the comment).
 export const SEARCH_FLASH_MS = 2600;
 
-// Settings-schema dictionaries (~91KB zh / ~17KB en) load per language on
-// first use so neither ships in the startup closure; the loaded value is
-// cached module-side so later mounts start synchronous.
+// Settings-schema dictionaries (~91KB zh / ~17KB en) load per language on first use so neither
+// ships in the startup closure; the loaded value is cached module-side so later mounts start
+// synchronous.
 type SettingsDict = Record<string, { label: string; description?: string; warning?: string }>;
 const settingsDicts = new Map<AppLang, SettingsDict>();
 const settingsDictLoads = new Map<AppLang, Promise<SettingsDict>>();
@@ -205,7 +198,6 @@ export function useAllSettingsItems() {
 
 export default function Settings() {
   const { t } = useTranslation();
-  // Selector subscriptions: settingsOpen / settingsPage changes trigger re-render
   const settingsOpen = useAppStore((s) => s.settingsOpen);
   const settingsPage = useAppStore((s) => s.settingsPage);
   // ≤768px: the overlay shows the nav as a top bar and the body full width (#settings.set-narrow
@@ -216,10 +208,8 @@ export default function Settings() {
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const wasOpenRef = useRef(false);
 
-  // All settings keys (for search; shared with the global search palette)
   const allSettingsItems = useAllSettingsItems();
 
-  // Search results: only match against every setting item's "label" and "description"; nothing else participates
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return null;
@@ -238,12 +228,12 @@ export default function Settings() {
     return results;
   }, [searchQuery, allSettingsItems]);
 
-  // Apply local appearance prefs once on mount (the store module already merged uiPrefs from localStorage)
+  // Apply local appearance prefs once on mount; the store module already merged uiPrefs from localStorage
   useEffect(() => {
     applyAppearance();
   }, []);
 
-  // On the first effect after closed→open, fetch settings data and reset the search box (equivalent to old openSettings → refreshSettingsData)
+  // Fetch settings data on the first closed→open transition; the ref keeps it from re-firing per render
   useEffect(() => {
     const open = !!settingsOpen;
     if (open && !wasOpenRef.current) {
@@ -253,7 +243,6 @@ export default function Settings() {
     wasOpenRef.current = open;
   });
 
-  // Reset right-side scroll on page switch (equivalent to old switchSetPage's setBody.scrollTop = 0)
   const pageId = settingsPage || "pg-general";
   useEffect(() => {
     if (setBodyRef.current) setBodyRef.current.scrollTop = 0;
@@ -281,8 +270,8 @@ export default function Settings() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Settings sidebar drag-resize: the right-edge handle adjusts --setnav-w (first column of
-  // the #settings grid); persistence key convention matches shell.ts attachResizer. Main-shell
+  // Settings sidebar drag-resize: the right-edge handle adjusts --setnav-w (first column of the
+  // #settings grid); the persistence key convention matches shell.ts attachResizer. The main-shell
   // coupling constraints (fixed center width etc.) don't apply to the overlay; clamp 150px~40vw
   useEffect(() => {
     const CSS_VAR = "--setnav-w";
@@ -320,7 +309,7 @@ export default function Settings() {
     return () => handle?.removeEventListener("mousedown", onDown);
   }, []);
 
-  // Scroll listener: dynamically show scrollbars while scrolling, smoothly fade out after stopping (never persistent)
+  // Scrollbars only show while scrolling and fade out after stopping, never persistently
   useEffect(() => {
     const container = settingsRef.current;
     if (!container || !settingsOpen) return;
@@ -360,7 +349,8 @@ export default function Settings() {
       data-tauri-drag-region=""
       {...headerbarDoubleClickOnly}
     >
-      {/* OMP login-in-progress banner + paste-code dialog: mounted at the shell root so page switches or logging in on any settings page don't interrupt it (old version mounted globally on document.body) */}
+      {/* Mounted at the shell root so page switches or logging in on any settings page don't
+          interrupt the login banner / paste-code dialog */}
       <LoginBanner />
       <LoginPrompt />
       <nav id="setNav" data-tauri-drag-region {...headerbarDoubleClickOnly}>
@@ -411,9 +401,9 @@ export default function Settings() {
                     className={"set-search-item" + (pageId === it.pageId ? " on" : "")}
                     onClick={() => {
                       openSettings(it.pageId);
-                      // Land on the row: page render + entrance animations settle in a
-                      // couple of frames, then scroll it into view and hold the tint long
-                      // enough to actually see (SEARCH_FLASH_MS mirrors the CSS duration).
+                      // Page render + entrance animations settle in a couple of frames; then scroll
+                      // the row into view and hold the tint long enough to see (SEARCH_FLASH_MS
+                      // mirrors the CSS animation duration).
                       setTimeout(() => {
                         const el = setBodyRef.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(it.key)}"]`);
                         el?.scrollIntoView({ block: "center", behavior: "smooth" });

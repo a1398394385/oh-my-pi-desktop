@@ -1,11 +1,10 @@
-// Commit-graph lane assignment + SVG lane strip for the Git page.
-// Split out of GitPage so the page component stays under the file-size gate.
+// Commit-graph lane assignment + SVG lane strip for the Git page. Split out of
+// GitPage so the page component stays under the file-size gate.
 //
 // The lane model is ported from dsh-git-graph's computeLanes: each lane waits
 // for one commit; the first parent continues the node's lane, further parents
-// start (or join) lanes to the right. Both the incoming and outgoing snapshots
-// are kept per row so the renderer can draw continuous verticals, joins and
-// forks.
+// start (or join) lanes to the right. Both incoming and outgoing snapshots are
+// kept per row so the renderer can draw continuous verticals, joins and forks.
 import type { GitGraphCommitWire } from "../../../types/frames";
 
 /** Fixed row height / lane step (px): the SVG lanes rely on the same grid as the CSS rows. */
@@ -99,7 +98,6 @@ export function LaneStrip({ row, width }: { row: GraphRow; width: number }) {
         const enters = c < row.incoming.length && row.incoming[c] !== null;
         const leaves = c < row.outgoing.length && row.outgoing[c] !== null;
         if (c === row.nodeColumn) {
-          // node lane: the incoming half ends at the dot
           return <line key={`v${c}`} x1={laneX(c)} y1={0} x2={laneX(c)} y2={mid} className="gp-line" />;
         }
         // A lane consumed by this row (join) ends at the dot; a lane that
@@ -118,7 +116,6 @@ export function LaneStrip({ row, width }: { row: GraphRow; width: number }) {
         }
         return null;
       })}
-      {/* forks: node → parent lane, curving out and down to the row bottom */}
       {row.parentColumns
         .filter((column) => column !== row.nodeColumn)
         .map((column) => (
@@ -131,7 +128,6 @@ export function LaneStrip({ row, width }: { row: GraphRow; width: number }) {
       {row.parentColumns[0] === row.nodeColumn && (
         <line x1={nodeX} y1={mid} x2={nodeX} y2={ROW_H} className="gp-line" />
       )}
-      {/* joins: a second lane waiting for this commit curves into the node */}
       {row.joinColumns.map((column) => (
         <path
           key={`j${column}`}

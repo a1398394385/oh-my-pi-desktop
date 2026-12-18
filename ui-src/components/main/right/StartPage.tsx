@@ -1,6 +1,4 @@
-// Empty-state launcher (all right panel tabs closed, aligned with ZCode's side-pane empty
-// state): centered icon + title/subtitle lines + entry button list (h-12 bars; the wide
-// container switches to a two-column grid via container queries).
+// Empty-state launcher shown while every right panel tab is closed (ZCode side-pane parity).
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../../../store";
 import Icon from "../../../Icon";

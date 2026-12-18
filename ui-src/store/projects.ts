@@ -1,6 +1,5 @@
 // Projects slice: on-disk project list, pin/expand/limit/unseen marks, the archive area, sidebar
-// view mode. Moved over from store.ts (P3 wave 2). Containers switch to "swap reference on change"
-// in wave 3 when components move to selectors.
+// view mode.
 import type { StateCreator } from "zustand";
 import type { AppStore } from "./index";
 import { REMOTE } from "./ws";
@@ -46,7 +45,7 @@ export interface ProjectsSlice {
   getAvailableProjects(): AvailableProject[];
   /** The merged repository row `cwd` belongs to (undefined when merge mode is off). */
   repoGroupOf(cwd: string): RepoGroupFrame | undefined;
-  /** Optimistically stamp the sidebar row's activity time at message send (see impl). */
+  /** Optimistically stamp the sidebar row's activity time at message send. */
   bumpSessionActivity(path: string): void;
   saveUnseen(): void;
   expandProject(cwd: string): void;
@@ -128,8 +127,6 @@ export const createProjectsSlice: StateCreator<AppStore, [], [], ProjectsSlice> 
     return rows;
   },
 
-  // The repository row `cwd` belongs to (session header chip, welcome worktree picker);
-  // undefined when merge mode is off or the dir is not a repository checkout.
   repoGroupOf(cwd: string) {
     if (!cwd) return undefined;
     return get().repoGroups.find((g) => g.root === cwd || g.cwds.includes(cwd) || g.worktrees.some((w) => w.path === cwd));
@@ -177,7 +174,7 @@ export const createProjectsSlice: StateCreator<AppStore, [], [], ProjectsSlice> 
   expandProject(cwd: string) {
     if (!cwd) return;
     const st = get();
-    if (st.expandedProjects.has(cwd)) return; // already expanded, nothing to do
+    if (st.expandedProjects.has(cwd)) return;
     const nextExpanded = new Set(st.expandedProjects);
     nextExpanded.add(cwd);
     const nextLimits = new Map(st.projectLimits);

@@ -1,28 +1,13 @@
-// Side-by-side view of one file's two versions, used by the Git page when a
-// changed file is clicked in either the side panel's lists. Both halves come from
-// one host round trip (git_file_versions), which also returns a full-context
-// patch: the patch is the only source of truth for alignment (see diff-rows.ts),
-// so a changed line sits opposite its replacement.
+// Side-by-side view of one file's two versions, fed by one host round trip
+// (git_file_versions) that also returns a full-context patch. The patch is the
+// only source of truth for alignment (see diff-rows.ts), so a changed line sits
+// opposite its replacement.
 //
-// ONE scroller and one offset, like the TUI diff pane: `split` is a grid row
-// whose two text columns are equal `1fr` tracks, so both halves share the single
-// vertical offset and cannot drift. Two scrollers mirrored through scroll events
-// always lagged or dropped the echo of a wheel burst — there is no event path
-// that makes that reliable.
-//
-// Three views share one line list (compare-view.ts): `split` pairs rows side by
-// side, `inline` expands a paired row into its old then new line, `hunks` does
-// the same but cuts the full-context patch into change blocks and folds the
-// unchanged rows between them. Each line carries one gutter, so a long line can
-// be ellipsised without pushing the numbers away.
-//
-// The minimap bar on the right edge is the scroller's replacement (the native one
-// is hidden): it marks the change runs of the rendered view and clicking one
-// jumps to it. Its viewport box is written through a ref inside a rAF — the view
-// can hold 4000 rows and a state update per scroll event would re-render them all.
-//
-// Rows are capped like the chat diff view: a 500k-character side would mount
-// tens of thousands of nodes and stall the page.
+// ONE scroller and one offset, like the TUI diff pane: mirroring two scrollers
+// through scroll events always lagged or dropped the echo of a wheel burst.
+// The minimap bar replaces the native scrollbar and writes its viewport box
+// through a ref inside a rAF — the view can hold 4000 rows and a state update
+// per scroll event would re-render them all.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../../../Icon";
@@ -33,6 +18,8 @@ import type { FileVersionsFrame } from "../../../types/frames";
 import { buildCompareLines, mapSegments, type CompareLine, type CompareMode } from "./compare-view";
 import { compareDocument, hunkSections, splitLines, type DiffRow, type InlineLine } from "./diff-rows";
 
+// Rows are capped like the chat diff view: a 500k-character side would mount
+// tens of thousands of nodes and stall the page.
 const MAX_RENDER_LINES = 4000;
 
 /** Same order as the TUI's 2–4 segments (the whole-file view is gone). */
@@ -42,7 +29,6 @@ const MODES = [
   { id: "hunks", label: "gitPage.viewHunks" },
 ] as const;
 
-/** What the compare view is showing and where it came from. */
 export interface CompareTarget {
   cwd: string;
   path: string;
@@ -231,8 +217,6 @@ export default function FileCompare({ target, onClose }: { target: CompareTarget
   );
 
   const inlineRow = (line: InlineLine, lineIndex: number) => {
-    // One gutter per line: the old side shows its old number, the new side its new
-    // one, a context line the new one (both numbers differ only inside a change).
     const no = line.side === "old" ? line.oldNo : line.side === "new" ? line.newNo : (line.newNo ?? line.oldNo);
     return (
       <div key={lineIndex} className="gp-cmp-row gp-cmp-row-inline" data-gp-line={lineIndex}>

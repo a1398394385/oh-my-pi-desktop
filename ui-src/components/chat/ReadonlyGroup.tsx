@@ -2,9 +2,9 @@
 // items.tsx scanProcessSegment). Output is the only thing that never folds, so after each
 // output the work behind it reads as one row: "Edited 3 files, also explored 12 files, 2 tasks".
 // Expanding renders the inner items through renderItems, so the same-type merges
-// (read/terminal/change/device groups) nest inside; thinking items collected into the run
-// render inside the block but are not counted. Structure mirrors ReadGroup in EditRow.tsx
-// (title row + WeakMap expand state + useLift collapse animation).
+// (read/terminal/change/device groups) nest inside; thinking items collected into the run render
+// inside the block but are not counted. Structure mirrors ReadGroup in EditRow.tsx (title row +
+// WeakMap expand state + useLift collapse animation).
 import type { ChatItem, ToolItem } from "../../types/session";
 import { bumpGroupExpand, useGroupExpandVersion, roExpand } from "../../store/groupExpand";
 import { memo, useEffect, useRef } from "react";
@@ -14,17 +14,17 @@ import { useLift, uniqueFiles } from "./parts";
 import { isCmdEvent, isEditEvent } from "./util";
 import { renderItems } from "./items";
 
-// Files touched by the segment's edit/write/apply_patch events (unique paths, same
-// extraction rule as the file chips on the edit rows). The card head leads with this count.
+// Files touched by the segment's edit/write/apply_patch events, unique paths, using the same
+// extraction rule as the file chips on the edit rows.
 export function roEditedCount(subs: ChatItem[]): number {
   const paths = subs.filter(isEditEvent).flatMap((it) => (it.files?.length ? it.files : it.args?.path ? [it.args.path] : []));
   return uniqueFiles(paths).length;
 }
 
 // Block title / rail summary: "Edited 29 files, also explored 12 files, 3 tasks, 14 commands".
-// Edits lead (they are what the user came to see); read events count unique files (same
-// extraction/dedup rule as ReadRow in parts.tsx), bash/shell/eval count calls, every other
-// event counts once; thinking is not counted and zero segments are omitted.
+// Edits lead (they are what the user came to see); read events count unique files (same rule as
+// ReadRow in parts.tsx), bash/shell/eval count calls, every other event counts once; thinking is
+// not counted and zero segments are omitted.
 export function roSummaryText(subs: ChatItem[]): string {
   const tools = subs.filter((it): it is ToolItem => it.role === "tool");
   const files = uniqueFiles(
@@ -42,23 +42,23 @@ export function roSummaryText(subs: ChatItem[]): string {
   return t("chat.roExplored") + rest;
 }
 
-// The run always starts with a read-only tool event (scanReadonlyRun is entered only for
-// one), so the head key of the expand WeakMap is a ToolItem at runtime
+// The run always starts with a read-only tool event (scanReadonlyRun is entered only for one), so
+// the head key of the expand WeakMap is a ToolItem at runtime.
 // memo (T2): subs is rebuilt every traversal, so the comparator keys on the caller-captured
-// mutation signature (items.tsx readonlySig) plus the sub-item identities (patchActiveItem
-// copies flip them) — the group re-renders when its own rows changed, not on every flush
+// mutation signature (items.tsx readonlySig) plus the sub-item identities (patchActiveItem copies
+// flip them) — the group re-renders when its own rows changed, not on every flush
 export default memo(
   function ReadonlyGroup({ subs, pfx, sig }: { subs: ChatItem[]; pfx: string; sig: string }) {
-  void sig; // comparison-only prop (see the comment above)
+  void sig;
   useGroupExpandVersion(); // expand state lives on a module-level WeakMap; the groupExpand channel bumps to re-render
   const [closing, close, liftRef] = useLift();
   const head = subs[0] as ToolItem;
   const open = roExpand.has(head) && !closing;
   const bodyRef = useRef<HTMLDivElement>(null);
-  // Scroll edge fades (see .ro-body.ro-scroll/.rt/.rb in readonly-group.css): track whether
-  // the body overflows and which scroll extremes are reached, so the mask only fades edges
-  // with hidden content; re-runs when the expansion body mounts (content height settles via
-  // ResizeObserver — inner rows can stream in while the body stays open)
+  // Scroll edge fades (see .ro-body.ro-scroll/.rt/.rb in readonly-group.css): track whether the
+  // body overflows and which extremes are reached, so the mask only fades edges with hidden
+  // content; re-runs when the body mounts (its height settles via ResizeObserver — inner rows can
+  // stream in while the body stays open)
   useEffect(() => {
     if (!roExpand.has(head)) return;
     const el = bodyRef.current;

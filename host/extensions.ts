@@ -281,8 +281,9 @@ export async function buildExtensionsPayload(scope: unknown): Promise<Extensions
 
 // Per-item switch: writes disabledExtensions (skill also clears
 // skills.ignoredSkills in sync, matching asset_skill_toggle);
-// MCP entries go through mcp.json passthrough (same path as /mcp disable);
-// shadowed entries are rejected.
+// MCP entries go through mcp.json passthrough (same path as /mcp disable).
+// No shadowed-state guard here: the extensions page keeps a shadowed row's
+// switch unclickable, so only live ids reach this path.
 export async function toggleExtensionItem(id: unknown, enabled: unknown, sourcePath?: unknown, scope?: unknown): Promise<void> {
   const extId = String(id ?? "");
   const colon = extId.indexOf(":");

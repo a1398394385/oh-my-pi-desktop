@@ -1,10 +1,6 @@
-// Settings page: extension center (pg-extensions). Ported from the omp CLI /extensions control
-// center settings page:
-// scope dropdown (current Profile = user level + native / each project = project level) →
-// provider filter + master switch →
-// unified entry list (kind icon / source badge / state) + inline .mem-expand detail (same data
-// side as the TUI inspector; rule parsing / tool file headers / command previews are
-// precomputed and sent by the host).
+// Settings page: extension center (pg-extensions), ported from the omp CLI /extensions control
+// center. Rule parsing / tool file headers / command previews arrive precomputed from the host,
+// so the list and the inline detail render without a second RPC.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send } from "../../../store";
@@ -14,7 +10,6 @@ import { emptyRow } from "../common";
 import type { ExtensionItem } from "../../../types/frames";
 import ScopeSel from "../ScopeSel";
 
-// kind → icon / label (icons reuse existing app-wide registry names)
 const KIND_ICON: Record<string, string> = {
   skill: "skills",
   rule: "shield",
@@ -41,7 +36,6 @@ const KIND_LABEL: Record<string, string> = {
 };
 // kind order for list sorting (same as the base loadAllExtensions loading order)
 const KIND_ORDER = ["extension-module", "skill", "rule", "tool", "mcp", "prompt", "slash-command", "hook", "instruction", "context-file"];
-// level → i18n key (unknown levels pass through as-is)
 const LEVEL_LABEL_KEYS: Record<string, string> = { user: "settingsPage.shared.levelUser", project: "settingsPage.shared.levelProject", native: "settingsPage.shared.levelNative" };
 const REASON_LABEL: Record<string, string> = {
   "provider-disabled": "settingsPage.ext.reasonProviderDisabled",
@@ -112,7 +106,6 @@ function ItemToggle({ ext, scope, disabled }: { ext: ExtensionItem; scope: strin
   );
 }
 
-// Detail key-value row (empty values not rendered)
 function KV({ k, v }: { k: string; v?: ReactNode }) {
   if (v === undefined || v === null || v === "") return null;
   return (
@@ -123,7 +116,7 @@ function KV({ k, v }: { k: string; v?: ReactNode }) {
   );
 }
 
-// Body block (rules/prompts/instructions/context/command bodies; host already truncates to 50k chars)
+// Body block; the host already truncates to 50k chars
 function PreBlock({ text }: { text?: string }) {
   if (!text) return null;
   return <pre className="ext-pre">{text}</pre>;
@@ -142,7 +135,6 @@ function strList(v: unknown): string[] | undefined {
   return undefined;
 }
 
-// Tool parameter table (JSON Schema subset rendering of raw.parameters / raw.inputSchema)
 function ToolParams({ ext }: { ext: ExtensionItem }) {
   const { t } = useTranslation();
   const raw = ext.raw ?? {};
@@ -169,7 +161,6 @@ function ToolParams({ ext }: { ext: ExtensionItem }) {
   );
 }
 
-// Inline expand-down detail area (.mem-expand, same pattern as the memory page; data side same as the TUI inspector-model)
 function ExtDetail({ ext, onClose }: { ext: ExtensionItem; onClose: () => void }) {
   const { t } = useTranslation();
   const raw = ext.raw ?? {};
@@ -260,7 +251,7 @@ export default function ExtensionsPage() {
   const [spinning, setSpinning] = useState(false);
   const pillsRef = useRef<HTMLDivElement>(null);
 
-  // Horizontal wheel listener: both vertical and horizontal wheel deltas convert to scrollLeft
+  // Vertical wheel scrolls the pill row horizontally (a plain vertical wheel does nothing here)
   useEffect(() => {
     const pills = pillsRef.current;
     if (!pills) return;
@@ -293,9 +284,8 @@ export default function ExtensionsPage() {
     };
   }, []);
 
-  // Handle provider selection:
-  // 1. Clicking the rightmost visible pill auto-scrolls left so the next pill slides under the cursor
-  // 2. Clicking the leftmost visible pill auto-scrolls right so the prev pill slides under the cursor
+  // Clicking the first or last visible pill scrolls the row so the neighbouring pill slides
+  // under the cursor, keeping the filter row usable without a horizontal scrollbar.
   const handleProvSelect = (pid: string, targetEl?: HTMLElement) => {
     setProv(pid);
     const pills = pillsRef.current;
@@ -312,23 +302,19 @@ export default function ExtensionsPage() {
     const nextEl = targetEl.nextElementSibling as HTMLElement | null;
     const prevEl = targetEl.previousElementSibling as HTMLElement | null;
 
-    // Check whether nextEl overflows or target is near the right edge of the viewport
     const nextOverflow = nextEl ? nextEl.getBoundingClientRect().right > pillsRect.right - 6 : false;
     const isRightEdge = targetRect.right >= pillsRect.right - 24;
 
-    // Check whether prevEl overflows or target is near the left edge of the viewport
     const prevOverflow = prevEl ? prevEl.getBoundingClientRect().left < pillsRect.left + 6 : false;
     const isLeftEdge = targetRect.left <= pillsRect.left + 24;
 
     if (nextEl && (nextOverflow || isRightEdge)) {
-      // Right end: slide left so nextEl takes targetEl's spot under the cursor
       const delta = nextEl.offsetLeft - targetEl.offsetLeft;
       pills.scrollTo({
         left: Math.min(pills.scrollWidth - pills.clientWidth, pills.scrollLeft + delta),
         behavior: "smooth",
       });
     } else if (prevEl && (prevOverflow || isLeftEdge)) {
-      // Left end: slide right so prevEl takes targetEl's spot under the cursor
       const delta = targetEl.offsetLeft - prevEl.offsetLeft;
       pills.scrollTo({
         left: Math.max(0, pills.scrollLeft - delta),

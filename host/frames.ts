@@ -6,7 +6,7 @@
 // main.ts comment "do not sink models.ts, avoid module cycles".
 import { H, eachUiWs } from "./state.ts";
 import { modelsPayload, modelsDefaults, modelRolesPayload, settingsSnapshot } from "./models.ts";
-import { readAcpConfig, readAcpEnabled, readAutomationAgentEnabled, readAutomationDialogTimeouts, readSessionContextEnabled } from "./profile.ts";
+import { readAccConfig, readAccEnabled, readAutomationAgentEnabled, readAutomationDialogTimeouts, readSessionContextEnabled } from "./profile.ts";
 import { readKeepaliveEnabled, readKeepaliveProbeConfig } from "./keepalive-config.ts";
 import { readHooksEnabled, readPluginsEnabled } from "./plugin-assets.ts";
 import { readUiConfig } from "./ui-config.ts";
@@ -34,8 +34,8 @@ export function settingsFrame() {
   const autoArchive = readAutoArchiveConfig();
   return {
     ...settingsSnapshot(),
-    acpConfig: readAcpConfig(),
-    acpEnabled: readAcpEnabled(),
+    accConfig: readAccConfig(),
+    accEnabled: readAccEnabled(),
     sessionContextEnabled: readSessionContextEnabled(),
     automationAgentEnabled: readAutomationAgentEnabled(),
     automationDialogTimeouts: readAutomationDialogTimeouts(),

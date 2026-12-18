@@ -10,7 +10,6 @@ import { hostI18n } from "./i18n/host.ts";
 import { H } from "./state.ts";
 import { settingsGet } from "./settings-compat.ts";
 
-// Agent definition description: prefer the YAML frontmatter description, fall back to the H1 heading
 export async function agentFileDescription(file: string): Promise<string> {
   try {
     const text = await readFile(file, "utf8");
@@ -25,7 +24,6 @@ export async function agentFileDescription(file: string): Promise<string> {
   return "";
 }
 
-// omp discovery rule: walk upward from the project directory to find the nearest .omp config directory
 export function nearestProjectOmpDir(cwd: string): string | null {
   let dir = path.resolve(cwd);
   const root = path.parse(dir).root;
@@ -37,9 +35,6 @@ export function nearestProjectOmpDir(cwd: string): string | null {
   }
 }
 
-// Read-write roots for disk assets (agent definitions / skills / MCP configs):
-// the current profile's agentDir/<sub>, plus the nearest .omp/<sub> above each
-// valid desktop project
 export type AssetKind = "agent" | "skill" | "mcp" | "hook";
 
 // Hook script extensions accepted by the hooks list scan (listAgentAssets) and
@@ -55,6 +50,8 @@ export function validDesktopProjects(): string[] {
   return H.desktopProjects.allProjects.filter((c) => !removed.has(c));
 }
 
+// Read-write roots for disk assets (agent definitions / skills): the current
+// profile's agentDir/<sub>, plus the nearest .omp/<sub> above each valid desktop project
 export function assetRoots(kind: AssetKind): AssetRoot[] {
   const sub = kind === "agent" ? "agents" : "skills";
   const roots: AssetRoot[] = [
@@ -67,7 +64,6 @@ export function assetRoots(kind: AssetKind): AssetRoot[] {
   return roots;
 }
 
-// omp config directory for a given scope (the directory holding mcp.json)
 export function assetOmpDir(kind: AssetKind, scope: unknown, cwd?: unknown): string {
   const s = String(scope ?? "profile");
   if (s === "profile" || s === "global") return H.agentDir;
@@ -103,7 +99,6 @@ export function hookDirRoots(): string[] {
   return roots;
 }
 
-// All valid skill roots (global OMP/Agents/Claude/Codex/OpenCode, profile, and project levels)
 export function allSkillRoots(): string[] {
   const roots: string[] = [
     path.join(os.homedir(), ".omp", "agent", "skills"),

@@ -16,7 +16,7 @@
   background-color: var(--shiki-dark-bg, var(--sdm-tbg));
 }
 
-/* ── Shiki code token theme switching ──
+/* Shiki code token theme switching
    Streamdown generates tokens with both light (--sdm-c) and dark (--shiki-dark) color variables,
    then uses Tailwind's dark: variant to switch between them. Since these are runtime-generated
    arbitrary-value classes (dark:text-[var(--shiki-dark)]) not in our source scan, we override

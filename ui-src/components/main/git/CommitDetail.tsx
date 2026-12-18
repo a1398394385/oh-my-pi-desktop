@@ -1,6 +1,5 @@
-// Right column of the Git page: the selected commit, split into its message
-// (top) and its numstat file rows (bottom) by a drag separator. A file row click
-// opens the compare view in place of the working-changes list and the graph.
+// Right column of the Git page: the selected commit's message above its numstat
+// file rows.
 import Icon from "../../../Icon";
 import { useTranslation } from "react-i18next";
 import type { GitCommitDetailFrame, GitCommitFileWire } from "../../../types/frames";

@@ -94,7 +94,6 @@ export default function AgentSheet({
             }
           }}
         >
-          {/* Same face as the roster row, color-keyed by the same id. */}
           <AgentFace className="ad-avatar-face" avatarIndex={undefined} name={subagentId} status={group} />
         </button>
         <div className="ad-ins-id">

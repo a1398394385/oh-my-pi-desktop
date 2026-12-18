@@ -1,16 +1,11 @@
 // Aligned rows for the Git page's compare view, modelled on the TUI diff pane
 // (packages/tui/src/apps/git/diff-pane.ts): a removed/added block is paired row
-// by row so one row holds the old and the new text side by side, and a block's
-// surplus keeps its own side empty.
-//
-// The document also carries the three views the shared row model supports —
-// `split`, `inline`, `hunks`; `inline`/`hunks` expand a paired row into two
-// lines.
+// by row so one row holds the old and the new text side by side.
 //
 // The host asks git for a huge context, so one hunk normally covers the whole
-// file and every unchanged line arrives as context. Lines missing between hunks
-// (truncated patch, or a diff produced with the default context) are filled from
-// the two texts, so row numbers and the single scrolling grid never drift.
+// file. Lines missing between hunks (truncated patch, or a diff produced with
+// the default context) are filled from the two texts, so row numbers and the
+// single scrolling grid never drift.
 const HUNK_RE = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 const FILE_HEADER_RE = /^(?:diff --git |index |--- |\+\+\+ |new file mode |deleted file mode |similarity index |rename from |rename to |old mode |new mode )/;
 
@@ -132,7 +127,7 @@ export function compareDocument(patch: string, oldText: string, newText: string)
       added.push({ kind: "add", newNo: newNo++, oldText: "", newText: raw.slice(1) });
       continue;
     }
-    if (!raw.startsWith(" ")) continue; // outside any hunk
+    if (!raw.startsWith(" ")) continue;
     flush();
     const text = raw.slice(1);
     push({ kind: "context", oldNo, newNo, oldText: text, newText: text });
@@ -164,9 +159,8 @@ export function compareDocument(patch: string, oldText: string, newText: string)
 }
 
 /**
- * Expands aligned rows into the single-column views: a paired change becomes the
- * old line then the new line, context shows both numbers, one-sided rows keep
- * only their own side. Same breakdown as the TUI `inline` view.
+ * Expands aligned rows into the single-column views, same breakdown as the TUI
+ * `inline` view: a paired change becomes the old line then the new line.
  */
 export function inlineLines(rows: readonly DiffRow[]): InlineLine[] {
   const out: InlineLine[] = [];
@@ -200,8 +194,6 @@ export interface HunkSection {
   header?: string;
 }
 
-/** `@@` header for a synthesised block: first number seen on each side plus how
- *  many rows of the block exist on that side. */
 function blockHeader(block: readonly DiffRow[]): string {
   const oldNos = block.filter((r) => r.oldNo !== undefined).length;
   const newNos = block.filter((r) => r.newNo !== undefined).length;

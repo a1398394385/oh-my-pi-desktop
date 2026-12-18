@@ -1,9 +1,9 @@
 // Quota window display (shared by the CtxCard popup and the model page
 // ModelPage; semantics/colors defined only here).
 // Unified "remaining allowance" semantics: both the number and the progress bar
-// express the remaining percentage (remainingPercent from host limits/core.js is
-// always present, usedPercent is the true used percentage; they complement each
-// other).
+// express the remaining percentage. The host sends remainingPercent (100 - used,
+// null when the provider reports no usage), so usedPercent is the fallback and
+// never contradicts it.
 // Colors tier by remaining amount (classic traffic light, tokens only): >=50%
 // remaining green, 20%~50% yellow, <20% red.
 

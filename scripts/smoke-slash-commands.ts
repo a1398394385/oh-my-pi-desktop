@@ -18,13 +18,13 @@ let child: ReturnType<typeof spawn> | null = null;
 let wsUrl = args[0];
 const createdFiles: string[] = [];
 
-// The list differs by design while ACP owns the context, so pin the switch instead
+// The list differs by design while ACC owns the context, so pin the switch instead
 // of trusting whatever the profile happens to hold, then restore it on exit.
 const cfgPath = profileAgentPath("omp-desktop.json");
 const cfgBackup = readFileSync(cfgPath, "utf8");
-function writeAcp(enabled: boolean): void {
+function writeAcc(enabled: boolean): void {
   const doc = JSON.parse(cfgBackup) as Record<string, unknown>;
-  doc.acp = { ...(doc.acp as object | undefined), enabled };
+  doc.acc = { ...(doc.acc as object | undefined), enabled };
   writeFileSync(cfgPath, JSON.stringify(doc, null, 2));
 }
 function restoreConfig(): void {
@@ -32,7 +32,7 @@ function restoreConfig(): void {
     writeFileSync(cfgPath, cfgBackup);
   } catch {}
 }
-writeAcp(false);
+writeAcc(false);
 
 function fail(msg: string): never {
   console.error("✗ " + msg);
@@ -167,7 +167,7 @@ const ctxOut = await waitFor((f) => f.type === "command_output" && String(f.text
 await waitFor((f) => f.type === "command_result" && f.text === "/context", "/context 的 command_result");
 console.log(`✓ /context 照常执行：${String(ctxOut.text).split("\n")[0]}`);
 
-// 6) ACP owns the context: /compact leaves the list and hand-typed input is refused
+// 6) ACC owns the context: /compact leaves the list and hand-typed input is refused
 const nextCommands = async (label: string): Promise<CommandEntry[]> => {
   const before = seen.filter((f) => f.type === "commands").length;
   send({ type: "list_commands", sessionId });
@@ -179,22 +179,22 @@ const nextCommands = async (label: string): Promise<CommandEntry[]> => {
     await Bun.sleep(25);
   }
 };
-writeAcp(true);
-const acpNames = (await nextCommands("ACP 开启的 commands 清单")).map((c) => c.name);
-if (acpNames.includes("compact")) fail("ACP 开启时候选清单仍含 /compact");
-if (!acpNames.includes("todo")) fail("ACP 开启时误删了保留命令");
+writeAcc(true);
+const accNames = (await nextCommands("ACC 开启的 commands 清单")).map((c) => c.name);
+if (accNames.includes("compact")) fail("ACC 开启时候选清单仍含 /compact");
+if (!accNames.includes("todo")) fail("ACC 开启时误删了保留命令");
 send({ type: "prompt", sessionId, text: "/compact", images: [] });
-const acpOut = await waitFor(
+const accOut = await waitFor(
   (f) => f.type === "command_output" && String(f.text).includes("/compact 已移除"),
-  "ACP 开启时 /compact 的 command_output",
+  "ACC 开启时 /compact 的 command_output",
 );
-await waitFor((f) => f.type === "command_result" && f.text === "/compact" && f.consumed === true, "ACP 开启时 /compact 的 command_result");
-console.log(`✓ ACP 开启：清单不含 /compact，手打被拦 → ${String(acpOut.text).split("\n")[0]}`);
-writeAcp(false);
-if ((await nextCommands("ACP 关闭的 commands 清单")).some((c) => c.name === "compact") === false) {
-  fail("ACP 关闭后 /compact 没有回到清单");
+await waitFor((f) => f.type === "command_result" && f.text === "/compact" && f.consumed === true, "ACC 开启时 /compact 的 command_result");
+console.log(`✓ ACC 开启：清单不含 /compact，手打被拦 → ${String(accOut.text).split("\n")[0]}`);
+writeAcc(false);
+if ((await nextCommands("ACC 关闭的 commands 清单")).some((c) => c.name === "compact") === false) {
+  fail("ACC 关闭后 /compact 没有回到清单");
 }
-console.log("✓ ACP 关闭：/compact 回到清单");
+console.log("✓ ACC 关闭：/compact 回到清单");
 
 console.log("\n全部断言通过");
 if (child?.pid) {

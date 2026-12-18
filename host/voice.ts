@@ -55,7 +55,6 @@ let sttAnchor = "";
 let sttCommitted = "";
 let sttWs: Ws | null = null;
 let sttTest = false;
-/** Final text accumulator for test-mode captures. */
 let sttTestText = "";
 
 /**
@@ -73,7 +72,6 @@ export function initVoiceMode(): void {
   });
 }
 
-/** Text content of an assistant message (text blocks joined by newline), for yield-mode speak. */
 function extractTextContent(message: { content?: unknown }): string {
   if (!Array.isArray(message.content)) return "";
   return message.content
@@ -209,7 +207,6 @@ export async function stopDictation(): Promise<void> {
   await stt?.stop();
 }
 
-/** Resolve the dictation role to the concrete model the settings page shows. */
 function resolveDictationModel(): { modelId: string; key: string } | null {
   const pool = roleCandidatePool("dictation", H.settings, H.modelRegistry);
   const model = resolveRoleChain("dictation", H.settings, pool)[0]?.model;

@@ -23,7 +23,7 @@ import { hostI18n } from "../i18n/host.ts";
 import type { RpcHandler } from "./types";
 import { gitError, gitRead } from "../git.ts";
 
-/** One side / the patch: same order as the per-file diff cap in git-graph.ts. */
+/** One side / the patch: same cap as the per-file diff in git-graph.ts. */
 const MAX_TEXT_CHARS = 500_000;
 /** Resident compare payloads (commit mode only; worktree reads are never cached). */
 const MAX_CACHED_VERSIONS = 64;

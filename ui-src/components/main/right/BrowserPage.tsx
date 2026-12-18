@@ -1,10 +1,7 @@
-// Right panel browser page ("browser" tab): the merged manual + Agent browse
-// surface. Manual mode is the original ZCode-style embedded iframe browser —
-// address bar + sandboxed iframe + open-external fallback (kept mounted but
-// hidden in Agent mode so its navigation stack and the iframe survive mode
-// flips). Agent mode is the live screencast mirror (AgentBrowserView.tsx);
-// the host auto-flips the mode when the Agent starts browsing
-// (store/right.ts landBrowserTabs). Mode pills ride in each mode's toolbar.
+// Right panel browser page ("browser" tab): the merged manual + Agent browse surface. Manual mode
+// is the ZCode-style embedded iframe browser (address bar + sandboxed iframe + open-external
+// fallback); Agent mode is the live screencast mirror (AgentBrowserView.tsx), and the host
+// auto-flips the mode when the Agent starts browsing (store/right.ts landBrowserTabs).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../../../Icon";
@@ -14,7 +11,7 @@ import { t } from "../../../i18n";
 import { AgentBrowserView } from "./AgentBrowserView";
 import { copyText, SUCCESS_FLASH_MS } from "../sidebar/util";
 
-// ---------- URL normalization (simplified embeddedBrowserHelpers.normalizeBrowserUrl) ----------
+// Simplified from embeddedBrowserHelpers.normalizeBrowserUrl.
 // Without a scheme: localhost/loopback/intranet IPs/explicit port -> http, others -> https
 // (aligned with modern browser address bars)
 const LOOPBACK_RE = /^(localhost|127\.|\[::1\]|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
@@ -32,7 +29,7 @@ export function normalizeBrowserUrl(raw: unknown): string | null {
     return null;
   }
 }
-// Address bar display: strip https:// and the trailing slash
+// Address bar display: drop the scheme, and the trailing slash on http(s) only
 export function displayBrowserUrl(href: string): string {
   try {
     const u = new URL(href);
@@ -90,8 +87,7 @@ export default function BrowserPage() {
   const mode = useAppStore((s) => s.browserMode);
   const tabs = useAppStore((s) => s.browserTabs);
   const activePath = useAppStore((s) => s.activePath);
-  // Session-scoped list: only the displayed session's tabs show in Agent mode.
-  // Tabs without a matching ownerPath (other sessions / unowned) are filtered out.
+  // Session-scoped list: tabs without a matching ownerPath belong to other sessions or are unowned
   const myTabs = useMemo(() => tabs.filter((tb) => tb.ownerPath === activePath), [tabs, activePath]);
   return (
     <div className="bpane">
@@ -106,8 +102,7 @@ export default function BrowserPage() {
   );
 }
 
-// Mode switch shared by both toolbars (Agent live mirror vs manual iframe).
-// Labels reuse the tab/pill i18n keys; the selected pill follows .mcp-type-pill.on.
+// Shared by both toolbars; the selected pill follows .mcp-type-pill.on.
 export function BrowserModePills() {
   const { t } = useTranslation();
   const mode = useAppStore((s) => s.browserMode);
@@ -126,26 +121,24 @@ export function BrowserModePills() {
   );
 }
 
-// ---------- Manual browse view (original embedded iframe browser) ----------
 function ManualBrowserView() {
   // Navigation stack: history is unreadable from a cross-origin iframe, so back/forward run on a self-built stack
   const { t } = useTranslation();
-  const [stack, setStack] = useState<string[]>([]); // loaded URL sequence (incl. current)
-  const [idx, setIdx] = useState(-1); // current position in the stack
+  const [stack, setStack] = useState<string[]>([]);
+  const [idx, setIdx] = useState(-1);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false); // load-failed state (timeout/abort)
-  const [nonce, setNonce] = useState(0); // for reload: force-reload the same URL
-  const [addr, setAddr] = useState(""); // address bar input value
+  const [failed, setFailed] = useState(false);
+  const [nonce, setNonce] = useState(0); // bumped to force a reload of the same URL (iframe key)
+  const [addr, setAddr] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   // Link copy holds the menu open until the icon flash ends (closing first would hide it).
   const [copiedLink, setCopiedLink] = useState(false);
-  const loadTimer = useRef<TimerHandle | undefined>(undefined); // DOM setTimeout handle; undefined has the old null semantics (clearTimeout tolerates it)
+  const loadTimer = useRef<TimerHandle | undefined>(undefined); // undefined, not null: clearTimeout tolerates it
 
   const current = idx >= 0 ? stack[idx] : null;
   const canBack = idx > 0;
   const canForward = idx < stack.length - 1;
 
-  // Navigate: push truncates the forward branch, drives the iframe's src change
   const navigate = (href: string | null) => {
     if (!href) {
       toast(t("right.invalidUrl"));
@@ -210,16 +203,15 @@ function ManualBrowserView() {
     reload();
   };
 
-  // iframe finished loading (cross-origin pages still fire load — as long as the server returned content)
+  // Cross-origin pages still fire load as long as the server returned content, so a load
+  // event is the only positive signal available
   const onIframeLoad = () => {
     clearTimeout(loadTimer.current);
     setLoading(false);
     setFailed(false);
   };
 
-  // Clear the timeout on unmount
   useEffect(() => () => clearTimeout(loadTimer.current), []);
-  // The more-menu closes in coordination with the global menu
   useEffect(() => {
     const close = () => setMenuOpen(false);
     document.addEventListener("omp:close-menus", close);
@@ -238,7 +230,6 @@ function ManualBrowserView() {
 
   return (
     <>
-      {/* Toolbar: mode pills / back / forward / reload / address bar / open external / more */}
       <div className="bpane-bar">
         <BrowserModePills />
         <button className="icon-btn" title={t("right.back")} disabled={!canBack} onClick={goBack}>
@@ -324,7 +315,6 @@ function ManualBrowserView() {
         </div>
       </div>
 
-      {/* Viewport: empty state / iframe / load-error state, three stacked states */}
       <div className="bpane-view">
         {!current && (
           <div className="bpane-empty">

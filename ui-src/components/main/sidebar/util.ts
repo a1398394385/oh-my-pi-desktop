@@ -1,7 +1,5 @@
-// Sidebar utilities (ported from ui/sidebar.js): relative time formatting /
-// session label / clipboard copy.
-// fmtAgo is the single shared definition (consumed by tree/SessionTreeStream);
-// fmtDuration lives in chat/util.ts.
+// Sidebar utilities: relative time formatting / session label / clipboard copy. fmtAgo is the
+// single shared definition (also used by tree/SessionTreeStream); fmtDuration lives in chat/util.ts.
 import { useEffect, useRef, useState } from "react";
 import { atMentions } from "../../../lib/at-mentions";
 import { splitQuote } from "../../../lib/conversation-quote";
@@ -39,7 +37,7 @@ export function sessionLabel(s: SessionLabelLike, fallbackFirst?: string): strin
   return splitQuote(s.title ?? "").body || first || fallback || t("sidebar.emptySession");
 }
 
-// Copy to clipboard (replica of shell.js copyText, incl. the WKWebView insecure-context fallback)
+// Copy to clipboard, incl. the WKWebView insecure-context fallback
 export function copyText(text: string): Promise<void> {
   // WKWebView keeps navigator.clipboard present but rejects writeText when the webview is not
   // focused / the call has no user activation, so execCommand must also cover the reject path
@@ -79,8 +77,7 @@ export function useSuccessFlash() {
   return { flashed, flash };
 }
 
-// Copy feedback: writes the clipboard, then flashes the button. Rejection is left to the caller,
-// which keeps its failure toast.
+// Copy feedback: write, then flash the button; rejection is left to the caller's failure toast.
 export function useCopyFeedback() {
   const { flashed, flash } = useSuccessFlash();
   const copy = (text: string) => copyText(text).then(flash);
@@ -152,11 +149,8 @@ export function computeArchiveGroups<T extends { cwd?: string; modified: string 
 }
 
 /**
- * Compute the sidebar session ⌘1~9 shortcut mapping:
- * 1. Priority: prefer jumping to running sessions; if fewer than 9 are running, fill with
- *    sessions having unread messages.
- * 2. Mapping: digits 1~9 follow the top-to-bottom order of the left session list.
- * Returns Map<sessionPath, digitString>
+ * Sidebar session ⌘1~9 shortcut mapping: running sessions first, unread messages fill the rest
+ * (up to 9), and the digits then follow the left list's top-to-bottom order.
  */
 export function computeSidebarSessionShortcuts(st: ShortcutComputationState): Map<string, string> {
   const orderedSessions: ShortcutSessionCandidate[] = [];
@@ -176,7 +170,6 @@ export function computeSidebarSessionShortcuts(st: ShortcutComputationState): Ma
     : st.diskProjects.filter((p) => !new Set(st.removedProjects ?? []).has(p.cwd));
 
   if (st.viewMode === "project") {
-    // 1. Pinned sessions
     const pinnedRows = st.diskProjects
       .flatMap((p) => p.sessions)
       .filter((s) => st.pinnedSessions.has(s.path))
@@ -200,7 +193,6 @@ export function computeSidebarSessionShortcuts(st: ShortcutComputationState): Ma
       for (const s of g.sessions.slice(0, limit)) append(s);
     }
   } else {
-    // Recent view: top 50 by modified descending
     const flat = st.diskProjects
       .flatMap((p) => p.sessions)
       .sort((a, b) => Date.parse(b.modified) - Date.parse(a.modified))
@@ -214,7 +206,7 @@ export function computeSidebarSessionShortcuts(st: ShortcutComputationState): Ma
     return st.unseenFinished.has(path);
   };
 
-  // Priority filter: running first
+  // Running sessions win the digits; unread fills the remainder
   const runningSessions = orderedSessions.filter((s) => isRunning(s.path));
   let candidates: ShortcutSessionCandidate[] = [];
 
@@ -228,7 +220,6 @@ export function computeSidebarSessionShortcuts(st: ShortcutComputationState): Ma
     candidates.push(...unreadSessions.slice(0, needed));
   }
 
-  // Mapping: reorder candidates by the left list's order
   const candidateSet = new Set(candidates.map((s) => s.path));
   const finalOrdered = orderedSessions.filter((s) => candidateSet.has(s.path));
 

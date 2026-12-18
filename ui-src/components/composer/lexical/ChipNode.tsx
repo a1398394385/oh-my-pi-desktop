@@ -66,7 +66,7 @@ function chipKindOf(text: string): ChipKind {
 }
 
 const CHIP_ICON: Record<ChipKind, string> = {
-  // Directory mentions reuse the sidebar's expanded-project icon (folderOpen)
+  // Directories are the one file chip that overrides this icon (folderOpen, set in decorate)
   file: "file",
   command: "commands",
   skill: "skills",

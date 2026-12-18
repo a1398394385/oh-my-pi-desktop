@@ -87,7 +87,6 @@ export function draftOf(a: Automation): Draft {
   return d;
 }
 
-/** Clamp helper for the small numeric inputs. */
 export function clampInt(raw: string, min: number, max: number, fallback: number): number {
   const n = Math.floor(Number(raw));
   if (!Number.isFinite(n)) return fallback;

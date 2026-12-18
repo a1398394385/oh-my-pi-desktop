@@ -18,70 +18,70 @@ const hostDir = join(root, "host");
 // host.ts is a thin entry (argv routing): the host body main.ts is loaded via dynamic import;
 // dynamic imports are outside this table's scope; the host-body edges below are all static deps of main.ts.
 const ALLOWED_EDGES = new Set([
-  // ACP dual-zone compaction (spec §9): persistence/rebuild layer reuses the T1
-  // projection shapes; acp-projection stays a pure leaf — its only non-local
+  // ACC dual-zone compaction (spec §9): persistence/rebuild layer reuses the T1
+  // projection shapes; acc-projection stays a pure leaf — its only non-local
   // dep is the pure messageFingerprint helper (T4 token memo keys), kept in
-  // the leaf acp-fingerprint.ts after the nudge prototype retirement (T10).
-  "acp-persist.ts→acp-projection.ts", "acp-projection.ts→acp-fingerprint.ts",
-  // ACP runtime (T3): session-lifecycle assembles compress_context + the
-  // dual-zone projection from acp-runtime; it reuses the T1/T2 shapes and the
+  // the leaf acc-fingerprint.ts after the nudge prototype retirement (T10).
+  "acc-persist.ts→acc-projection.ts", "acc-projection.ts→acc-fingerprint.ts",
+  // ACC runtime (T3): session-lifecycle assembles compress_context + the
+  // dual-zone projection from acc-runtime; it reuses the T1/T2 shapes and the
   // prototype's messageFingerprint for view<->entry-id alignment. T7 adds the
   // restart-rebuild edge: session-lifecycle adopts the rebuilt zone/compressed
-  // set (or degrades on a base compaction entry) straight from acp-persist,
-  // and the §5.2 decision table + §11 params moved to the pure leaf acp-plan
+  // set (or degrades on a base compaction entry) straight from acc-persist,
+  // and the §5.2 decision table + §11 params moved to the pure leaf acc-plan
   // (single decision source for runtime, assembly, and smokes).
-  "session-lifecycle.ts→acp-runtime.ts", "session-lifecycle.ts→acp-persist.ts", "session-lifecycle.ts→acp-plan.ts",
-  "acp-runtime.ts→acp-projection.ts", "acp-runtime.ts→acp-plan.ts",
-  "acp-runtime.ts→acp-persist.ts", "acp-runtime.ts→stderr.ts",
-  // (acp-recall-tool.ts removed v12-2026-10-26: recall_block dropped, 0 uses / 84 blocks)
-  // T11 acp-runtime split (pure refactor): the §6 compress validation/planning
-  // moved to acp-compress (pure over plan/projection/persist shapes), and the
+  "session-lifecycle.ts→acc-runtime.ts", "session-lifecycle.ts→acc-persist.ts", "session-lifecycle.ts→acc-plan.ts",
+  "acc-runtime.ts→acc-projection.ts", "acc-runtime.ts→acc-plan.ts",
+  "acc-runtime.ts→acc-persist.ts", "acc-runtime.ts→stderr.ts",
+  // (acc-recall-tool.ts removed v12-2026-10-26: recall_block dropped, 0 uses / 84 blocks)
+  // T11 acc-runtime split (pure refactor): the §6 compress validation/planning
+  // moved to acc-compress (pure over plan/projection/persist shapes), and the
   // assembly layer (runtime factory + tool/extension definitions) to
-  // acp-assembly; acp-runtime re-exports the assembly symbols so the frozen
+  // acc-assembly; acc-runtime re-exports the assembly symbols so the frozen
   // smoke scripts keep resolving — an intentional runtime↔assembly cycle,
   // safe because assembly only touches the class at call time. session-lifecycle
   // now imports the assembly layer directly.
-  "session-lifecycle.ts→acp-assembly.ts", "acp-runtime.ts→acp-compress.ts",
-  "acp-runtime.ts→acp-assembly.ts", "acp-assembly.ts→acp-runtime.ts",
-  "acp-compress.ts→acp-plan.ts", "acp-compress.ts→acp-projection.ts",
-  "acp-compress.ts→acp-persist.ts", "acp-assembly.ts→acp-plan.ts",
-  // In-session leaf moves (navigate_tree / edit_resend) must re-derive the ACP
+  "session-lifecycle.ts→acc-assembly.ts", "acc-runtime.ts→acc-compress.ts",
+  "acc-runtime.ts→acc-assembly.ts", "acc-assembly.ts→acc-runtime.ts",
+  "acc-compress.ts→acc-plan.ts", "acc-compress.ts→acc-projection.ts",
+  "acc-compress.ts→acc-persist.ts", "acc-assembly.ts→acc-plan.ts",
+  // In-session leaf moves (navigate_tree / edit_resend) must re-derive the ACC
   // dual-zone state from the new root→leaf branch (a fork back before a
   // compression node restores the uncompressed context): rpc/session calls the
   // runtime's resyncToBranch directly — type-only import, no graph pull-in.
-  "rpc/session.ts→acp-runtime.ts",
-  "acp-assembly.ts→acp-persist.ts", "acp-assembly.ts→stderr.ts",
+  "rpc/session.ts→acc-runtime.ts",
+  "acc-assembly.ts→acc-persist.ts", "acc-assembly.ts→stderr.ts",
   // The assembly binds the block-price helpers (`signatureTokensOf`) and the
   // whole-list counter from the projection leaf: the catalog's thinking-replay
   // decision lives in the base Tokenizer, so both the factory and the runtime's
   // model rebind need the same derivation, not a second provider table.
-  "acp-assembly.ts→acp-projection.ts",
-  "acp-assembly.ts→catalog-cost.ts",
+  "acc-assembly.ts→acc-projection.ts",
+  "acc-assembly.ts→catalog-cost.ts",
   // ADR-0009: the extension delegates base compaction takeover to one module;
   // it reuses the runtime snapshot, branch-id alignment, base rendering and
-  // persisted summary shapes instead of growing a second ACP state model.
-  "acp-assembly.ts→acp-base-takeover.ts", "acp-base-takeover.ts→acp-runtime.ts",
-  "acp-base-takeover.ts→acp-refs.ts", "acp-base-takeover.ts→acp-projection.ts",
-  "acp-base-takeover.ts→acp-persist.ts", "acp-base-takeover.ts→stderr.ts",
-  // ACP base-compaction fallback (post-L3): the host builds the base preparation
+  // persisted summary shapes instead of growing a second ACC state model.
+  "acc-assembly.ts→acc-base-takeover.ts", "acc-base-takeover.ts→acc-runtime.ts",
+  "acc-base-takeover.ts→acc-refs.ts", "acc-base-takeover.ts→acc-projection.ts",
+  "acc-base-takeover.ts→acc-persist.ts", "acc-base-takeover.ts→stderr.ts",
+  // ACC base-compaction fallback (post-L3): the host builds the base preparation
   // from the runtime projection and drives manual compaction with it, so the
   // estimator/cut live on the runtime and ids come from the refs namespace.
-  "session-lifecycle.ts→acp-fallback.ts", "acp-fallback.ts→acp-runtime.ts",
-  "acp-fallback.ts→acp-refs.ts", "acp-fallback.ts→stderr.ts",
+  "session-lifecycle.ts→acc-fallback.ts", "acc-fallback.ts→acc-runtime.ts",
+  "acc-fallback.ts→acc-refs.ts", "acc-fallback.ts→stderr.ts",
   // Manual-compaction surfaces (RPC / extension ctx.compact / plan approval)
-  // route through the ACP preparation; plan/internal guidance is refused there.
-  "rpc/session.ts→acp-fallback.ts", "session-entry-core.ts→acp-fallback.ts",
-  "session-entry-core.ts→acp-runtime.ts", "plan-approve.ts→acp-fallback.ts",
-  "plan-approve.ts→acp-runtime.ts",
-  // ACP v10 (pull mode + short refs): the bN registry + view alignment live in
-  // acp-refs (journal-replayed, pure over projection/persist shapes); the
+  // route through the ACC preparation; plan/internal guidance is refused there.
+  "rpc/session.ts→acc-fallback.ts", "session-entry-core.ts→acc-fallback.ts",
+  "session-entry-core.ts→acc-runtime.ts", "plan-approve.ts→acc-fallback.ts",
+  "plan-approve.ts→acc-runtime.ts",
+  // ACC v10 (pull mode + short refs): the bN registry + view alignment live in
+  // acc-refs (journal-replayed, pure over projection/persist shapes); the
   // context_status tool surface + the status/ephemeral renders live in
-  // acp-status-tool (AcpParams from the plan leaf; the runtime feeds it
-  // AcpRoundStatus structurally, no reverse edge).
-  "acp-runtime.ts→acp-refs.ts", "acp-refs.ts→acp-projection.ts",
-  "acp-refs.ts→acp-persist.ts", "acp-refs.ts→acp-fingerprint.ts",
-  "acp-runtime.ts→acp-status-tool.ts", "acp-status-tool.ts→acp-plan.ts",
-  "session-lifecycle.ts→acp-status-tool.ts",
+  // acc-status-tool (AccParams from the plan leaf; the runtime feeds it
+  // AccRoundStatus structurally, no reverse edge).
+  "acc-runtime.ts→acc-refs.ts", "acc-refs.ts→acc-projection.ts",
+  "acc-refs.ts→acc-persist.ts", "acc-refs.ts→acc-fingerprint.ts",
+  "acc-runtime.ts→acc-status-tool.ts", "acc-status-tool.ts→acc-plan.ts",
+  "session-lifecycle.ts→acc-status-tool.ts",
   // 18.5 background jobs (auto-backgrounded bash/eval + background task tools):
   // async-jobs.ts is the pure bg_jobs payload/correction module; rpc/session replies
   // with it and session-lifecycle pushes the load backlog + turn_start correction
@@ -124,15 +124,15 @@ const ALLOWED_EDGES = new Set([
   // Stats dashboard judge: profile.ts hands the host's settings + model registry to
   // stats-judge.ts, which registers the judge omp-stats' frustration classification needs.
   "profile.ts→stats-judge.ts", "stats-judge.ts→bootstrap.ts", "stats-judge.ts→stderr.ts",
-  // ACP compaction gain (stats Gain page): acp-gain scans the profile's session journals
+  // ACC compaction gain (stats Gain page): acc-gain scans the profile's session journals
   // and needs the SDK's session dir path from bootstrap (getSessionsDir).
-  "acp-gain.ts→bootstrap.ts", "stats.ts→acp-gain.ts",
-  // ACP per-compression rows (usage-stats "ACP" section): acp-stats replays the same
+  "acc-gain.ts→bootstrap.ts", "stats.ts→acc-gain.ts",
+  // ACC per-compression rows (usage-stats "ACC" section): acc-stats replays the same
   // journals and needs the SDK's session dir path from bootstrap (getSessionsDir).
   // catalog-cost is the shared leaf that reprices cost-zero requests from the bundled
   // model catalog (subscription providers record no cost); its only deps are the
   // catalog package itself.
-  "acp-stats.ts→bootstrap.ts", "stats.ts→acp-stats.ts", "acp-stats.ts→catalog-cost.ts",
+  "acc-stats.ts→bootstrap.ts", "stats.ts→acc-stats.ts", "acc-stats.ts→catalog-cost.ts",
   // Extension center (transplanted from /extensions): extensions.ts gets SDK handles via bootstrap and reads H state;
   // main.ts mounts four RPC dispatches (same integration shape as assets.ts)
   "main.ts→extensions.ts", "extensions.ts→bootstrap.ts", "extensions.ts→state.ts",
@@ -275,9 +275,9 @@ const ALLOWED_EDGES = new Set([
   "frames.ts→computer-mode.ts", "rpc/assets.ts→computer-mode.ts", "profile.ts→computer-mode.ts",
   // A2: the seven private omp-desktop.json read/merge-write wheels converged
   // onto the shared desktop-json helpers — profile's project-list save (multi-
-  // key overlay) + acp/sessionContext switches, assets' hooks/plugins switches
+  // key overlay) + acc/sessionContext switches, assets' hooks/plugins switches
   // (mkdir stays caller-side), computerDisplay's remembered monitor, and
-  // set_acp_config's inline merge. keepalive-config/ui-config swap their edges
+  // set_acc_config's inline merge. keepalive-config/ui-config swap their edges
   // in their own domain blocks below.
   "profile.ts→desktop-json.ts", "assets.ts→desktop-json.ts",
   "computer-display.ts→desktop-json.ts", "rpc/settings.ts→desktop-json.ts",
@@ -299,8 +299,8 @@ const ALLOWED_EDGES = new Set([
   // same frame shape); UiEvent comes from the wire payload contract.
   "session-lifecycle.ts→delta-coalesce.ts", "delta-coalesce.ts→wire/payloads.ts",
   "session-lifecycle.ts→profile.ts", "session-lifecycle.ts→assets.ts",
-  // The composer's slash list drops /compact while ACP owns the context, and hand-typed
-  // input is intercepted on the way in (acp.enabled read from omp-desktop.json).
+  // The composer's slash list drops /compact while ACC owns the context, and hand-typed
+  // input is intercepted on the way in (acc.enabled read from omp-desktop.json).
   "rpc/prompt.ts→profile.ts",
   "session-lifecycle.ts→queue.ts", "session-lifecycle.ts→plan.ts",
   // A12 split: the session snapshot family (goal/todos/context/stats pushes +
@@ -312,9 +312,9 @@ const ALLOWED_EDGES = new Set([
   "session-lifecycle.ts→session-snapshot.ts", "session-lifecycle.ts→subagent-view.ts",
   "session-snapshot.ts→state.ts",
   // Stats bar's compaction counter: the session stats scan needs the same
-  // journal markers the ACP persist layer defines (base `compaction` entry +
-  // acpSummary block), so the constant is imported instead of re-spelled.
-  "session-snapshot.ts→acp-persist.ts",
+  // journal markers the ACC persist layer defines (base `compaction` entry +
+  // accSummary block), so the constant is imported instead of re-spelled.
+  "session-snapshot.ts→acc-persist.ts",
   "subagent-view.ts→state.ts", "subagent-view.ts→translate.ts",
   // BUG-111 resync: a pooled child entry's transcript stops at the last detach
   // while the SDK keeps appending to the same child file, so the reuse path
@@ -369,7 +369,7 @@ const ALLOWED_EDGES = new Set([
   // (un-injected next-turn context, advisor cards) refuse eviction with an error
   // the user cannot act on.
   "main.ts→queue.ts", "queue.ts→bootstrap.ts", "queue.ts→state.ts", "rpc/session.ts→queue.ts",
-  // Experiment switches (acp/sessionContext section) live in omp-desktop.json alongside the profile
+  // Experiment switches (acc/sessionContext section) live in omp-desktop.json alongside the profile
   // Frame assembly layer: models/settings frames are shared by multiple rpc domains and main's ready frame
   // (why it is its own layer: settingsFrame combines the models snapshot with profile/assets switches; sinking into either side would create a cycle)
   "main.ts→frames.ts",
@@ -393,9 +393,9 @@ const ALLOWED_EDGES = new Set([
   // path. Wire payloads are type-only; stderr keeps capture failures visible.
   "rpc/context-view.ts→rpc/types.ts", "rpc/context-view.ts→bootstrap.ts", "rpc/context-view.ts→state.ts",
   "rpc/context-view.ts→i18n/host.ts", "rpc/context-view.ts→stderr.ts", "rpc/context-view.ts→wire/payloads.ts",
-  // ACP sessions publish their tier ladder (l1/l2/l3) with the snapshot: the same
+  // ACC sessions publish their tier ladder (l1/l2/l3) with the snapshot: the same
   // config→params conversion the runtime's resolveParams runs (absolute or percent).
-  "rpc/context-view.ts→acp-plan.ts", "rpc/context-view.ts→profile.ts",
+  "rpc/context-view.ts→acc-plan.ts", "rpc/context-view.ts→profile.ts",
   "rpc/session.ts→rpc/context-view.ts",
   "rpc/index.ts→rpc/browser.ts",
   "rpc/index.ts→rpc/bash-complete.ts",

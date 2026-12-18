@@ -1,6 +1,5 @@
 // Settings-center data-domain frames: login flow, providers and quotas, asset/memory/MCP editor
-// replies, composer sigil candidates (slash command list / @ file matches). Moved over from
-// store/ws.ts onMessage.
+// replies, composer sigil candidates (slash command list / @ file matches).
 import { useAppStore } from "../index";
 import { t } from "../../i18n";
 import type { ManualProbeCatalogMatch, McpAssetsPayload, McpAssetStatus } from "../../types/frames";
@@ -11,7 +10,7 @@ export const settingsHandlers = {
     useAppStore.setState((s) => ({ ctxLimits: msg }));
   },
   provider_limits_result(msg) {
-    // Models-management page quotas: landed for the selected provider; components render from providerLimits (components check provider to prevent stale-response pollution)
+    // Stale-response guard: a reply for a provider the user already switched away from is dropped
     if (msg.provider === useAppStore.getState().selectedProvider) {
       useAppStore.setState((s) => ({ providerLimits: msg }));
     }
@@ -121,16 +120,14 @@ export const settingsHandlers = {
     useAppStore.setState((s) => ({ providerMeta: { provider: msg.provider, exists: !!msg.exists, rows } }));
   },
   asset_file(msg) {
-    // Frame shared by the skills/agents/mcp editors; landed wholesale, pages filter by kind (each
-    // fresh object assignment triggers the effect). The type field is added to build a complete
-    // frame object (kind defaulting preserves the original behavior); the fresh object reference
-    // drives the "saved" indicator reset
+    // Frame shared by the skills/agents/mcp editors; landed wholesale, pages filter by kind. The
+    // fresh object reference is what resets the "saved" indicator.
     useAppStore.setState((s) => ({
       assetFile: { type: "asset_file", kind: msg.kind ?? "agent", path: msg.path, content: msg.content },
     }));
   },
   memory_file(msg) {
-    // The first directory-level read carries files; row expansion/rollout returns only content (semantics moved over from the old memInbox)
+    // The directory-level read carries files; row expansion/rollout returns only content
     useAppStore.setState((s) => {
       const md = s.memoryDetail;
       const next = msg.files
@@ -154,9 +151,9 @@ export const settingsHandlers = {
     useAppStore.getState().send({ type: "list_agent_assets" });
   },
   mcp_server_tested(msg) {
-    // Moved over from the old handleMcpServerTested: land the test result + sync the row status dot (+ failure toast on probe error; the dot covers success)
+    // Land the test result and sync the row status dot; the dot covers success, so only a probe failure toasts
     useAppStore.setState((st) => {
-      // Per-field shape of the mcp section follows the base scan function (frames.ts TODO); only test-related fields of the servers array are read here
+      // Only the test-related fields of the servers array are read here
       const mcp = st.agentAssets?.mcp as { servers?: { name: string; status?: McpAssetStatus; error?: string; log?: string }[] } | undefined;
       const servers = mcp?.servers;
       const srv = servers?.find((x) => x.name === msg.name);
@@ -170,7 +167,7 @@ export const settingsHandlers = {
       );
       return {
         mcpTestResults,
-        // mcp reads servers through a narrowed type via as (the spread keeps all fields at runtime); the static-side assertion restores the full payload type
+        // servers is read through a narrowed local type; the spread keeps every field at runtime, so the assertion restores the payload type
         agentAssets: { ...st.agentAssets!, mcp: { ...mcp, servers: nextServers } as McpAssetsPayload },
       };
     });

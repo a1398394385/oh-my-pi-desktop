@@ -24,8 +24,8 @@ import {
   createSessionCore,
   attachEntry,
 } from "../session-lifecycle.ts";
-import type { AcpRuntimeState } from "../acp-runtime.ts";
-import { compactSessionWithAcp } from "../acp-fallback.ts";
+import type { AccRuntimeState } from "../acc-runtime.ts";
+import { compactSessionWithAcc } from "../acc-fallback.ts";
 import { bgJobsPayload, type BgJobHost } from "../async-jobs.ts";
 import { keepaliveStatusPayload, markSeen } from "../keepalive-host.ts";
 import { relayGuestAbort } from "./collab.ts";
@@ -49,7 +49,7 @@ let trailingRefreshPromise: Promise<void> | null = null;
 const trailingRefreshOrigins = new Set<{ send(data: string): unknown }>();
 
 async function buildSessionListPayloadInternal(): Promise<SessionListFrame> {
-  const all = await SessionManager.listAll(); // All project directories, pinned first
+  const all = await SessionManager.listAll();
   // mtime tracks non-activity writes (session_exit frames); use the last message time instead
   await applyActivityTimes(all);
   // Canonical grouping: the same directory reached through different spellings
@@ -234,13 +234,6 @@ function repoMode(): boolean {
 }
 
 /**
- * Push the session list to every connected UI: the requesting socket plus the
- * other channel's socket (local desktop vs remote phone). The list is global
- * state — a session created, renamed, archived or deleted on one channel has to
- * appear/disappear on the other without a reconnect, which is why the mutating
- * RPCs call this instead of handleListSessions. One disk scan, N sends.
- */
-/**
  * Single-flight wrapper around buildSessionListPayloadInternal: concurrent
  * list_sessions requests share the in-flight scan instead of stacking linearly.
  */
@@ -263,6 +256,13 @@ function broadcastSessionList(frame: SessionListFrame, origins: ReadonlySet<{ se
   });
 }
 
+/**
+ * Push the session list to every connected UI: the requesting socket plus the
+ * other channel's socket (local desktop vs remote phone). The list is global
+ * state — a session created, renamed, archived or deleted on one channel has to
+ * appear/disappear on the other without a reconnect, which is why the mutating
+ * RPCs call this instead of handleListSessions. One disk scan, N sends.
+ */
 export async function refreshAllSessionLists(originWs?: { send(data: string): unknown }): Promise<void> {
   // If a scan is already running, mark dirty so one trailing scan runs after it
   // finishes; mutations that landed mid-scan are never lost, and bursts of
@@ -579,7 +579,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
     await refreshAllSessionLists(ws);
   },
   async delete_session(ws, msg) {
-    // Permanently delete a session (physical file + its artifacts dir + in-memory pool entry and pin records)
     const p = String(msg.path ?? "").trim();
     if (!p) throw new Error(hostI18n.t("errors.param.missingPath"));
     // Every file location the matched entries have lived at (path + previousPaths):
@@ -642,7 +641,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
         H.desktopProjects.pinnedSessions.splice(pi, 1);
         recordsDirty = true;
       }
-      // Archive records are cleaned up along with the session
       const ai = H.desktopProjects.archivedSessions.indexOf(q);
       if (ai >= 0) {
         H.desktopProjects.archivedSessions.splice(ai, 1);
@@ -870,7 +868,7 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       return;
     }
     try {
-      await compactSessionWithAcp(entry.acpRuntime as AcpRuntimeState | undefined, entry.session);
+      await compactSessionWithAcc(entry.accRuntime as AccRuntimeState | undefined, entry.session);
       // Branch-scoped: compact rewrites the active path, abandoned sibling
       // branches must not resurface in the chat
       entry.transcript = entriesToTranscript(entry.manager.getBranch(), entry.path);
@@ -895,7 +893,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
     const entryId = String(msg.entryId ?? "");
     if (!entryId) throw new Error(hostI18n.t("errors.param.missingEntryId"));
     try {
-      // Ensure the current session's latest data is persisted
       await entry.manager.flush();
       const parentPath = entry.path ?? (await sessionPathFromDisk(msg.sessionId));
       if (!parentPath) throw new Error(hostI18n.t("errors.session.cannotLocateSource"));
@@ -911,10 +908,8 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       const newSessionFile = tempManager.createBranchedSession(branchLeafId);
       if (!newSessionFile) throw new Error(hostI18n.t("errors.session.forkCreateFailed"));
 
-      // Copy the artifacts dir (if any)
       await copySessionArtifactsIfAny(parentPath, newSessionFile);
 
-      // Create an independent AgentSession instance for the new session and add it to the sessions pool
       const newManager = await SessionManager.open(newSessionFile);
       const newEntries = newManager.getEntries();
       // Forked file may still carry siblings; the new session starts on its own
@@ -952,7 +947,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
                 .join("\n")
           : null;
 
-      // Push the new session's messages snapshot and the session_branched receipt
       ws.send(JSON.stringify({ type: "messages", sessionId: newSessionId, messages: newTranscript }));
       ws.send(
         JSON.stringify({
@@ -964,7 +958,7 @@ export const sessionHandlers: Record<string, RpcHandler> = {
           selectedText,
         }),
       );
-      await refreshAllSessionLists(ws); // List refresh signal: the session_list frame tells the sidebar project tree to update
+      await refreshAllSessionLists(ws);
     } catch (err) {
       ws.send(JSON.stringify({ type: "session_branched", sessionId: msg.sessionId, ok: false, error: String(err) }));
     }
@@ -1084,9 +1078,9 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       // The dual-zone state was derived from the pre-move branch: re-derive it
       // from the new root→leaf path so a fork back before a compression node
       // restores the uncompressed context instead of the stale summary.
-      // (PoolEntry.acpRuntime is a structural read-type; the live object is
+      // (PoolEntry.accRuntime is a structural read-type; the live object is
       // always the full runtime.)
-      (entry.acpRuntime as AcpRuntimeState | undefined)?.resyncToBranch(entry.manager.getBranch());
+      (entry.accRuntime as AccRuntimeState | undefined)?.resyncToBranch(entry.manager.getBranch());
       ws.send(JSON.stringify({ type: "messages", sessionId: msg.sessionId, messages: entry.transcript }));
       // Mirror the branch's own title into the header: the sidebar, the CLI and
       // the window title all read the header, so a branch switch must move it.
@@ -1163,7 +1157,7 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       entry.transcript = entriesToTranscript(entry.manager.getBranch(), entry.path);
       // Same leaf move as navigate_tree: re-derive the dual-zone state from the
       // new root→leaf path (a rewind past a compression restores the blocks).
-      (entry.acpRuntime as AcpRuntimeState | undefined)?.resyncToBranch(entry.manager.getBranch());
+      (entry.accRuntime as AccRuntimeState | undefined)?.resyncToBranch(entry.manager.getBranch());
       // entryBus, not navigate_tree's requester-only ws.send: the rewind must
       // drop the abandoned tail on every attached channel, and the user_message
       // echo below then lands the new bubble on all of them (a sender-drawn
@@ -1230,7 +1224,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
       if (entry.manager.getEntries().length === 0) {
         throw new Error(hostI18n.t("errors.session.emptyNoFork"));
       }
-      // Ensure the source's latest state is persisted before copying
       await entry.manager.flush();
       const sourcePath = entry.path ?? (await sessionPathFromDisk(msg.sessionId));
       if (!sourcePath) throw new Error(hostI18n.t("errors.session.cannotLocateSource"));
@@ -1264,7 +1257,6 @@ export const sessionHandlers: Record<string, RpcHandler> = {
         newSessionFile = forked.getSessionFile();
         if (!newSessionFile) throw new Error(hostI18n.t("errors.session.forkCreateFailed"));
       }
-      // Fresh manager on the new file, then a pooled session like branch_session
       const newManager = await SessionManager.open(newSessionFile);
       const newEntries = newManager.getEntries();
       const newTranscript = entriesToTranscript(newManager.getBranch(), newSessionFile);
@@ -1294,7 +1286,7 @@ export const sessionHandlers: Record<string, RpcHandler> = {
           selectedText,
         }),
       );
-      await refreshAllSessionLists(ws); // Sidebar project tree refresh, same as branch_session
+      await refreshAllSessionLists(ws);
     } catch (err) {
       ws.send(JSON.stringify({ type: "session_forked", sessionId: msg.sessionId, ok: false, error: String(err) }));
     }

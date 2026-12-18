@@ -1,7 +1,5 @@
-// Drag handle between two Git-page panes. Three separators exist: the
-// commit-detail column width (x, measured from the right edge), the
-// graph/branch split in the center column (y) and the commit-info/files split in
-// the detail column (y).
+// Drag handle between two Git-page panes (x: the commit-detail column width
+// measured from the right edge, y: the two vertical splits).
 //
 // The drag writes a CSS variable straight onto the `.gp-body` host instead of
 // going through React state: the page renders a multi-thousand-row branch tree,

@@ -1,4 +1,3 @@
-/* ---- extension center (pg-extensions) ---- */
 /* Both halves wrap: the scope pill half and the action half (toggle + refresh + 240px search)
    each move onto their own line in a narrow content column instead of overrunning the page. */
 .ext-bar-primary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }

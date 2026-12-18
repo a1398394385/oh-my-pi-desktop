@@ -30,7 +30,7 @@ export default function TtsrRow({ item }: { item: TtsrItem }) {
       {/* Body stays mounted while closing (gated on expanded alone) so useLift can animate its height before the commit unmounts it */}
       {(item.expanded || closing) && (
         <div ref={liftRef} className="think-body kids-in">
-          <div className="think-scroll">{body}</div>
+          <div className="think-content">{body}</div>
         </div>
       )}
     </>

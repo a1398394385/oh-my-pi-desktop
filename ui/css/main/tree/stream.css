@@ -1,6 +1,6 @@
 /* ── session tree (message-area waterfall: MainSessionTree / SessionTreeStream)────────────────
    the session tree page moved into the middle-column message area (Chat.tsx mainViewMode==="tree"), relocated from main-right.css. */
-/* row text: single-line truncation; role coloring (token semantics aligned with the chat area's user/assistant/tool hierarchy) */
+/* role colors reuse the chat area's user/assistant/tool token semantics */
 .st-user { color: var(--accent); }
 
 .st-asst { color: var(--green); }
@@ -9,8 +9,6 @@
 
 .st-sys { color: var(--faint); font-size: var(--ui-fs-xs); }
 
-/* active path (root -> current leaf) marker: accent dot + brighter text */
-/* current-leaf badge + time: pinned right column, unaffected by text truncation */
 .st-confirm-text {
   max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -34,7 +32,7 @@
 
 .stream-node-item {
   position: relative;
-  margin-bottom: 10px; /* spacing +2px (8px -> 10px) */
+  margin-bottom: 10px;
   padding-left: 64px;
   z-index: 2;
 }
@@ -43,7 +41,6 @@
   margin-bottom: 0;
 }
 
-/* hover jump button left of the vertical line */
 .node-jump-btn {
   position: absolute;
   left: 4px;

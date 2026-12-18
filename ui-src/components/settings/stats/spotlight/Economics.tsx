@@ -10,7 +10,6 @@ import type { SpotlightCutEconomics, SpotlightDashboardStats } from "../types";
 import { Card, type Column, EmptyState, Stat, StatGrid, Table } from "../ui";
 import { foldTools, formatSignedCost, OTHER_TOOLS, toolIcon, toolsBySaving } from "./meta";
 
-/** The folded tools' cells summed into one `other` cell. */
 function otherCell(cells: readonly SpotlightCutEconomics[]): SpotlightCutEconomics | undefined {
   if (cells.length === 0) return undefined;
   const sum: SpotlightCutEconomics = {

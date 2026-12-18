@@ -50,16 +50,11 @@
 .hub-stat-v.hub-cost { color: var(--statusLineCost, var(--accent)); }
 .hub-usage.hub-usage-compact { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-
-/* Roster rows */
 .hub-list { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; container-type: inline-size; container-name: hub-roster; }
 
 /* Right-sidebar deck header: the aggregate line sits on its own plate above the roster, and
    the status pills follow on a second row (the middle card keeps both inside its topbar). */
 .hub-pulse { flex: none; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); }
-
-/* Five stats read as a row of fields, not a sentence: the shared 2.5px gap is an Agent-Hub
-   line-wrap gap and reads as one word here. */
 
 .hub-filter { flex: none; padding: 8px 12px; }
 
@@ -69,9 +64,8 @@
 
 .hub-filter .al-filters.hub-tabs .al-pill { flex: 1 1 0; min-width: 0; justify-content: center; gap: 4px; font-size: var(--ui-fs-sm); padding-inline: 2px; overflow: hidden; }
 
-/* Agent Hub page card (full-page roster): a 4-row grid — status/title × tokens, task ×
-   cost, task × req/tools, model × "age 运行了 duration". Deliberately NOT ported: the
-   selected card's left accent bar. */
+/* Agent Hub page card (full-page roster). Deliberately NOT ported from the studio deck:
+   the selected card's left accent bar. */
 .hub-card {
   position: relative;
   display: grid;

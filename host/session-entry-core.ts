@@ -36,7 +36,7 @@ import { handleVoiceEvent } from "./voice.ts";
 import { createBgJobsRefresh } from "./async-jobs.ts";
 import { maybeRefreshSessionTitle, syncBranchTitle } from "./titles.ts";
 import { hostI18n } from "./i18n/host.ts";
-import { compactSessionWithAcp, type AcpRuntimeState } from "./acp-fallback.ts";
+import { compactSessionWithAcc, type AccRuntimeState } from "./acc-fallback.ts";
 import { safeStderr } from "./stderr.ts";
 import { getExtensionUISelectOptionLabel, type ExtensionFormDialogResult, type ExtensionUIContext, type ExtensionUIDialogOptions, type ExtensionUISelectItem } from "@oh-my-pi/pi-coding-agent/extensibility/extensions";
 import { parseHtmlForm } from "@oh-my-pi/pi-tui/html-form/parse";
@@ -124,7 +124,6 @@ function subscribeEntryCore(sessionId: string, entry: PoolEntry, eventBus: unkno
   const deltas = createDeltaCoalescer((p) => bus.send(JSON.stringify(stampEvent({ type: "event", sessionId, ...p }))));
   const unsubSession = entry.session.subscribe((ev) => {
     if (ev.type === "tool_execution_start") rememberToolCall(sessionId, { toolName: ev.toolName, params: ev.args });
-    // Stash the ask tool's `i` intent; attached to the formDialog frame on push
     if (ev.type === "tool_execution_start" && ev.toolName === "ask" && typeof ev.intent === "string" && ev.intent.trim()) {
       askIntent = ev.intent.trim();
     }
@@ -157,7 +156,6 @@ function subscribeEntryCore(sessionId: string, entry: PoolEntry, eventBus: unkno
       const primary = entry.uiSockets.values().next().value;
       if (primary) dispatchFromToolEnd(primary, sessionId, entry, ev.toolName, ev.result);
     }
-    // Push context usage live on key execution events, updating the frontend's context-size ring
     if (ev.type === "message_end" || ev.type === "tool_execution_end") {
       for (const w of entry.uiSockets) pushContext(w, sessionId, entry);
     }
@@ -360,7 +358,7 @@ function subscribeEntryCore(sessionId: string, entry: PoolEntry, eventBus: unkno
     rerenderMessage: (timestamp: number) => rerenderAssistantMessage(entry, sessionId, timestamp),
     getLinkClicksAvailable: () => true,
     // (18.20) The ask tool's HTML form. The base hands us the model's markup; we
-    // parse it with the same pi-tui parser the TUI and ACP hosts use, so the card
+    // parse it with the same pi-tui parser the TUI and ACC hosts use, so the card
     // draws one form and submits every answer at once. Submission answers with
     // answer = JSON.stringify({kind:"submit", data}); a deadline submits the
     // form's own defaults (hidden inputs, preselected options, prefilled text).
@@ -392,7 +390,7 @@ function subscribeEntryCore(sessionId: string, entry: PoolEntry, eventBus: unkno
     },
   } as ExtensionUIContext;
   entry.sessionResult.setToolUIContext(uiCtx, true);
-  // The crucial step (same as ACP, acp-agent.ts:2631): runner.hasUI() checks
+  // The crucial step (same as ACC, acc-agent.ts:2631): runner.hasUI() checks
   // the uiContext injected via initialize; calling only setToolUIContext is
   // not enough — the approval gate would fail closed with "no interactive
   // UI".
@@ -457,7 +455,7 @@ function subscribeEntryCore(sessionId: string, entry: PoolEntry, eventBus: unkno
       getContextUsage: () => entry.session.getContextUsage(),
       getSystemPrompt: () => entry.session.systemPrompt,
       compact: async () => {
-        await compactSessionWithAcp(entry.acpRuntime as AcpRuntimeState | undefined, entry.session);
+        await compactSessionWithAcc(entry.accRuntime as AccRuntimeState | undefined, entry.session);
       },
       // ctx.sessionModes: runner.initialize assigns this unconditionally, so extensions would
       // see undefined without it.
@@ -469,9 +467,9 @@ function subscribeEntryCore(sessionId: string, entry: PoolEntry, eventBus: unkno
   );
 
   // Session-start dispatch for extension observers: embedded hosts must emit
-  // it themselves (TUI: extension-ui-controller / runtime-init.ts:212; ACP:
-  // acp-agent.ts:2644). The desktop originally called initialize only — the
-  // ACP precedent minus its trailing emit — so extensions keyed on
+  // it themselves (TUI: extension-ui-controller / runtime-init.ts:212; ACC:
+  // acc-agent.ts:2644). The desktop originally called initialize only — the
+  // ACC precedent minus its trailing emit — so extensions keyed on
   // session_start (keepalive's probe-config load) never initialized and kept
   // their default empty-target config forever. Guarded: attachEntry re-runs on
   // pool reuse / frontend reload, and a repeat session_start resets extension

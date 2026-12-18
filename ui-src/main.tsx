@@ -62,8 +62,8 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Global shortcuts (registry in ui-src/keys.js; keys bound inside components
-// are not re-mounted here)
+// Global shortcuts (registry in ui-src/keys.ts; keys bound inside components
+// are registered there for display only, never re-bound here)
 initKeys();
 
 // Native menu action -> dispatch to existing capabilities (src-tauri menu item
@@ -166,7 +166,6 @@ if (new URLSearchParams(location.search).has("preview")) {
     openSessions: new Map(st.openSessions).set("/preview", {
       sessionId: "preview",
       cwd: "/preview",
-      // ?gallery=1 renders one real captured row per tool instead of the hand-written samples
       items: gallery ? [...gallery, ...pathSamples] : [
         { role: "user", text: "把主题色改成蓝色" },
         { role: "assistant", text: "先读一下样式文件。" },
@@ -203,7 +202,7 @@ if (new URLSearchParams(location.search).has("preview")) {
             ["CoreFixtureTypes", "核对 core 的 fixture 类型出口并逐文件比对引用方，确认 CatalogTests 范围外没有遗漏的 re-export，最后排除掉 agent-engine-disclosure-e2e 的 5 个夹带引用", "completed", { total: 34_330 }, 0.0067, 45, 453_000, 71_000, false, 900_000, "已完成：fixture 类型出口核对完毕，CatalogTests 范围已排除，无类型回归。", null],
             ["CoreCatalogTests", "只改 core/src/__tests__/agent-engine 的类型引用", "completed", { total: 30_520 }, 0.0059, 40, 403_000, 54_000, false, 600_000, "已完成：agent-engine 的类型引用迁移完成，测试全绿。", "CoreFixtureTypes"],
             ["ConsumerCutover", "把消费端调用点迁到新 dispatch 端口", "failed", { total: 25_940 }, 0.005, 34, 342_000, 88_000, false, 420_000, null, null],
-            ["PatchQueue", "收口 acp 投影的补丁队列，逐条校验几何护栏", "running", { total: 29_835 }, 0.0058, 39, 394_000, 112_000, true, 394_000, null, null],
+            ["PatchQueue", "收口 acc 投影的补丁队列，逐条校验几何护栏", "running", { total: 29_835 }, 0.0058, 39, 394_000, 112_000, true, 394_000, null, null],
           ] as const
         ).map(([name, description, status, tokens, cost, toolCount, durationMs, contextTokens, streaming, agoMs, result, parent]) => [
           name,
@@ -230,7 +229,7 @@ if (new URLSearchParams(location.search).has("preview")) {
               contextTokens,
               contextWindow: 128_000,
               completionPercent: streaming ? 42 : undefined,
-              currentToolIntent: streaming ? "收口 acp 投影" : undefined,
+              currentToolIntent: streaming ? "收口 acc 投影" : undefined,
             },
           },
         ]),

@@ -16,9 +16,9 @@ import { mcpToolServer } from "./mcp-owners.ts";
 import { rewriteXdevMountNoticeToast } from "./xdev-mount-notice.ts";
 import { trackRunToolStart, trackRunToolEnd } from "./run-changes.ts";
 
-// Compat regex for journals written by the retired ACP nudge prototype: old
+// Compat regex for journals written by the retired ACC nudge prototype: old
 // sessions carry <dcp-message-id>mNNNNN</dcp-message-id> tags that UI
-// rendering must still strip (kept verbatim from acp-context.ts).
+// rendering must still strip (kept verbatim from acc-context.ts).
 const REF_TAG_RE = /<dcp-message-id>m\d{1,5}<\/dcp-message-id>\n?/g;
 
 // `out://` mid-call replies (base eval/bash details.replies): each tool update repeats
@@ -133,7 +133,7 @@ function streamedEditPreview(ev: { toolCallId?: unknown; toolName?: unknown; upd
   };
 }
 
-// Strip the <dcp-message-id> tags injected/replayed by ACP: disk keeps the
+// Strip the <dcp-message-id> tags injected/replayed by ACC: disk keeps the
 // original text (historical fact); scrub uniformly before pushing to the UI.
 // Brief flashes during live text_delta streaming are handled by the frontend
 // render layer (AssistantMsg).
@@ -162,7 +162,7 @@ export function isJunkPlaceholderText(text?: string | null): boolean {
   return t === "" || t === "." || t === "。" || t === "·" || t === "•";
 }
 
-// user message content (string or blocks) → plain text, same extraction scope as the base's branch()
+// Extraction scope must match the base's branch(): backfill aligns entries by exact text equality
 function userEntryText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
@@ -319,7 +319,7 @@ function uiToolPayload(item: TranscriptItem): Extract<UiEvent, { kind: "tool" }>
   return { kind: "tool", name: item.name ?? item.text, toolCallId: item.toolCallId, args: item.args, files: item.files, intent: item.intent };
 }
 
-// Sum the token usage of all assistant messages of this run (agent_end.messages only contains what this run added, not the loaded history)
+// agent_end.messages carries only what this run added, never the loaded history
 function sumRunUsage(messages: any[]): TurnUsage | null {
   let out: TurnUsage | null = null;
   for (const m of messages ?? []) {
@@ -423,7 +423,6 @@ export function translateEvent(ev: any, entry: PoolEntry): UiEvent | null {
     }
     case "message_update": {
       const ame = ev.assistantMessageEvent;
-      // A `write` call's body streams as its arguments arrive; the card grows with the file.
       if (ame?.type === "toolcall_start" || ame?.type === "toolcall_delta") return streamedWriteBody(ame, entry);
       if (ame?.type === "text_delta") {
         entry.assistantDraft += ame.delta;
@@ -466,8 +465,6 @@ export function translateEvent(ev: any, entry: PoolEntry): UiEvent | null {
       }
       return null;
     }
-    // Streamed edit diff (native preview pump): the card grows line by line while the
-    // model is still emitting the call's arguments.
     case "tool_stream_update":
       return streamedEditPreview(ev);
     case "tool_execution_start": {

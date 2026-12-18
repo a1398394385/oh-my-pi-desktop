@@ -39,7 +39,7 @@ const BUBBLE_LANES = [5, 11, 17];
 // not overlap vertically, but any bigger speed delta makes them line up over
 // time, which reads as uneven spacing.
 const BUBBLE_LANE_DUR = [4.9, 5.0, 5.1];
-const BUBBLE_PER_LANE = BUBBLE_COUNT / BUBBLE_LANES.length; // slots per lane
+const BUBBLE_PER_LANE = BUBBLE_COUNT / BUBBLE_LANES.length;
 const HOVER_INTENT_MS = 180; // pointer cutting down to the model rows must not flash the flyout
 const LEAVE_GRACE_MS = 150; // union-leave grace, same as the old flyout close
 
@@ -280,7 +280,7 @@ export default function ModelMenu({ btnRef, composerRef, onClose }: ModelMenuPro
       Array.from({ length: BUBBLE_COUNT }, (_, i) => {
         const laneIdx = i % BUBBLE_LANES.length;
         const lane = BUBBLE_LANES[laneIdx];
-        const dur = BUBBLE_LANE_DUR[laneIdx]; // 4.8 / 5.0 / 5.2s per pass
+        const dur = BUBBLE_LANE_DUR[laneIdx]; // 4.9 / 5.0 / 5.1s per pass
         const slot = Math.floor(i / BUBBLE_LANES.length); // 0..BUBBLE_PER_LANE-1
         // Small jitter keeps the grid from reading as a machine; it stays far
         // below the 1/BUBBLE_COUNT slot width, so lane-mates keep their gap

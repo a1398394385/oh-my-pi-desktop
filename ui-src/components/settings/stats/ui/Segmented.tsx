@@ -23,8 +23,7 @@ export function Segmented<T extends string>({
 }: SegmentedProps<T>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
-  // The capsule highlights the hovered option (preview) or, when not hovering,
-  // the selected one. Nothing is highlighted by default beyond the selection.
+  // The capsule previews the hovered option and falls back to the selection.
   const [hover, setHover] = useState<T | null>(null);
   const thumbValue = hover ?? value;
 

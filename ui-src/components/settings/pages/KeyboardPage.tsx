@@ -1,10 +1,10 @@
-// Settings page: keyboard shortcuts (pg-keyboard). Entries come from the ui-src/keys.js
+// Settings page: keyboard shortcuts (pg-keyboard). Entries come from the ui-src/keys.ts
 // registry — display and binding share one source; keys align with the omp CLI (keys bound
 // inside components are also registered there; this page is read-only).
 import { useTranslation } from "react-i18next";
 import { SHORTCUT_GROUPS } from "../../../keys";
 
-// Entry shape of the keys.js registry (untyped; narrowed by literal)
+// Entry shape of the keys.ts registry (untyped; narrowed by literal)
 interface ShortcutItem {
   keys: string[]; // keycap display
   label: string;

@@ -1,6 +1,5 @@
 // Git page header row, rendered inside the center topbar (MainHeader) instead of the
-// page's own bar: the workspace switcher (the checkout the page reads) and the repo
-// root path. The page publishes what this needs (gitPageHead) and asks for a re-read
+// page's own bar. The page publishes what this needs (gitPageHead) and asks for a re-read
 // through the reload signal, so opening the switcher still sees a worktree created
 // after the page loaded.
 import { useEffect, useRef, useState } from "react";

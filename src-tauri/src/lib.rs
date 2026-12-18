@@ -28,16 +28,16 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
 use tauri::Manager;
 use tauri_plugin_window_state::{Builder as WindowStateBuilder, StateFlags};
 
-// System-audio spectrum capture for the message-rail music effect. The real
-// module is WASAPI loopback on Windows and ScreenCaptureKit on macOS; other
-// platforms compile same-named command stubs so the single generate_handler!
-// list below holds everywhere, without pulling the platform SDK crates in.
 // System font-family enumeration for the settings terminal-font picker
 // (Windows GDI / macOS CoreText; other platforms return an empty list).
 mod fonts;
 mod notify;
 mod permissions;
 mod update;
+// System-audio spectrum capture for the message-rail music effect. The real
+// module is WASAPI loopback on Windows and ScreenCaptureKit on macOS; other
+// platforms compile same-named command stubs so the single generate_handler!
+// list below holds everywhere, without pulling the platform SDK crates in.
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod audio;
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -663,16 +663,6 @@ fn set_traffic_light_y(_y: f64) -> Result<(), String> {
     Ok(())
 }
 
-/// Builds the native app menu bar (macOS).
-/// Anti-double-trigger constraint: no "app action" item (new session/settings/
-/// zoom/theme/sidebar) ever binds an accelerator — the frontend shell.js already
-/// handles ⌘N/⌘,/⌘±⌘0 etc. via JS keydown, and a menu accelerator would stack
-/// into a double trigger; menu clicks uniformly emit "menu-action" and are
-/// handled by the frontend.
-/// PredefinedMenuItems (copy/paste etc.) go through the system responder chain
-/// with their own system shortcuts and are unaffected; the edit menu must also
-/// exist — without a menu bar, macOS WKWebView text-edit shortcuts like
-/// ⌘C/⌘V/⌘Z behave incompletely, which this incidentally fixes for real.
 /// Locale-dependent labels for the native menu bar. Menu item ids stay fixed —
 /// the frontend "menu-action" dispatch depends on them, only labels change.
 #[cfg(target_os = "macos")]
@@ -724,10 +714,19 @@ fn menu_labels(lang: &str) -> MenuLabels {
     }
 }
 
+/// Builds the native app menu bar (macOS).
+/// Anti-double-trigger constraint: no "app action" item (new session/settings/
+/// zoom/theme/sidebar) ever binds an accelerator — the frontend shell.js already
+/// handles ⌘N/⌘,/⌘±⌘0 etc. via JS keydown, and a menu accelerator would stack
+/// into a double trigger; menu clicks uniformly emit "menu-action" and are
+/// handled by the frontend.
+/// PredefinedMenuItems (copy/paste etc.) go through the system responder chain
+/// with their own system shortcuts and are unaffected; the edit menu must also
+/// exist — without a menu bar, macOS WKWebView text-edit shortcuts like
+/// ⌘C/⌘V/⌘Z behave incompletely, which this incidentally fixes for real.
 #[cfg(target_os = "macos")]
 fn build_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
     let l = menu_labels(lang);
-    // App menu (first macOS menu): About / Services / Hide / Quit
     let app_menu = Submenu::with_items(
         app,
         "OMP Desktop",
@@ -745,7 +744,6 @@ fn build_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         ],
     )?;
 
-    // File menu: app actions, no accelerators
     let file_menu = Submenu::with_items(
         app,
         l.file,
@@ -756,7 +754,6 @@ fn build_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         ],
     )?;
 
-    // Edit menu: all predefined items, through the system responder chain
     let edit_menu = Submenu::with_items(
         app,
         l.edit,
@@ -772,7 +769,6 @@ fn build_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         ],
     )?;
 
-    // View menu: all app actions, no accelerators
     let view_menu = Submenu::with_items(
         app,
         l.view,
@@ -787,7 +783,6 @@ fn build_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         ],
     )?;
 
-    // Window menu: predefined items
     let window_menu = Submenu::with_items(
         app,
         l.window,
@@ -827,7 +822,7 @@ fn tray_labels(lang: &str) -> (String, String) {
     }
 }
 
-/// Build the locale-dependent tray menu (show / quit items).
+/// Build the locale-dependent tray menu.
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 fn tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let (show_label, quit_label) = tray_labels(lang);
@@ -921,9 +916,6 @@ fn set_menu_language(app: tauri::AppHandle, lang: String) -> Result<(), String> 
     Ok(())
 }
 
-/// Tauri shell: only owns windows, spawning/reaping the Bun host process, and
-/// relaying the host WS address to the frontend.
-/// All business logic lives in the Bun host process (host/host.ts, in-repo omp SDK).
 pub fn run() {
     // Release builds must not be externally attachable. WebView2 appends
     // WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS after the shell's own browser args,

@@ -2,7 +2,7 @@
 // collab_join (join via link), collab_leave, collab_state (read/push current
 // role+participants). Adapts the base SDK collab transports (CollabHost /
 // CollabGuestLink) to the desktop session pool: one runtime per pooled session
-// in #collabRuntimes, each wrapping the session in an InteractiveModeContext
+// in collabRuntimes, each wrapping the session in an InteractiveModeContext
 // stub — the seam the TUI normally fills (same approach as the fork's
 // RpcCollabController, hardened with the seams 18.12.5's guest path touches).
 // Frame contract: every op replies with a collab_state frame (state + optional

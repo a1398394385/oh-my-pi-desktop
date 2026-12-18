@@ -74,7 +74,6 @@ export const DEFAULT_PROBE_CONFIG: Readonly<ProbeConfig> = Object.freeze({
   // TTL runs longer than the ~5 min nominal one, so 8 min keeps real margin,
   // while a longer heartbeat (10 min) starts missing the expired entry. Every
   // probe is billed at cache-read rates (~10x cheaper than a cold read). If
-  // probe is billed at cache-read rates (~10x cheaper than a cold read). If
   // the cache still expires (e.g. server-side eviction), the probe misses once
   // at full price and the default miss=1 stops probing immediately.
   intervalMs: 8 * 60_000,
@@ -314,7 +313,7 @@ export function writeKeepaliveConfig(patch: Record<string, unknown>): ProbeConfi
   const next: Record<string, unknown> = { ...readSection() };
   if (patch.mode === "smart" || patch.mode === "default") next.mode = patch.mode;
   if (Array.isArray(patch.targets)) {
-    // Filter items to non-empty strings then dedupe (keepalive model pill add/remove goes through the same path)
+    // keepalive model pill add/remove goes through the same path
     next.targets = [...new Set(patch.targets.filter((v): v is string => typeof v === "string" && v.trim() !== "").map((v) => v.trim()))];
   }
   if (typeof patch.probeDuringApproval === "boolean") next.probeDuringApproval = patch.probeDuringApproval;

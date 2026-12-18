@@ -1,4 +1,4 @@
-/* ── Code block and Git Diff isolation: immune to the global UI font/size, locked to monospace and the code font size ── */
+/* Code block and Git Diff isolation: immune to the global UI font/size, locked to monospace and the code font size */
 code,
 pre,
 kbd,

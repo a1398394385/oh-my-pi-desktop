@@ -1,5 +1,4 @@
 /* ---------- File view (entered via read-row / file-tree click) ---------- */
-/* file tree (empty state) row */
 .ft-caret { flex: none; display: inline-flex; align-items: center; width: 12px; color: var(--faint); }
 
 .ft-caret svg { transition: transform var(--dur-sheet) var(--swift); }
@@ -8,7 +7,6 @@
 
 .ft-file-ic { width: auto; }
 
-/* path breadcrumb: in-project "project name > relative segments" / full path outside projects, caret icons between segments, single-line truncation */
 /* file body: no card base/border (the VSCode editor area is the panel itself, no nested box),
    the line-number gutter carries its own left padding; side breathing room comes from #rightBody's global inset */
 .fv-ln {

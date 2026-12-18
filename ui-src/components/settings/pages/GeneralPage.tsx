@@ -19,7 +19,6 @@ import type { DesktopEnv } from "../../../types/frames";
 // Native names for the language badge and picker labels (never translated)
 const LANG_NATIVE: Record<AppLang, string> = { "zh-CN": "简体中文", en: "English" };
 
-// ---------- Terminal font picker: .sel trigger + filtered, self-previewing menu ----------
 // The family list comes from the Tauri `list_font_families` command (system
 // enumeration, cached at module level — it cannot change within a run). When
 // the command is unavailable (browser preview) or fails, the picker swaps
@@ -105,7 +104,6 @@ function FontPicker({ value, onPick, fallback }: { value: string; onPick: (v: st
   );
 }
 
-// ---------- App update row (check / download / restart) ----------
 // Backed by the Rust `update_check` / `update_install` / `update_relaunch` commands
 // (src-tauri/src/update.rs) rather than the updater plugin's JS API: this frontend
 // runs on the withGlobalTauri globals and does not bundle @tauri-apps/*, and the
@@ -268,7 +266,6 @@ function UpdateRow() {
   );
 }
 
-// ---------- macOS system permissions card ----------
 // Status comes from the Rust `system_permission_status` command (prompt-free
 // TCC preflights); each row's button jumps to the matching System Settings
 // pane via `open_permission_setting`. Granted rows swap the button for a
@@ -339,19 +336,18 @@ function PermissionsCard() {
 }
 
 export default function GeneralPage() {
-  const hs = useAppStore((s) => s.hostSettings); // selector subscription refreshes on replies
+  const hs = useAppStore((s) => s.hostSettings);
   const { t } = useTranslation();
   const lang = useAppStore((s) => s.uiPrefs.lang);
-  const env: DesktopEnv = hs?.desktopEnv ?? { httpProxy: "", noProxy: "", caCerts: "" }; // fallback before the first frame, same as the old {} semantics
+  const env: DesktopEnv = hs?.desktopEnv ?? { httpProxy: "", noProxy: "", caCerts: "" }; // fallback before the first frame
 
-  // ---------- Local form state ----------
   const proxyRef = useRef<HTMLInputElement>(null);
   const noProxyRef = useRef<HTMLInputElement>(null);
   const caRef = useRef<HTMLInputElement>(null);
   const [proxy, setProxy] = useState(env.httpProxy || "");
   const [noProxy, setNoProxy] = useState(env.noProxy || "");
   const [ca, setCa] = useState(env.caCerts || "");
-  // Refill after the host settings reply (never disturb focused inputs; the fill guard of the old applyHostSettings)
+  // Refill after the host settings reply (never disturb focused inputs)
   useEffect(() => {
     const e2: DesktopEnv = hs?.desktopEnv ?? { httpProxy: "", noProxy: "", caCerts: "" };
     if (document.activeElement !== proxyRef.current) setProxy(e2.httpProxy || "");
@@ -369,7 +365,6 @@ export default function GeneralPage() {
   );
   const termFontRef = useRef<HTMLInputElement>(null);
 
-  // ---------- Interaction ----------
   const switchProfile = (name: string) => {
     const target = String(name || "").trim();
     if (!target) return;
@@ -439,13 +434,13 @@ export default function GeneralPage() {
       console.warn("set_menu_language:", err),
     );
   };
-  // Network trio: send the whole desktopEnv package (old saveDesktopField semantics)
+  // Network trio: the host rewrites the whole desktopEnv file, so every field must ride
+  // along — an omitted one would be written as "".
   const saveEnv = (field: string, val: string) => {
     const merged = { httpProxy: proxy, noProxy: noProxy, caCerts: ca, [field]: val };
     send({ type: "set_desktop_env", ...merged });
   };
 
-  // ---------- Profile dropdown data (data contract: hostSettings.availableProfiles: string[]) ----------
   const activeProfile = hs?.activeProfile || "default";
   const profiles = Array.isArray(hs?.availableProfiles) && hs.availableProfiles.length
     ? hs.availableProfiles

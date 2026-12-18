@@ -149,7 +149,7 @@ export function StatusTabs({ s }: { s: RosterSession }) {
   );
 }
 
-// Aggregate usage over every measured subagent. The Hub page uses a compact summary; the sidebar keeps labeled cells.
+// The Hub page renders a compact summary; the sidebar keeps labeled cells.
 export function HubUsage({ s, compact = false }: { s: RosterSession; compact?: boolean }) {
   const { t } = useTranslation();
   const sig = usageSignature(s);
@@ -243,7 +243,6 @@ export function HubRow({ row, selected, onSelect, onOpen, t, minimal }: { row: R
         openSubagentSession(row.id, sub);
       }}
     >
-      {/* Top block: avatar | name / model | status / elapsed */}
       <div className="hub-top">
         {/* Color identity hashes the unique row id (display names repeat across runs). */}
         <AgentFace className="hub-avatar" avatarIndex={undefined} name={row.id} status={group} />
@@ -283,7 +282,6 @@ export function HubRow({ row, selected, onSelect, onOpen, t, minimal }: { row: R
           {sub.streaming ? currentProgress(sub) || rowTask : rowTask}
         </span>
       ) : null}
-      {/* Bottom block: the usage stats, " · "-joined as one line (tokens · cost · requests · tools). */}
       {!minimal && segs.length ? (
         <div className="hub-meta text-faint">{segs.join(" · ")}</div>
       ) : null}

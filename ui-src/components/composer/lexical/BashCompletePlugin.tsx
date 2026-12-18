@@ -95,7 +95,6 @@ export default function BashCompletePlugin({ typeaheadOpenRef, composerRef }: Pr
   const acceptRef = useRef(accept);
   acceptRef.current = accept;
 
-  // Debounced request on every editor update while in bash mode
   useEffect(
     () =>
       editor.registerUpdateListener(() => {

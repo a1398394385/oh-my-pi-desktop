@@ -1,6 +1,6 @@
-// Renders the base SDK's live JobWidgetView for a background job inside the BgCmdPage
-// expand card. The view is data only (title/headline/stage/blocks), so every block is
-// drawn with plain DOM + design tokens; no chart dependency.
+// Renders the base SDK's JobWidgetView for a background job inside the BgCmdPage expand card.
+// Blocks are plain DOM + design tokens on purpose: the view is data only (title/headline/
+// stage/blocks), so no chart dependency is needed.
 import { useTranslation } from "react-i18next";
 import type {
   JobWidgetBarsBlock,
@@ -31,7 +31,6 @@ function toneColor(tone?: string): string {
   return (tone && TONE_COLOR[tone]) || "var(--text)";
 }
 
-/** Value as a percentage of the block's domain, clamped to 0–100. */
 function scale(value: number, min: number, max: number): number {
   if (!(max > min) || !Number.isFinite(value)) return 0;
   return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));

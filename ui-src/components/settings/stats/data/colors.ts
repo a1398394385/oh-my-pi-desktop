@@ -1,7 +1,3 @@
-/**
- * Categorical series colors for charts.
- */
-
 export const SERIES_COLORS = [
   "#5ad8e6",
   "#ed4abf",

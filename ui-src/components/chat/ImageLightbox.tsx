@@ -25,7 +25,6 @@ interface ImageLightboxProps {
 /** Zoom bounds: below 1 the image shrinks below its fit size (useful for tall shots), above it grows well past the viewport. */
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 8;
-/** Wheel/key step. */
 const ZOOM_STEP = 0.25;
 /** Panning is pointless until the image overflows the viewport. */
 const PANNABLE_AT = 1.001;
@@ -113,7 +112,6 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
       onWheel={onWheel}
       data-tauri-drag-region="false"
     >
-      {/* Top action bar */}
       <div
         className="absolute top-3 right-4 flex items-center gap-2 z-10"
         onClick={(e) => e.stopPropagation()}
@@ -165,7 +163,6 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
         </button>
       </div>
 
-      {/* Switch to previous */}
       {total > 1 && (
         <button
           className="absolute left-4 top-1/2 -translate-y-1/2 icon-btn bg-black/40 hover:bg-black/70 text-white p-2.5 rounded-full transition-colors z-10"
@@ -179,7 +176,6 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
         </button>
       )}
 
-      {/* Main image body */}
       <div
         className="max-w-[92vw] max-h-[90vh] flex items-center justify-center overflow-hidden"
         onClick={(e) => e.stopPropagation()}
@@ -207,7 +203,6 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
         />
       </div>
 
-      {/* Switch to next */}
       {total > 1 && (
         <button
           className="absolute right-4 top-1/2 -translate-y-1/2 icon-btn bg-black/40 hover:bg-black/70 text-white p-2.5 rounded-full transition-colors z-10"

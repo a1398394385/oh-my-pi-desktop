@@ -17,8 +17,8 @@ html[data-code-wrap="on"] .chg-item .c-tx { white-space: pre-wrap; word-break: b
 
 .ldiff-row { display: flex; min-width: 100%; width: 100%; }
 
-/* line-number gutter: sticky-pinned left and fixed during horizontal scroll, right-aligned tabular numerals; added/removed rows match the row
-   with their gutter base (18% tint) + same-color text; context rows fall back to the base color with dimmed numbers */
+/* line-number gutter: pinned left so the numbers stay put during horizontal scroll,
+   right-aligned tabular numerals */
 .ldiff-gutter {
   position: sticky; left: 0; z-index: 1;
   width: 48px; flex: none; padding: 0 8px;
@@ -48,8 +48,6 @@ html[data-code-wrap="on"] .chg-item .c-tx { white-space: pre-wrap; word-break: b
 
 .ldiff-code { display: block; flex: 1; min-width: 0; padding: 0 12px; white-space: pre; }
 
-/* patch annotations like "\\ No newline at end of file" */
-/* ellipsis hint at the tail when the render line cap is exceeded (host's 500k truncation scenario) */
 /* settings toggles: the line-number master toggle reuses data-line-numbers; code wrap reuses data-code-wrap */
 html[data-line-numbers="off"] .ldiff-gutter { display: none; }
 

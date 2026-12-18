@@ -1,9 +1,8 @@
-// Settings page: plugins (pg-plugins).
-// Provides the plugin & extension discovery master switch, config rows (SchemaRows), and the
-// installed plugin list. Like the skills/MCP pages the list is scope-switched: the profile
-// section lists the profile plugin root's own packages, each project section lists only that
-// project's own root (resolved by the base's registry lookup) — no cross-scope inheritance,
-// and each row carries its own enable toggle writing to that scope's base-native config.
+// Settings page: plugins (pg-plugins) — discovery master switch, config rows (SchemaRows) and
+// the installed plugin list. Like the skills/MCP pages the list is scope-switched: the profile
+// section lists the profile plugin root's own packages, each project section only that project's
+// own root (resolved by the base's registry lookup) — no cross-scope inheritance, and each row's
+// enable toggle writes to that scope's base-native config.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send } from "../../../store";
@@ -15,8 +14,8 @@ import { useExtSources } from "../ExtSourceTag";
 import { PAGE_PLACEMENT } from "../placement";
 import type { PluginAssetItem, PluginAssetsPayload, PluginContents } from "../../../types/frames";
 
-// Content groups rendered inside an expanded plugin row, in display order, each mapped
-// to the extensions-center kind label (settingsPage.ext.kind*)
+// Content groups shown inside an expanded plugin row; array order is the display order, and each
+// entry maps to the extensions-center kind label (settingsPage.ext.kind*)
 const CONTENT_GROUPS: { kind: keyof PluginContents; labelKey: string }[] = [
   { kind: "extensions", labelKey: "settingsPage.ext.kindModule" },
   { kind: "tools", labelKey: "settingsPage.ext.kindTool" },
@@ -41,9 +40,9 @@ export default function PluginsPage() {
 
   const [scope, setScope] = useState("profile"); // "profile" / "project:<cwd>"
   const [spin, setSpin] = useState(false);
-  const [openKey, setOpenKey] = useState<string | null>(null); // expanded plugin row (path)
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const [installOpen, setInstallOpen] = useState(false);
-  const [spec, setSpec] = useState(""); // plugin spec being installed (npm / git / local path)
+  const [spec, setSpec] = useState("");
   const pluginInstall = useAppStore((s) => s.pluginInstall);
   const installing = pluginInstall?.status === "running";
 

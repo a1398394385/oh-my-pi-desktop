@@ -5,7 +5,7 @@
 // pool-reuse / disk-rebuild emit sites). Split out of session-lifecycle.ts
 // (A12, pure relocation).
 import { sessions, stampEvent, type PoolEntry } from "./state.ts";
-import { ACP_SUMMARY_CUSTOM_TYPE } from "./acp-persist.ts";
+import { ACC_SUMMARY_CUSTOM_TYPE } from "./acc-persist.ts";
 
 /** Goal state frame: shown in the session state card's goal area (pushes null when there is no goal; the frontend hides the separator too). */
 export function pushGoal(sessionId: string) {
@@ -81,7 +81,7 @@ export function pushContext(ws: any, sessionId: string, entry: PoolEntry) {
 // only after cacheRead climbs back to the peak, and while broken let the peak
 // follow a shrinking baseline so a later break still registers.
 //
-// A context compaction (base compaction entry or ACP compaction block) rewrites
+// A context compaction (base compaction entry or ACC compaction block) rewrites
 // the request prefix on purpose, so the low cacheRead of the next billed turn
 // is an expected consequence, not a lost prefix: the drop is folded into the
 // compaction counter instead of the break count.
@@ -97,9 +97,9 @@ interface StatsScanEntry {
   };
 }
 
-/** Base compaction entry (manual /compact, /handoff, plan approval, auto-compaction) or an ACP compaction block. */
+/** Base compaction entry (manual /compact, /handoff, plan approval, auto-compaction) or an ACC compaction block. */
 function isCompactionEntry(item: { type?: string; customType?: string }): boolean {
-  return item.type === "compaction" || (item.type === "custom" && item.customType === ACP_SUMMARY_CUSTOM_TYPE);
+  return item.type === "compaction" || (item.type === "custom" && item.customType === ACC_SUMMARY_CUSTOM_TYPE);
 }
 
 /** Context compactions this session ran (both chains), counted separately from cache breaks. */

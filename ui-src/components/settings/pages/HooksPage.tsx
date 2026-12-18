@@ -1,12 +1,7 @@
-// Settings page: hooks (pg-hooks).
-// Master switch (hooks.enabled controls disableExtensionDiscovery) + runtime config rows
-// (SchemaRows) + the discovered hook list, over the shared .mcp-form-* field language:
-// - scope capsule filters the list and targets new hooks (profile / project .omp)
-// - "new hook" / a row click open the page-level editor window (.set-edit-*), which replaces
-//   the whole page body: create asks for the event (tool_call/tool_result with a matcher tool,
-//   empty = "*", or a session lifecycle event) and the host writes hooks/<phase>/<tool|event>.ts
-//   from an event-aware template, with the scope capsule at the card's top-right (same layout
-//   idea as ZCode's hook form); edit reads the hook file on mount and writes it back on save
+// Settings page: hooks (pg-hooks) — master switch, runtime config rows (SchemaRows), and the
+// discovered hook list. Create asks for the event (tool_call / tool_result with a matcher tool,
+// empty = "*", or a session lifecycle event); the host writes hooks/<phase>/<tool|event>.ts
+// from an event-aware template, and edit reads the file on mount, writing it back on save.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send, toast } from "../../../store";
@@ -36,7 +31,6 @@ const isToolEvent = (e: string) => e === "tool_call" || e === "tool_result";
 const rowEvent = (h: HookAssetItem): HookEvent =>
   (h.event as HookEvent) || (h.phase === "pre" ? "tool_call" : "tool_result");
 
-// Hook file editor: reads the file on mount, writes it back and closes on the saved reply.
 function HookEditor({ hook, onClose }: { hook: HookAssetItem; onClose: () => void }) {
   const { t } = useTranslation();
   const file = useAppStore((s) => s.assetFile);
@@ -48,7 +42,6 @@ function HookEditor({ hook, onClose }: { hook: HookAssetItem; onClose: () => voi
   const lastSaved = useRef(useAppStore.getState().assetSaved?.at ?? 0);
   const lastErr = useRef(useAppStore.getState().assetErr?.at ?? 0);
 
-  // Mount = read this hook's file
   useEffect(() => {
     send({ type: "asset_file_read", kind: "hook", path: hook.path });
   }, [hook.path]);
@@ -117,8 +110,7 @@ function HookEditor({ hook, onClose }: { hook: HookAssetItem; onClose: () => voi
   );
 }
 
-// Scope dropdown shared by the discovered-list bar and the create form (profile pinned
-// first + workspace projects), so both stay on the same scope key.
+// Shared by the discovered-list bar and the create form so both stay on the same scope key.
 function HookScopeSel({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const { t } = useTranslation();
   const allProjects = useAppStore((s) => s.allProjects);
@@ -135,7 +127,6 @@ function HookScopeSel({ value, onChange }: { value: string; onChange: (id: strin
   );
 }
 
-// Create form: event dropdown + matcher tool + scope capsule (ZCode hook-form layout).
 // The host writes the template file and replies with an asset_file frame, whose arrival
 // closes the form (the list refresh brings the new row).
 function HookNewForm({ scope, onScopeChange, onClose }: {
@@ -149,7 +140,7 @@ function HookNewForm({ scope, onScopeChange, onClose }: {
   const [event, setEvent] = useState<HookEvent>("tool_call");
   const [tool, setTool] = useState("");
   const [status, setStatus] = useState("");
-  const pending = useRef(false); // a create request is in flight
+  const pending = useRef(false);
   const lastErr = useRef(useAppStore.getState().assetErr?.at ?? 0);
 
   useEffect(() => {
@@ -251,8 +242,7 @@ export default function HooksPage() {
   const pluginHooks = agentAssets?.pluginHooks ?? [];
 
   const [spin, setSpin] = useState(false);
-  const [scope, setScope] = useState("profile"); // current scope key ("profile" | "project:<cwd>")
-  // Open editor window (replaces the page body): "new" or the hook being edited; null = list
+  const [scope, setScope] = useState("profile");
   const [edit, setEdit] = useState<{ mode: "new" } | { mode: "edit"; hook: HookAssetItem } | null>(null);
 
   const known = typeof hostSettings?.hooksEnabled === "boolean";
@@ -290,7 +280,6 @@ export default function HooksPage() {
   // Hooks dir of the current scope, derived from any member row's path (empty before the first scan lands)
   const scopeDir = scopedHooks.length ? scopedHooks[0].path.replace(/\/(pre|post)\/[^/]+$/, "") : "";
 
-  // Rows and the "new hook" button lead into the page-level editor window
   if (edit) {
     return (
       <div className={edit.mode === "new" ? "set-page set-page-compact" : "set-page"} id="pg-hooks">

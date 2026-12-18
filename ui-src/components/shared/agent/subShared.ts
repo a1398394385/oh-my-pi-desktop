@@ -35,7 +35,6 @@ export function fmtClock(ts: number | undefined): string {
 export type SegT = (k: string, o?: Record<string, unknown>) => string;
 
 // Stats segments shared by the list card, the hub roster and the detail header.
-// While streaming the elapsed figure is extrapolated from registeredAt (host durationMs lags).
 // opts.model=false drops the model segment (the hub card already shows the model badge in
 // the head row, so repeating it in the metrics line is redundant).
 export function usageSegments(sub: SubagentState, t: SegT, opts?: { model?: boolean }): string[] {
@@ -55,12 +54,12 @@ export function usageSegments(sub: SubagentState, t: SegT, opts?: { model?: bool
   return segs;
 }
 
-// h:mm:ss clock for a duration, shared by the roster card's side column and the detail's tiles.
 export function clockHMS(ms: number): string {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+// While streaming the elapsed figure is extrapolated from registeredAt (host durationMs lags).
 export function timeSegments(sub: SubagentState, t: SegT, now: number): string[] {
   const segs: string[] = [];
   if (sub.registeredAt) segs.push(t("right.subStarted", { time: fmtClock(sub.registeredAt) }));
@@ -109,8 +108,8 @@ export function subStatus(sub: SubagentState): string {
   return sub.streaming ? "running" : sub.status;
 }
 
-// Sort weight + display group for a status value. Unknown values get their own group and the
-// tail order instead of being silently reported as running.
+// Unknown values get their own group and the tail order instead of being silently reported as
+// running.
 export function stInfo(status: string): { order: number; group: StGroup } {
   return ST_TABLE[status] ?? ST_UNKNOWN;
 }
@@ -129,7 +128,6 @@ export function stKeyOf(status: string): string {
   return group === "unknown" ? status : group;
 }
 
-// Label for a stKeyOf/stInfo group key: the group copy, else the key itself.
 export function stLabel(key: string, t: SegT): string {
   const copy = (ST_KEY as Record<string, string | undefined>)[key];
   return copy ? t(copy) : key;

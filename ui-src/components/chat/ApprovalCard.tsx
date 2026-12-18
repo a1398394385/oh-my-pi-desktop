@@ -20,6 +20,7 @@ import { useAppStore } from "../../store/index";
 import { isImeKey } from "../../keys";
 import Icon from "../../Icon";
 import { t } from "../../i18n";
+import { DetailCard } from "./parts";
 import type { PlanOutput } from "../../types/session";
 
 // Stable option ids sent by host-built approval frames (editor/plan variants).
@@ -74,7 +75,7 @@ interface ApprovalItem {
   checkedIndices?: readonly number[];
   markableCount?: number;
   requestId: string;
-  // Plan variant: raw plan text + title + on-disk path, rendered as a scrollable
+  // Plan variant: raw plan text + title + on-disk path, rendered as a clipped
   // body between the title and the options
   plan?: PlanOutput;
   answer?: string | null;
@@ -119,7 +120,6 @@ export default function ApprovalCard({ item }: { item: ApprovalItem }) {
   // Plan rows the operator may not pick (context nearly full).
   const disabled = new Set(item.disabledIndices ?? []);
 
-  // Write the answer back to the pending approval entry (freeze) and reply to the host
   const writeAnswer = (answer: string) => {
     useAppStore.setState((st) => {
       for (const [p, sess] of st.openSessions) {
@@ -165,7 +165,6 @@ export default function ApprovalCard({ item }: { item: ApprovalItem }) {
     });
   };
 
-  // Select and focus row i (the editable row focuses its inline input)
   const focusRow = (i: number) => {
     select(i);
     const row = listRef.current?.querySelector<HTMLElement>(`[data-idx="${i}"]`);
@@ -361,15 +360,17 @@ export default function ApprovalCard({ item }: { item: ApprovalItem }) {
           </button>
         )}
       </div>
-      <div className="approval-title">{item.title}</div>
-      {/* Plan-proposal body: the raw plan text between the title and the options.
-          Content was captured by the host before the proposal turn aborted, so it
-          is complete and independent of the local:// file handle. */}
-      {item.plan && (
-        <div className="approval-plan">
-          <pre>{item.plan.content}</pre>
-        </div>
-      )}
+      <DetailCard className="approval-details">
+        <div className="approval-title">{item.title}</div>
+        {/* Plan-proposal body: the raw plan text between the title and the options.
+            Content was captured by the host before the proposal turn aborted, so it
+            is complete and independent of the local:// file handle. */}
+        {item.plan && (
+          <div className="approval-plan">
+            <pre>{item.plan.content}</pre>
+          </div>
+        )}
+      </DetailCard>
       {/* Execution-model tier slider (plan variant): pick which configured role
           model runs the approved plan. Segments are click targets, so the hover
           highlight is an affordance here, not decoration. */}

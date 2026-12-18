@@ -1,6 +1,6 @@
-// Queued-message actions (split from store/session.ts to respect its line
-// cap): the five user-facing queue operations — drop/edit/send-now/reorder/
-// requeue — shared by UserMsg's bubble action group and QueueCard. Pure store state +
+// Queued-message actions (split from store/session.ts to respect its line cap): the five
+// user-facing queue operations — drop/edit/send-now/reorder/requeue — shared by UserMsg's
+// bubble action group and QueueCard.
 import { useAppStore } from "./index";
 import { updateSession } from "./session";
 import { restoreAnnotations } from "./annotations";
@@ -8,7 +8,7 @@ import { splitQuote } from "../lib/conversation-quote";
 import type { HostRequest } from "../types/frames";
 import type { OpenSession, SessionItem } from "../types/session";
 
-// Send helper via the ws slice (stable reference, same shape as session.ts's local send)
+// Send helper via the ws slice (stable reference for the call sites below)
 const send = (obj: HostRequest): void => {
   useAppStore.getState().send(obj);
 };
@@ -38,7 +38,8 @@ export function dropQueueMsg(s: OpenSession, item: SessionItem, index?: number):
   });
 }
 
-// Edit: put the content (images included) back into the composer (composerSetSignal is consumed by a Composer effect), then delete
+// Edit: composerSetSignal is consumed by a Composer effect, so the content (images
+// included) lands in the input rather than in this slice
 export function editQueueMsg(s: OpenSession, item: SessionItem, index?: number): void {
   const i = index ?? queueIndexOf(s.queued, item.text);
   const images = (i >= 0 ? s.queued?.[i]?.images : undefined) ?? (item.role === "user" ? item.images : undefined);

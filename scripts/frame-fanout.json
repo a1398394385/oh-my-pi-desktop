@@ -1,6 +1,7 @@
 {
   "//": "Frames that BOTH channels render (desktop + LAN remote). Adding a frame here makes scripts/check-frame-fanout.mjs reject any bare ws.send of it: use sendSessionState / pushSettings / eachUiWs / entryBus instead (BUG-100). Keep sorted.",
   "broadcast": [
+    "advisor_mode",
     "approval_mode",
     "computer_mode",
     "cycle_model",

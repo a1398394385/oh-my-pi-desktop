@@ -199,7 +199,6 @@ html[data-motion="off"] #welcomeTitle { animation: none; background-position: 15
   color: var(--text);
 }
 
-/* thinking row expand: the right-pointing chevron rotates 90° in place to point down */
 .th-more svg { transition: transform var(--dur-base) var(--swift); }
 
 .th-more.open svg { transform: rotate(90deg); }

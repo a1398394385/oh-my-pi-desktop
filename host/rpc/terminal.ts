@@ -4,10 +4,8 @@ import type { RpcHandler } from "./types";
 
 export const terminalHandlers: Record<string, RpcHandler> = {
   async terminal_create(ws, msg) {
-    // Right-panel terminal: start a real PTY (the pty-bridge subprocess of
-    // pty.ts), data frames pushed back.
-    // The id comes from the frontend (tab-level persistentKey); onData may
-    // arrive before create returns, so don't wait for the return value
+    // The id comes from the frontend (tab-level persistentKey) and is fixed
+    // before create resolves: data frames can arrive while the PTY is starting
     const id = String(msg.id ?? crypto.randomUUID());
     const cwd = String(msg.cwd ?? process.cwd()).trim() || process.cwd();
     const cols = Math.max(2, Math.min(500, Number(msg.cols) || 80));

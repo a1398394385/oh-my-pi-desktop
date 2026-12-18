@@ -1,5 +1,5 @@
 // Ask form card (18.20 uiCtx.formDialog): the model writes one HTML `<form>`, the
-// host parses it into AskFormWire with the same pi-tui parser the TUI and ACP hosts
+// host parses it into AskFormWire with the same pi-tui parser the TUI and ACC hosts
 // use, and this card draws it whole — every answer submitted at once. Hosts without
 // a form surface fall back to per-field select/input rounds, which loses the layout
 // and the submitted set; that is why the interface exists at all.
@@ -13,7 +13,6 @@ import type { AskFormBlock, AskFormField, AskFormSpan, AskFormWire, PendingAppro
 
 type FormValue = string | number | string[];
 
-/** Inline spans of a label/paragraph: code/strong/em keep their emphasis. */
 function Spans({ spans }: { spans: AskFormSpan[] }) {
   return (
     <>
@@ -67,7 +66,6 @@ function initialValues(form: AskFormWire): Record<string, FormValue> {
   return out;
 }
 
-/** Submitted value of one text field: numbers stay numbers for numeric inputs. */
 function textValue(field: Extract<AskFormField, { kind: "text" }>, text: string): FormValue {
   if ((field.type === "number" || field.type === "range") && text.trim() !== "") return Number(text);
   return text;

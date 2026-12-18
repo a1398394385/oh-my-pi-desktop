@@ -14,10 +14,10 @@ import { useAppStore } from "../../store";
 import { motionEnabled } from "../../shell";
 import MdSurface from "./MdSurface";
 
-// Strip ACP <dcp-message-id> tags: the host strips them from persisted text before pushing
+// Strip ACC <dcp-message-id> tags: the host strips them from persisted text before pushing
 // frames, but tag fragments during streaming text_delta reach rendering directly (the host
 // cannot reliably split tags across deltas); this is the fallback cleanup.
-// Same pattern as REF_TAG_RE in host/acp-context.ts.
+// Same pattern as REF_TAG_RE in host/acc-context.ts.
 const DCP_TAG_RE = /<dcp-message-id>m\d{1,5}<\/dcp-message-id>\n?/g;
 function stripDcpTags(s: string): string {
   const out = s.replace(DCP_TAG_RE, "");

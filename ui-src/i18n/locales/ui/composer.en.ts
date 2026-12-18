@@ -1,6 +1,5 @@
 // en counterpart of composer.zh.ts — keep keys in sync.
 export const composerEn = {
-  // Composer.tsx
   placeholder: "Ask anything, @ to mention, / for commands",
   addContext: "Add context",
   permissionMode: "Permission mode",
@@ -28,7 +27,6 @@ export const composerEn = {
   voiceHoldTitle: "Hold to dictate, release to finish",
   voiceListening: "Listening — release to finish",
   voiceTranscribing: "Transcribing…",
-  // ModeMenu.tsx
   modeAlwaysAsk: "Manual approval",
   modeAlwaysAskCached: "Ask and remember",
   modeWrite: "Default",
@@ -36,7 +34,6 @@ export const composerEn = {
   modeSmart: "Smart approval",
   planMode: "Plan mode",
   planModeHint: "Plan read-only first, execute after the plan is approved",
-  // ModelMenu.tsx
   noModels: "No models configured",
   modelRoleCategory: "Model Role",
   onlyOneRoleModel: "Only one role model available",
@@ -45,22 +42,18 @@ export const composerEn = {
   reasoning: "Reasoning level",
   // Settings page renders raw ids for en (OPTS_EN has no entry) — mirror that
   thinkingLevels: { auto: "auto", minimal: "minimal", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max", off: "off" },
-  // QueueCard.tsx
   queuedHint: "Queued: sent automatically when the current task finishes",
   noText: "(no text)",
   sendNow: "Send now (inject after the current step)",
   editQueued: "Edit (back to composer)",
   moveUp: "Move up",
   moveDown: "Move down",
-  // AttachRow.tsx
   remove: "Remove",
-  // GoalCard.tsx
   resumeGoal: "Resume goal (/goal resume)",
   pauseGoal: "Pause goal (/goal pause)",
   dropGoal: "Drop goal (/goal drop)",
   goalBudgetStalled: "Budget exhausted",
   goalBudgetHint: "Budget exhausted, goal stalled; raise it to continue: /goal budget <N>",
-  // PaletteMenu.tsx
   noMatch: "No match",
   paletteCategories: "Slash command categories",
   paletteRecent: "Recent",
@@ -73,18 +66,15 @@ export const composerEn = {
   paletteSelect: "Select",
   paletteSwitchCategory: "Switch category",
   paletteAdd: "Add",
-  // PredictionList.tsx
   predictionTab: "Predictions",
   // prompt_dropped handler: the submit was cancelled before it reached the agent
   cancelledBeforeSend: "Cancelled — message restored to the input",
-  // SelectionAnnotate.tsx / AnnotationChips.tsx: selection comments over assistant output
   annotateAction: "Comment",
   annotatePlaceholder: "Write a comment (optional) — sent with the quoted text",
   annotateHint: "Optional too",
   annotateAdd: "Add comment ↵",
   annotateCount_one: "{{count}} comment",
   annotateCount_other: "{{count}} comments",
-  // SelectionAnnotate.tsx / AnnotationChips.tsx: file / diff pane selections
 };
 
 export default composerEn;

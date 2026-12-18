@@ -1,10 +1,19 @@
-/* Conditional detail rows revealed under a master switch (ACP compaction, cache
+/* Conditional detail rows revealed under a master switch (ACC compaction, cache
    keep-alive): they expand downward inside the same card, indented one step with a
    left guide — the same language as pg-computer's .ext-rows. The rows stay direct
    .set-card children, so only the wrapper takes the border/padding. */
 .exp-rows { border-top: 1px solid var(--line-soft); animation: popIn .3s ease-out; --pop-from: -4px; }
 
-.exp-rows > .srow { padding-left: 30px; }
+.exp-rows > .srow,
+.exp-group > .srow { padding-left: 30px; }
+
+.exp-group-hd { display: flex; align-items: center; gap: 6px; padding: 10px 18px 4px 30px; font-size: var(--ui-fs-xs); font-weight: 600; color: var(--muted); border-top: 1px solid var(--line-soft); }
+.exp-group:first-child .exp-group-hd { border-top: none; }
+
+.acc-unit-btn { min-width: 34px; height: 31px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-size: var(--ui-fs-xs); font-weight: 600; cursor: pointer; transition: border-color var(--dur-snap) var(--swift), background var(--dur-snap) var(--swift); }
+.acc-unit-btn:hover { border-color: var(--dim); background: var(--hover); }
+
+.acc-unit-tip { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: var(--ui-fs-xs); font-weight: 600; cursor: help; }
 
 /* cache keep-alive model pill (.stag visuals + click-to-remove; clickable, so hover feedback is allowed) */
 .ka-targets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

@@ -1,12 +1,9 @@
-// Shared markdown machinery and surface: the single entry every markdown-rendering surface goes
-// through (chat messages, tool cards, hub detail blocks). Previously the streamdown config
-// (codePlugin/mdComponents/mdControls/linkSafety) was duplicated verbatim at three call sites
-// and AssistantMsg.tsx carried it; unifying it here keeps every surface on the same
-// parsing/rendering pipeline (engine = streamdown + cjk/code/math plugins — the web-native
-// equivalent of the TUI's self-contained markdown core in tui/src/components/markdown.ts).
-// Visual semantics live in CSS on the wrapper class chain: .md-surface carries the TUI-parity
-// rules (ui/css/main-chat.css); surfaces needing their own font size or page height set them in
-// their domain CSS (e.g. .cmd-card-cmd.task-md).
+// The single entry every markdown-rendering surface goes through: streamdown + cjk/code/math
+// plugins is the web-native equivalent of the TUI's self-contained markdown core
+// (tui/src/components/markdown.ts). The engine config used to be duplicated verbatim at three
+// call sites, so unifying it here keeps every surface on one parsing/rendering pipeline.
+// Visual semantics live in CSS on the wrapper class chain (ui/css/shared/markdown.css); surfaces
+// needing their own font size or page height set them in their domain CSS (e.g. .cmd-card-cmd.task-md).
 import { createElement, isValidElement, useMemo, useState, useEffect, type JSX, type MouseEvent as ReactMouseEvent } from "react";
 import { CodeBlock, Streamdown, defaultRehypePlugins, useIsCodeFenceIncomplete, type Components } from "streamdown";
 import { cjk } from "@streamdown/cjk";
@@ -27,9 +24,8 @@ import { IMAGE_EXTS } from "./util";
 import { fixStrongAutolink } from "./strong-autolink";
 import { normalizeMathDelimiters, remarkMath } from "./math";
 
-// Subscribe to theme changes and switch the active plugin key when the concrete theme changes.
-// Reads from html[data-theme] (the resolved theme: "dark"/"light"/"midnight"/etc.) rather than
-// uiPrefs.theme (which may be "system"), ensuring the plugin matches the actual displayed theme.
+// Reads html[data-theme] (the resolved theme: "dark"/"light"/"midnight"/etc.) rather than
+// uiPrefs.theme (which may be "system"), so the plugin matches the theme actually displayed.
 function useActiveCodePlugin() {
   const [pluginKey, setPluginKey] = useState<CodePluginKey>(() =>
     resolvePluginKey(document.documentElement.dataset.theme || "dark")
@@ -61,11 +57,10 @@ const CODE_LANGUAGE_EXTENSIONS: Record<string, string> = {
   text: "txt",
 };
 
-// Props shape for the element mapping: the hast node is a non-DOM attribute attached by
-// react-markdown; destructure it away before passing through
+// Element props plus the hast `node` react-markdown attaches (a non-DOM attribute): callers
+// destructure it away before spreading the rest onto the element.
 type ElProps<K extends keyof JSX.IntrinsicElements> = JSX.IntrinsicElements[K] & { node?: unknown };
 
-// Minimal hast node (only what the image retag walks).
 interface HastNode {
   type: string;
   tagName?: string;
@@ -74,10 +69,9 @@ interface HastNode {
 }
 
 // rehype-harden's image check accepts http(s) and "/"-prefixed sources only: a bare
-// project-relative "dir/pic.png" fails its URL parse, so streamdown replaced the image with
-// an "[Image blocked]" text node and the clickable file chip below never ran. Retag local
-// images between the sanitize and harden passes; remote/data/blob sources keep the default
-// chain untouched.
+// project-relative "dir/pic.png" fails its URL parse and streamdown replaces the image with a
+// blocked-image text node instead of the clickable file chip. Retag local images between the
+// sanitize and harden passes; remote/data/blob sources keep the default chain untouched.
 function retagLocalImages(node: HastNode): void {
   if (node.type === "element" && node.tagName === "img") {
     const src = node.properties?.src;
@@ -167,9 +161,8 @@ const MD_REHYPE_PLUGINS = [
   defaultRehypePlugins.harden,
 ];
 
-// Element factory that re-attaches .md-* classes. mdComponents must be a module-level
-// constant to stay reference-stable — streamdown memoizes per block and compares the
-// components reference; an inline literal would punch through the cache.
+// mdComponents must stay a module-level, reference-stable constant — streamdown memoizes per
+// block and compares the components reference; an inline literal would punch through the cache.
 function mdTag<K extends keyof JSX.IntrinsicElements>(tag: K, className: string) {
   return ({ node, ...rest }: ElProps<K>) => createElement(tag, { ...rest, className });
 }
@@ -182,7 +175,7 @@ function SvgDiagram({ source }: { source: string }) {
   return <img className="md-diagram" src={url} alt="SVG diagram" />;
 }
 
-// Render-once mermaid sequence ids (mermaid's render() wants a unique id per call).
+// mermaid's render() wants a unique id per call.
 let mermaidSeq = 0;
 
 function renderMermaid(source: string): Promise<string> {
@@ -200,8 +193,8 @@ function renderDot(source: string): Promise<string> {
   return vizPromise.then((viz) => viz.renderSVGElement(source).outerHTML);
 }
 
-// Diagram → sandboxed <img> (same script-proof blob as ```svg). While rendering, or when
-// the engine rejects the source, the caller's plain code block / fallback shows instead.
+// Diagram → sandboxed <img> (same script-proof blob as ```svg). Until the render lands, or when
+// the engine rejects the source, the plain code block shows instead.
 function AsyncDiagram({ source, render, alt, language }: { source: string; render: (src: string) => Promise<string>; alt: string; language: string }) {
   const [svg, setSvg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -225,7 +218,6 @@ function AsyncDiagram({ source, render, alt, language }: { source: string; rende
     [svg],
   );
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
-  // Render failure (bad syntax): fall back to the highlighted code block
   if (failed) {
     return (
       <div className="md-code-block-frame">
@@ -235,7 +227,7 @@ function AsyncDiagram({ source, render, alt, language }: { source: string; rende
       </div>
     );
   }
-  if (!url) return null; // render in flight
+  if (!url) return null; // render not finished yet
   return <img className="md-diagram" src={url} alt={alt} />;
 }
 
@@ -308,7 +300,6 @@ function mdCodeBlock({ className, children }: ElProps<"code">) {
   );
 }
 
-// Reference-stable element map for every markdown surface.
 export const mdComponents: Components = {
   p: mdTag("p", "md-p"),
   h1: mdTag("h1", "md-h md-h1"),
@@ -322,14 +313,11 @@ export const mdComponents: Components = {
   blockquote: mdTag("blockquote", "md-quote"),
   hr: mdTag("hr", "md-hr"),
   table: mdTag("table", "md-table"),
-  // Links: left click opens the right-panel built-in browser, ⌘/Ctrl+click the system one
-  // via the opener plugin — Tauri's WebView silently ignores target=_blank new-window
-  // requests, so a bare <a> never opens. The streamdown external-link confirm dialog stays
-  // bypassed (same as before). Non-http(s) hrefs (anchors, relative file URLs) keep default
-  // behavior: the manual view is an iframe and cannot load file:// targets.
-  // An extension-claimed scheme (extensionRenderers.assistantText's registerLinkScheme) is a
-  // click, not navigation: the host hands it to the owning extension and unknown schemes are
-  // ignored there.
+  // Links: left click opens the right-panel built-in browser, ⌘/Ctrl+click the system one —
+  // Tauri's WebView silently ignores target=_blank new-window requests, so a bare <a> never
+  // opens. Non-http(s) hrefs keep default behavior: the manual view is an iframe and cannot
+  // load file:// targets. An extension-claimed scheme is a click, not navigation: the host
+  // hands it to the owning extension and unknown schemes are ignored there.
   a: ({ node, href, ...rest }: ElProps<"a">) =>
     createElement("a", {
       ...rest,
@@ -351,9 +339,9 @@ export const mdComponents: Components = {
         if (sessionId) sendToHost({ type: "link_activate", sessionId, url: href });
       },
     }),
-  // Images: remote/data URLs render inline (the Tauri webview has no CSP restrictions);
-  // a local filesystem path cannot load in the webview, so render it as a clickable file
-  // chip that opens the right-panel image preview (read_image) instead of a broken <img>.
+  // Images: remote/data URLs render inline (the Tauri webview has no CSP restrictions); a local
+  // filesystem path cannot load there, so it renders as a clickable file chip that opens the
+  // right-panel image preview (read_image) instead of a broken <img>.
   img: ({ node, src, alt, ...rest }: ElProps<"img">) => {
     if (
       typeof src === "string" &&
@@ -364,8 +352,8 @@ export const mdComponents: Components = {
     }
     return <img {...rest} src={src} alt={alt} className="md-img" />;
   },
-  // Bare project-relative image sources, retagged by MD_REHYPE_PLUGINS.localImages above
-  // harden would block them: same file chip as the absolute-path branch.
+  // Bare project-relative image sources, retagged by the local-image rehype pass before harden
+  // would block them: same file chip as the absolute-path branch.
   localimg: ({ node, src }: ElProps<"img">) =>
     typeof src === "string" ? <FileChip path={src} onNameClick={() => openImagePathPanel(src)} /> : null,
   // Local file links (anything retagged by retagLocalLinks): keep the authored link text,
@@ -383,23 +371,22 @@ export const mdComponents: Components = {
       },
     });
   },
-  // Task-list checkboxes: type/disabled hardcoded explicitly (not relying on upstream
-  // attribute pass-through); the class hits .md-task-cb
+  // Task-list checkboxes: type/disabled hardcoded explicitly rather than relying on upstream
+  // attribute pass-through, so a task list never renders an interactive input.
   input: ({ node, ...rest }: ElProps<"input">) =>
     createElement("input", { ...rest, type: "checkbox", disabled: true, className: "md-task-cb" }),
   code: mdCodeBlock,
   inlineCode: mdTag("code", "md-inline-code"),
 };
 
-// streamdown config constants (kept reference-stable to avoid resetting its internal
-// context on streaming frames): line numbers and height caps all off (matching the old
-// .md-code-block visuals); controls keep only the code-block copy button.
+// streamdown config constants (kept reference-stable to avoid resetting its internal context on
+// streaming frames): controls keep only the code-block copy button.
 export const mdControls = { code: { copy: true, download: false }, table: false, image: false };
 export const MD_LINK_SAFETY_OFF = { enabled: false };
 
-// Mermaid plugin per color scheme; a rendered diagram is a render-time snapshot, so a
-// later theme switch re-colors only newly rendered diagrams (shiki re-themes via CSS
-// variables, mermaid inlines colors — the known limitation).
+// Mermaid plugin per color scheme; a rendered diagram is a render-time snapshot, so a later
+// theme switch re-colors only newly rendered diagrams (shiki re-themes via CSS variables,
+// mermaid inlines colors — the known limitation).
 const mermaidPlugins: { light?: DiagramPlugin; dark?: DiagramPlugin } = {};
 let mermaidModule: Promise<typeof mermaidNs> | undefined;
 function mermaidForScheme(): Promise<DiagramPlugin> {
@@ -424,9 +411,9 @@ const MATH_PLUGIN = {
   rehypePlugin: createMathPlugin({ errorColor: "var(--err)" }).rehypePlugin,
 };
 
-// Reference-stable plugin bundles per code-plugin key: streamdown compares the
-// plugins object by reference on streaming frames, so an inline literal (or a
-// fresh useMemo object) would reset its internal context every render.
+// Reference-stable plugin bundles per code-plugin key: streamdown compares the plugins object
+// by reference on streaming frames, so an inline literal (or a fresh useMemo object) would reset
+// its internal context every render.
 const SURFACE_PLUGINS: Record<
   CodePluginKey,
   { code: (typeof CODE_PLUGINS)[CodePluginKey]; cjk: typeof cjk; math: typeof MATH_PLUGIN }
@@ -435,10 +422,9 @@ const SURFACE_PLUGINS: Record<
   nord: { code: CODE_PLUGINS.nord, cjk, math: MATH_PLUGIN },
 };
 
-// The single markdown entry: wrapper div carries the surface's classes (md-body + md-surface
-// and any domain class); remaining props (style/data-*) pass through to the wrapper.
-// The codePlugin switches per theme (default uses dark-plus, midnight uses nord) to match
-// the theme's color intensity.
+// The wrapper div carries the surface's classes (md-body + md-surface and any domain class) and
+// passes remaining props (style/data-*) through. The codePlugin follows the theme registry's
+// shikiTheme (dark-plus, or nord for nord-family themes) to match the theme's color intensity.
 export default function MdSurface({ text, ...rest }: MdSurfaceProps) {
   const pluginKey = useActiveCodePlugin();
   const safeText = useMemo(() => fixStrongAutolink(normalizeMathDelimiters(text)), [text]);

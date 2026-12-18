@@ -1,17 +1,12 @@
-// Settings · SSH hosts section (rendered inside the remote page): the user-scope ssh.json host table (same RPC
-// surface as the welcome RemoteDialog: ssh_list_hosts / ssh_save_host /
-// ssh_remove_host / ssh_test_host). Create & edit open the page-level editor
-// window that replaces the page body (.set-edit-* head, same as skills/MCP/hooks)
-// instead of expanding a row; rows reuse the clickable list-row language
-// (.srow.mem-row + .mem-caret), never a modal. The probe (ssh_test_host) reports
-// reachability plus remote OS/shell metadata.
+// Settings · SSH hosts section (user-scope ssh.json) rendered inside the remote page. Create &
+// edit open the page-level editor window (.set-edit-*, as in skills/MCP/hooks) instead of
+// expanding a row or using a modal.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send } from "../../../store";
 import Icon from "../../../Icon";
 import { confirmDialog, EditWindowHead, FormRow } from "../common";
 
-// Host row shape from the ssh_hosts frame (see SshHostsFrame)
 interface SshHostRow {
   name: string;
   host: string;
@@ -24,14 +19,11 @@ interface SshHostRow {
 
 const EMPTY_FORM = { name: "", host: "", username: "", port: "", keyPath: "", description: "" };
 
-// One-line address label reused by the list row and the editor subtitle
 const addrOf = (h: SshHostRow): string =>
   `${h.username ? `${h.username}@` : ""}${h.host}${h.port && h.port !== 22 ? `:${h.port}` : ""}`;
 
-// Page-level editor window (create = host null / edit = the row being edited).
 // Probe replies carry no correlation id beyond `name` (null for the inline probe),
-// so the editor matches by the ts stamp the wsHandlers slice adds; only one editor
-// is ever open, and the ref skips the in-flight wait.
+// so the editor matches by the ts stamp the wsHandlers slice adds.
 function SshEditor({ host, onClose }: { host: SshHostRow | null; onClose: () => void }) {
   const { t } = useTranslation();
   const sshTestResult = useAppStore((s) => s.sshTestResult);
@@ -168,14 +160,12 @@ function SshEditor({ host, onClose }: { host: SshHostRow | null; onClose: () => 
 export default function SshSection() {
   const { t } = useTranslation();
   const hosts = useAppStore((s) => s.sshHosts);
-  // Open editor window (replaces the page body): { host: null } = create, { host } = edit, null = list
   const [edit, setEdit] = useState<{ host: SshHostRow | null } | null>(null);
 
   useEffect(() => {
     send({ type: "ssh_list_hosts" });
   }, []);
 
-  // Editor window replaces the whole page body
   if (edit) {
     return <SshEditor host={edit.host} onClose={() => setEdit(null)} />;
   }

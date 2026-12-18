@@ -1,8 +1,7 @@
 // One commit row of the Git page graph list, memoized: scrolling swaps the
 // rendered window, and the rows that stay mounted keep identical props (the
 // commit/row objects are reference-stable), so only the two rows whose
-// selection toggle changed re-render. Date formatting lives here because the
-// row is its only consumer besides the detail bar's fullDate.
+// selection toggle changed re-render.
 import { memo } from "react";
 import type { GitGraphCommitWire } from "../../../types/frames";
 import { LaneStrip, type GraphRow } from "./graph-lanes";
@@ -11,7 +10,6 @@ function twoDigit(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/** Date column: MM/DD (the full timestamp lives in the title attribute). */
 export function shortDate(epochSeconds: number): string {
   const d = new Date(epochSeconds * 1000);
   return `${twoDigit(d.getMonth() + 1)}/${twoDigit(d.getDate())}`;

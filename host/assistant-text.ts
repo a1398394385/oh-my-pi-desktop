@@ -20,7 +20,6 @@ export function renderAssistantText(
   text: string,
   streaming: boolean,
 ): string {
-  // Renderers need the reply they are drawing; without it nothing can be transformed.
   if (!message) return text;
   // The base hands renderers a deep copy so an edit cannot reach the stored reply; the host only
   // ever passes the immutable streaming snapshot, which is safe to share.

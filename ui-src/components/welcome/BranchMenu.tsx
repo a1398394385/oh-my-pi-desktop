@@ -1,9 +1,8 @@
 // Branch menu (up when the trigger sits low, down when it sits near the top): branch
-// list + ✓ check on the current branch + click to switch.
-// Migrated from the wbBranchBtn open logic in ui/welcome.js; the git_branch_switched reply is
+// list + ✓ check on the current branch + click to switch. The git_branch_switched reply is
 // landed by the store + toast.
-// Aligned with the original: the menu container doesn't block clicks — clicking any item
-// (including blank space bubbling to window) closes it.
+// The menu container doesn't block clicks — clicking any item (including blank space bubbling
+// to window) closes it.
 // Parameterized (branches/current/cwd): shared by the welcome branch picker and the
 // main-column header chip; the welcome call site passes the newSession* fields.
 import { useLayoutEffect, useRef } from "react";

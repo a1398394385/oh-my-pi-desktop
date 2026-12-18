@@ -30,7 +30,7 @@ export type DashboardSection =
   | "frustration"
   | "projects"
   | "gain"
-  | "acp"
+  | "acc"
   | "spotlight";
 
 export interface NavItem {
@@ -47,9 +47,9 @@ export interface NavGroup {
 /** Sidebar navigation; labels resolve through i18n at render time. */
 export function useNav(): readonly NavGroup[] {
   const { t } = useTranslation();
-  // The ACP section only exists while custom compaction is on: with it off no
-  // session writes acpSummary entries, so the section would be permanently empty.
-  const acpEnabled = useAppStore((s) => s.hostSettings?.acpEnabled === true);
+  // The ACC section only exists while custom compaction is on: with it off no
+  // session writes accSummary entries, so the section would be permanently empty.
+  const accEnabled = useAppStore((s) => s.hostSettings?.accEnabled === true);
   const spotlightEnabled = useAppStore((s) => s.hostSettings?.values?.["spotlight.experiment.enabled"] === true);
   return useMemo(
     () => [
@@ -79,21 +79,21 @@ export function useNav(): readonly NavGroup[] {
           { id: "gain", label: t("settingsPage.stats.nav.gain"), icon: Sparkles },
           // Spotlight only reports the experiment's own sessions; with it off every
           // card would read "no sessions", so the section stays hidden until the
-          // switch is on (same gate as the ACP section below).
+          // switch is on (same gate as the ACC section below).
           ...(spotlightEnabled
             ? [{ id: "spotlight" as const, label: t("settingsPage.stats.nav.spotlight"), icon: ScanSearch }]
             : []),
         ],
       },
-      ...(acpEnabled
+      ...(accEnabled
         ? [
             {
-              heading: t("settingsPage.stats.nav.groupAcp"),
-              items: [{ id: "acp" as const, label: t("settingsPage.stats.nav.acp"), icon: Layers }],
+              heading: t("settingsPage.stats.nav.groupAcc"),
+              items: [{ id: "acc" as const, label: t("settingsPage.stats.nav.acc"), icon: Layers }],
             },
           ]
         : []),
     ],
-    [t, acpEnabled, spotlightEnabled],
+    [t, accEnabled, spotlightEnabled],
   );
 }

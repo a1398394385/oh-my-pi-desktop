@@ -75,6 +75,26 @@ for (const file of tsFiles(join(root, "host"))) {
     if (line.includes("fan-out:") || line.includes("eachUiWs(")) continue;
     problems.push(`${file.slice(root.length + 1)}:${src.slice(0, m.index).split("\n").length} frame(s) ${frames.join(",")} sent to requester only (fn ${fn || "<top-level>"})`);
   }
+
+  // Reverse check: every frame sent via sendSessionState(...) must be registered in scripts/frame-fanout.json
+  for (const m of src.matchAll(/\bsendSessionState\(/g)) {
+    let i = m.index + m[0].length;
+    let depth = 1;
+    while (i < src.length && depth > 0) {
+      const ch = src[i++];
+      if (ch === "(") depth += 1;
+      else if (ch === ")") depth -= 1;
+    }
+    const arg = src.slice(m.index, i);
+    for (const fm of arg.matchAll(/type:\s*"([a-z_]+)"/g)) {
+      const frame = fm[1];
+      if (!broadcast.has(frame)) {
+        const line = src.slice(src.lastIndexOf("\n", m.index) + 1, src.indexOf("\n", m.index));
+        if (line.includes("fan-out: unregistered-ok")) continue;
+        problems.push(`${file.slice(root.length + 1)}:${src.slice(0, m.index).split("\n").length} broadcast frame '${frame}' sent via sendSessionState is missing from scripts/frame-fanout.json`);
+      }
+    }
+  }
 }
 
 for (const p of problems) console.error(`✗ ${p}`);

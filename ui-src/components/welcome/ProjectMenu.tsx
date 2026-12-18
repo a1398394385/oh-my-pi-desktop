@@ -1,8 +1,6 @@
 // Project picker menu (pops upward): search filter + project list + open folder / remote
-// connection actions.
-// Migrated from ui/welcome.js renderWbProjectList and the initWelcome project menu events;
-// conditional-render mounting opens it, the search state resets to empty on mount (matching
-// the old searchInput.value="" on open), and the search box focuses after 40ms.
+// connection actions. Conditional-render mounting is what opens it; the search state resets to
+// empty on every mount.
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -46,7 +44,6 @@ export default function ProjectMenu({ anchorRect, onClose, onOpenRemote }: Proje
 
   const available = getAvailableProjects();
   const kw = filter.trim().toLowerCase();
-  // Filter: project name or full path contains the keyword (aligned with the old renderWbProjectList)
   const matched = kw
     ? available.filter((p) => {
         const name = pathBase(p.cwd) || p.cwd;
@@ -54,16 +51,12 @@ export default function ProjectMenu({ anchorRect, onClose, onOpenRemote }: Proje
       })
     : available;
 
-  // Pick a project: switch data (setWelcomeProject lands it, includes a _v bump) + close the
-  // menu (the old item.onclick)
   const choose = (cwd: string) => {
     setWelcomeProject(cwd);
     onClose();
   };
 
-  // Open folder (the old wbProjOpenFolder): Tauri directory dialog → tell the host to register
-  // the project → select it as the new project;
-  // non-Tauri environments (direct browser debugging) degrade to manually typing an absolute path
+  // No Tauri runtime in direct browser debugging: an absolute path is typed by hand instead.
   const openFolder = (e: MouseEvent) => {
     e.stopPropagation();
     onClose();
@@ -109,7 +102,7 @@ export default function ProjectMenu({ anchorRect, onClose, onOpenRemote }: Proje
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              if (matched[0]) choose(matched[0].cwd); // Enter picks the first match (the old clicking of the list's first item)
+              if (matched[0]) choose(matched[0].cwd);
             } else if (e.key === "Escape") {
               onClose();
             }

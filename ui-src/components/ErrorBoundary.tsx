@@ -2,8 +2,6 @@
 // instead of the whole window going black (same root cause as BUG-014: without a boundary the
 // React root container unmounts — under the dark theme that's "the app went black", losing
 // both the scene and the error).
-// The boundary page shows the error + one-click reload; the error is also logged to the
-// console for DevTools inspection.
 import { Component, type ReactNode, type ErrorInfo } from "react";
 import { t } from "../i18n";
 

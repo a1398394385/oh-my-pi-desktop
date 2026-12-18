@@ -1,6 +1,5 @@
 /* Main-column automation editor. The page uses the same surfaces and control language as the main chat. */
 
-/* Boxed dropdown used by the editor's project and schedule controls. */
 /* Edge = inset ring (not a border) so the HiDPI hairline rules can halve it. */
 .sel.auto-sel {
   position: relative;
@@ -47,7 +46,6 @@
 .auto-sel-btn .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auto-sel-ic { flex: none; color: var(--dim); }
 
-/* Borderless trigger used inside the schedule and prompt surfaces. */
 .sel.auto-sel.plain {
   min-height: 26px;
   max-width: none;
@@ -64,9 +62,6 @@
 
 .sel.auto-sel.plain .auto-sel-btn { padding: 3px 8px; }
 
-/* The page-level create/save action: the shared .frm-primary button
-   (css/shared/form-layout.css) also carries it on the list page. */
-
 /* Page scaffold. The outer automation card owns the page edge and this view owns its content. */
 .aued {
   display: flex;
@@ -81,7 +76,6 @@
   font-size: var(--ui-fs-base);
 }
 
-/* Header: back arrow, title, and the existing action menu. */
 .aued-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .aued-back { flex: none; }
 .aued-tt { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
@@ -90,7 +84,7 @@
 .aued-title-row .sp { flex: 1; }
 .aued-sub { overflow: hidden; color: var(--faint); font-size: var(--ui-fs-sm); text-overflow: ellipsis; white-space: nowrap; }
 
-/* Header save action: one size up from body text, bold, vertically centered with the title. */
+/* One size up from body text so the primary action reads as the page's main verb. */
 .aued-head .frm-primary { font-size: var(--ui-fs-lg); font-weight: 600; }
 
 /* Settings/history tabs keep the main page underline language. */
@@ -192,7 +186,6 @@
 .aued-sep { flex: none; color: var(--faint); }
 .aued-err { color: var(--err); font-size: var(--ui-fs-sm); }
 
-/* Schedule row: a short explanation rail plus the actual controls. */
 .aued-schedule-grid { display: grid; grid-template-columns: minmax(120px, .72fr) minmax(0, 1.28fr); align-items: stretch; gap: 12px; }
 .aued-schedule-note { display: grid; align-content: center; gap: 5px; min-width: 0; padding-left: 12px; border-left: 2px solid var(--accent); }
 .aued-schedule-note strong { overflow: hidden; color: var(--text); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }

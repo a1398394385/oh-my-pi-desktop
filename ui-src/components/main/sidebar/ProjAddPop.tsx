@@ -1,7 +1,5 @@
-// Manual add-project popover (ported from ui/sidebar.js openProjAddPop): full-path input,
-// Enter to submit / Esc to close.
-// The host moves entries matching the removed list back into the all-projects list. Positioned
-// below the trigger button (width 330).
+// Manual add-project popover: full-path input, Enter submits, Esc closes, anchored below the
+// trigger button.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -12,7 +10,7 @@ export default function ProjAddPop({ anchorRect, onClose }: { anchorRect: DOMRec
   const ref = useRef<HTMLDivElement>(null);
   const inpRef = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
-    const el = ref.current!; // exists right after portal mount (the old JS dereferenced directly; same assumption kept)
+    const el = ref.current!; // non-null: the portal content is mounted before this effect runs
     const z = effZoom(); // same as placeMenu: set zoom first, then divide back
     el.style.zoom = String(z);
     // measure the real visual width after zoom: the clamps mix it with visual
@@ -24,7 +22,6 @@ export default function ProjAddPop({ anchorRect, onClose }: { anchorRect: DOMRec
     inpRef.current?.focus();
   }, []);
   useEffect(() => {
-    // Close on click outside the popover or window blur (coordinated with the old shell.js closeAllMenus)
     const onClick = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose(); // in a window listener e.target is always a Node at runtime
     };

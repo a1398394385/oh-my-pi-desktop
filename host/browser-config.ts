@@ -21,12 +21,10 @@ import { readDesktopSection, writeDesktopSection } from "./desktop-json.ts";
 const RELAY_KEY = "browser.relay";
 const CDP_KEY = "browser.cdpUrl";
 
-/** Read the `browser` section (missing/invalid section -> empty object). */
 function readSection(): Record<string, unknown> {
   return readDesktopSection("browser");
 }
 
-/** Merge-write the `browser` section, preserving other keys of omp-desktop.json and unmentioned fields inside the section. */
 function writeSection(section: Record<string, unknown>): void {
   writeDesktopSection("browser", section);
 }
@@ -34,7 +32,7 @@ function writeSection(section: Record<string, unknown>): void {
 /**
  * Whether the desktop should route the agent's browser tool to an
  * externally started browser. Missing/invalid value counts as off — only an
- * explicit true opts in, matching readAcpEnabled / readSessionContextEnabled.
+ * explicit true opts in, matching readAccEnabled / readSessionContextEnabled.
  */
 export function readExternalBrowserEnabled(): boolean {
   return readSection().external === true;

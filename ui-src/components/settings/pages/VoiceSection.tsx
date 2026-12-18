@@ -1,16 +1,9 @@
 // Settings · Special-features page voice sections: speech output (system TTS
-// + tts tool model) and dictation (local STT) blocks. Custom rows follow the
-// canonical settings-card row language (.srow.set-row + .srow-tx + .srow-ctl)
-// so the blocks read as native groups; the master-switch rows carry data-key
-// so settings search still scrolls to them, and their switches use the shared
-// Radix Switch (same control as every schema-rendered row). Speech output
-// runs UI-side (lib/speechOut on the system speechSynthesis): the voice row's
-// cascade picker merges the system voices into the catalog's "local" provider
-// group alongside the tts-kind models (the tts/ask tool model, formerly its
-// own "speech generation tool model" group). Dictation binds the base's
-// dictation role (model picker via set_model_role, kind-filtered), gates its
-// master switch on a cached model (voice_status + stt_download), and offers a
-// hold-to-talk test whose result lands via stt_test_result.
+// + tts tool model) and dictation (local STT) blocks. Speech output runs UI-side
+// (lib/speechOut on the system speechSynthesis), so the voice picker merges the
+// system voices into the catalog's "local" provider group alongside the tts-kind
+// models. Dictation binds the base's dictation role and gates its master switch
+// on a cached model (voice_status + stt_download).
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send, toast } from "../../../store";
@@ -21,8 +14,6 @@ import { ModelCascadePicker, roleAcceptsModel } from "../RolePicker";
 import { Switch } from "../../ui/switch";
 import type { CatalogModel } from "../../ModelPicker";
 
-// ---------- shared chrome ----------
-
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <>
@@ -32,8 +23,8 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-/** Master-switch row: the data-key hook keeps settings-search scroll working;
- * the control is the shared Radix Switch used by every schema-rendered row. */
+/** dataKey is what settings search scrolls to; the control must stay the shared Radix
+ * Switch so this row matches every schema-rendered row. */
 function SwitchRow({ settingKey, title, desc, on, disabled, disabledTip, onChange }: { settingKey: string; title: string; desc: string; on: boolean; disabled?: boolean; disabledTip?: string; onChange: (v: boolean) => void }) {
   return (
     <Srow dataKey={settingKey} title={title} desc={disabled && disabledTip ? disabledTip : desc}>
@@ -41,8 +32,6 @@ function SwitchRow({ settingKey, title, desc, on, disabled, disabledTip, onChang
     </Srow>
   );
 }
-
-// ---------- speech output (system TTS + tts tool model) ----------
 
 /** Pseudo-id prefix of the system-voice entries inside the merged voice picker;
  * the bare prefix itself is the "auto (follow UI language)" entry. */
@@ -63,13 +52,10 @@ export function VoiceTtsSection() {
     void listTtsVoices().then(setVoices);
   }, []);
 
-  // Merged voice picker on the voice row: the system voices (what conversation
-  // reading actually uses, UI-side speechSynthesis) lead the catalog's "local"
-  // provider group — the same group as the bundled local TTS models — followed
-  // by every tts-kind catalog model. This folds the former standalone "speech
-  // generation tool model" role row into one picker: a local entry writes the
-  // voice preference (and drops an explicit speech role, so the tts tool falls
-  // back to the built-in local chain), a model entry writes the speech role.
+  // System voices (what conversation reading actually uses) lead the catalog's "local" group,
+  // followed by every tts-kind catalog model. A local entry writes the voice preference and
+  // drops an explicit speech role so the tts tool falls back to the built-in local chain; a
+  // model entry writes the speech role instead.
   const pickerModels = [
     { id: VOICE_PREFIX, name: t("settingsPage.voice.autoVoice"), provider: "local" },
     ...voices.map((v) => ({ id: VOICE_PREFIX + v.name, name: `${v.name} (${v.lang})`, provider: "local" })),
@@ -159,8 +145,6 @@ export function VoiceTtsSection() {
     </Group>
   );
 }
-
-// ---------- dictation (STT) ----------
 
 export function VoiceSttSection() {
   const { t } = useTranslation();

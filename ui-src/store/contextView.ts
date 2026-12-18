@@ -48,7 +48,6 @@ function viewerRequest(payload: { type: string; [key: string]: unknown }): Promi
   });
 }
 
-/** Capture a read-only context snapshot of one session. */
 export function fetchContextViewIndex(input: { sessionId: string }): Promise<ContextViewIndexFrame> {
   return viewerRequest({ type: "context_view_open", ...input }) as Promise<ContextViewIndexFrame>;
 }
@@ -66,7 +65,6 @@ export function fetchContextViewPage(input: {
   return viewerRequest({ type: "context_view_list", ...input }) as Promise<ContextViewPageFrame>;
 }
 
-/** One page of an entry's body text. */
 export function fetchContextViewEntryBody(input: {
   sessionId: string;
   snapshotId: string;
@@ -76,7 +74,6 @@ export function fetchContextViewEntryBody(input: {
   return viewerRequest({ type: "context_view_entry", ...input }) as Promise<ContextViewEntryBodyFrame>;
 }
 
-/** Release the snapshot (viewer close). */
 export function releaseContextView(input: { sessionId: string; snapshotId: string }): Promise<ContextViewReleasedFrame> {
   return viewerRequest({ type: "context_view_release", ...input }) as Promise<ContextViewReleasedFrame>;
 }

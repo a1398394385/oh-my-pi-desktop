@@ -1,8 +1,4 @@
-// Settings · Skills page (React version): multi-directory discovery, enable toggles, search.
-// Create and edit open the page-level editor window (.set-edit-*), which replaces the whole
-// page body: create asks for the file name and the host writes skills/<name>/SKILL.md; edit
-// reads the file on mount and writes it back on save.
-// Logic ported 1:1 from ui/settings/skills.js; DOM cross-check git 464131d ui/index.html #pg-skills.
+// Settings · Skills page: multi-directory discovery, enable toggles, search.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore, send, toast } from "../../../store";
@@ -16,7 +12,7 @@ import { ExtSourceTag, useExtSources, refreshExtSources } from "../ExtSourceTag"
 import ScopeSel from "../ScopeSel";
 import { claimDropdown, releaseDropdown } from "../../../lib/dropdownExclusive";
 
-// Skill entry (list item of each directory under skills in the agent_assets reply; sent by host)
+// Sent by the host in the agent_assets reply
 interface SkillItem {
   name: string;
   path: string;
@@ -25,7 +21,6 @@ interface SkillItem {
   provider?: string; // source plugin name; hidden for native
 }
 
-// Project-level skill group (element of agentAssets.skills.projects)
 interface SkillProject {
   cwd: string;
   name: string;
@@ -33,7 +28,6 @@ interface SkillProject {
   skills: SkillItem[];
 }
 
-// Delivered structure under agentAssets.skills (fields sent by host, may be absent)
 interface SkillsData {
   globalDir?: string;
   global?: SkillItem[];
@@ -43,7 +37,6 @@ interface SkillsData {
   projects?: SkillProject[];
 }
 
-// Scope section derived in-page
 interface SkillSection {
   scope: string; // "profile" / "project:<cwd>"
   label: string;
@@ -51,13 +44,10 @@ interface SkillSection {
   items: SkillItem[];
 }
 
-// Page-level skill editor window: replaces the whole page body for both flows.
-// Create: the name field goes out as asset_file_create; the host writes the template file and
-// replies with asset_file + agent_assets (list refresh), which closes the window.
-// Edit: mount reads the file (asset_file_read), save writes it back (asset_file_write), and the
-// asset_file_saved reply (which also re-lists the assets) closes the window with a toast.
+// Editor window replacing the whole page body. Create closes on the asset_file reply plus the
+// list refresh it triggers; edit closes on asset_file_saved (which also re-lists the assets).
 function SkillEditWindow({ skill, scope, onClose }: {
-  skill: SkillItem | null; // null = create
+  skill: SkillItem | null;
   scope: { scope: string; cwd?: string };
   onClose: () => void;
 }) {
@@ -73,14 +63,12 @@ function SkillEditWindow({ skill, scope, onClose }: {
   const lastSaved = useRef(useAppStore.getState().assetFileSaved?.at ?? 0);
   const lastErr = useRef(useAppStore.getState().assetErr?.at ?? 0);
   const seenFile = useRef<unknown>(null);
-  const creating = useRef(false); // a create request is in flight
+  const creating = useRef(false);
 
-  // Mount (edit) = read this skill's file
   useEffect(() => {
     if (skill) send({ type: "asset_file_read", kind: "skill", path: skill.path });
   }, [skill]);
 
-  // asset_file reply: fills the editor (edit) or closes the window (create finished)
   useEffect(() => {
     if (!assetFile || assetFile.kind !== "skill" || seenFile.current === assetFile) return;
     seenFile.current = assetFile;
@@ -96,14 +84,12 @@ function SkillEditWindow({ skill, scope, onClose }: {
     }
   }, [assetFile, isNew, skill, onClose]);
 
-  // asset_file_saved reply: close (the host re-lists the assets on this frame)
   useEffect(() => {
     if (!saved || saved.kind !== "skill" || saved.at === lastSaved.current) return;
     lastSaved.current = saved.at;
     onClose();
   }, [saved, onClose]);
 
-  // Error landing (invalid name / already exists / read failure) stays in the window
   useEffect(() => {
     if (!err || err.kind !== "skill" || err.at === lastErr.current) return;
     lastErr.current = err.at;
@@ -208,23 +194,20 @@ function SkillEditWindow({ skill, scope, onClose }: {
 
 export default function SkillsPage() {
   const { t } = useTranslation();
-  // Render data via field selectors: the agentAssets landing frame swaps in a fresh reference;
-  // the optimistic write in onToggle also goes through the setState reference-swap chain
-  // (see onToggle), so field subscriptions notice it
+  // Field selectors: the landing frame swaps in a fresh agentAssets reference, and the optimistic
+  // write in onToggle goes through the same reference-swap chain, so subscriptions notice it
   const agentAssets = useAppStore((s) => s.agentAssets);
   const hostSettings = useAppStore((s) => s.hostSettings);
-  // Skill settings card (single section): the page renders it bare so the manualSkills picker
-  // joins the same card instead of standing alone under the list.
+  // Rendered bare so the manualSkills picker joins this card instead of standing alone under the list
   const skillSection = PAGE_PLACEMENT["pg-skills"][0];
-  // Skills master switch (base skills.enabled, defaults to on); when off the rest of the page's controls are dimmed and disabled
+  // Absent means on; off dims and disables the rest of the page
   const skillsEnabled = hostSettings?.skillsEnabled !== false;
   const [scope, setScope] = useState("profile"); // "profile" / "project:<cwd>"
   const [query, setQuery] = useState("");
-  const [moreOpen, setMoreOpen] = useState(false); // more menu
-  const [spin, setSpin] = useState(false); // refresh button spin
-  // Open editor window (replaces the page body): "new" or the skill being edited; null = list
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [spin, setSpin] = useState(false);
   const [edit, setEdit] = useState<{ mode: "new" } | { mode: "edit"; skill: SkillItem } | null>(null);
-  useExtSources(); // extension-center data for all scopes (for matching inline source badges)
+  useExtSources();
 
   const allProjects = useAppStore((s) => s.allProjects);
   const removedProjects = useAppStore((s) => s.removedProjects);
@@ -232,8 +215,8 @@ export default function SkillsPage() {
     allProjects.filter((c) => !removedProjects.includes(c))
   );
 
-  // ---------- Data derivation (same as old currentSkillSections/getActiveSkillSection) ----------
-  const data: SkillsData | undefined = agentAssets?.skills as SkillsData | undefined; // skills is temporarily unknown on the frames side (decided by the internal scan in host/assets.ts); this page narrows by actual reads
+  // skills is typed unknown on the frames side (decided by the scan in host/assets.ts); narrowed by actual reads here
+  const data: SkillsData | undefined = agentAssets?.skills as SkillsData | undefined;
   const profileSec: SkillSection = {
     scope: "profile",
     label: `Profile · ${data?.profileName ?? "default"}`,
@@ -258,7 +241,7 @@ export default function SkillsPage() {
   const q = query.trim().toLowerCase();
   const filtered = curSec.items.filter((item) => !q || item.name.toLowerCase().includes(q) || (item.description && item.description.toLowerCase().includes(q)));
 
-  // ---------- Global click closes the more menu (the scope dropdown self-manages; equivalent of the old closeAllMenus) ----------
+  // Claiming the dropdown slot closes this menu when another dropdown opens
   useEffect(() => {
     if (!moreOpen) return;
     const close = () => setMoreOpen(false);
@@ -270,7 +253,6 @@ export default function SkillsPage() {
     };
   }, [moreOpen]);
 
-  // ---------- Interaction (1:1 port of the old event bindings) ----------
   function toggleSkills() {
     const next = !skillsEnabled;
     send({ type: "set_skills_enabled", enabled: next });
@@ -278,8 +260,8 @@ export default function SkillsPage() {
 
   function onToggle(item: SkillItem) {
     const next = !item.enabled;
-    // Optimistic reference swap: copy agentAssets → skills → the section array containing the
-    // item and replace that item (field write notifies immediately; counts/toggles refresh on re-render)
+    // Optimistic reference swap down to the array holding the item: a field write notifies
+    // immediately, counts and toggles then refresh on re-render
     const st = useAppStore.getState();
     const skills = st.agentAssets?.skills as SkillsData | undefined;
     const replace = (arr: SkillItem[]) => arr.map((x) => (x === item ? { ...item, enabled: next } : x));
@@ -292,7 +274,7 @@ export default function SkillsPage() {
     }
     if (st.agentAssets && nextSkills) useAppStore.setState({ agentAssets: { ...st.agentAssets, skills: nextSkills } });
     send({ type: "asset_skill_toggle", name: item.name, enabled: next });
-    refreshExtSources(); // the ext-center tag beside the switch reads per-scope snapshots; refetch so the "disabled" tag follows the toggle
+    refreshExtSources(); // the ext-center tag reads per-scope snapshots; refetch so the "disabled" tag follows the toggle
   }
 
   async function onRowDelete(s: SkillItem) {
@@ -320,13 +302,11 @@ export default function SkillsPage() {
     }
   }
 
-  // Scope of the current section as { scope, cwd? } for the editor window's create request
   const scopeParts = (): { scope: string; cwd?: string } => {
     const ci = curSec.scope.indexOf(":");
     return ci < 0 ? { scope: curSec.scope } : { scope: curSec.scope.slice(0, ci), cwd: curSec.scope.slice(ci + 1) };
   };
 
-  // Rows lead into the page-level editor window (creation asks for the name there instead)
   if (edit) {
     return (
       <div className="set-page" id="pg-skills">
@@ -451,8 +431,8 @@ export default function SkillsPage() {
               ))}
         </div>
       </div>
-      {/* Skill settings card: schema rows plus the hand-written manualSkills picker share one
-          card (skills.manualSkills stays out of the section's keys, see placement.ts). */}
+      {/* skills.manualSkills stays out of the section's keys (see placement.ts) so the
+          hand-written picker can join this card instead of rendering through SchemaRows. */}
       <SchemaGroupTitle sections={[skillSection]} />
       <div className="set-card">
         <SchemaRowsBare sections={[skillSection]} />

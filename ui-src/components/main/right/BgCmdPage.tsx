@@ -1,10 +1,8 @@
 // Background commands page: aggregates session items (hub start/stop pairing + running and
-// settled bash/shell/eval) + the host's bg_jobs snapshot (auto-backgrounded jobs, which have
-// no live transcript row) + list + inline expand cards.
-// In the old version any global repaint collapsed expanded rows (DOM rebuild); in the React
-// version the expanded state is held by component state, so streaming updates keep rows open
-// and show the latest output (the liftEl collapse animation is skipped along with the
-// conditional rendering).
+// settled bash/shell/eval) with the host's bg_jobs snapshot (auto-backgrounded jobs, which have
+// no live transcript row).
+// In the DOM-rebuild version any global repaint collapsed expanded rows; the expanded state now
+// lives in component state, so streaming updates keep rows open and show the latest output.
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { JobWidgetView } from "@oh-my-pi/pi-tui/tools/job-widget";
@@ -32,7 +30,6 @@ interface SessionItemLike {
   toolCallId?: string;
 }
 
-// Aggregated background task entry
 interface BgTask {
   id: string;
   toolCallId?: string;
@@ -56,10 +53,9 @@ interface BgTask {
 }
 
 // Aggregate a session's background tasks: hub tool calls (start/stop/cancel paired by process
-// name) + terminal commands (running, plus the newest 10 settled ones) + bg_jobs snapshot rows
-// (auto-backgrounded jobs; the transcript rows only carry the stale "Backgrounded as job"
-// state, so the snapshot — pushed by the host on load and on each turn_start — is the source
-// of truth for them)
+// name), terminal commands (running, plus the newest 10 settled ones) and bg_jobs snapshot rows.
+// The snapshot is the source of truth for auto-backgrounded jobs: their transcript rows only
+// carry the stale "Backgrounded as job" state.
 function getBgTasksForSession(
   s: { items?: SessionItemLike[]; cwd?: string } | null | undefined,
   jobs: BgJobEntry[] | null | undefined,
@@ -70,7 +66,7 @@ function getBgTasksForSession(
   if (!s || !Array.isArray(s.items)) return { tasks: [], runningCount: 0 };
   const tasks: BgTask[] = [];
   const settled: BgTask[] = []; // finished terminal rows, oldest first (trimmed below)
-  const liveProcesses = new Map<string, BgTask>(); // procName -> taskRef
+  const liveProcesses = new Map<string, BgTask>();
 
   for (let i = 0; i < s.items.length; i++) {
     const it = s.items[i];
@@ -122,7 +118,7 @@ function getBgTasksForSession(
         taskItem.running = false;
         taskItem.statusText = t("right.bgStopped");
         if (procName && liveProcesses.has(procName)) {
-          const started = liveProcesses.get(procName)!; // assertion: get always hits after the has check
+          const started = liveProcesses.get(procName)!;
           started.running = false;
           started.statusText = t("right.bgStopped");
           liveProcesses.delete(procName);
@@ -201,7 +197,7 @@ function getBgTasksForSession(
   }
 
   const runningCount = tasks.filter((t) => t.running).length;
-  tasks.reverse(); // newest on top
+  tasks.reverse();
   return { tasks, runningCount };
 }
 
@@ -252,12 +248,10 @@ export default function BgCmdPage() {
   );
 }
 
-// Expand card: head (name left, working dir right on one line) + command or args + output
 function BgCmdExpand({ task }: { task: BgTask }) {
   const { t } = useTranslation();
   return (
     <div className="bgcmd-expand">
-      {/* 1. Card head: name on the left, the long working dir pinned to the right */}
       <div className="bgcmd-meta-row">
         {task.procName && (
           <span className="bgcmd-meta-item name" title={task.procName}>
@@ -272,7 +266,6 @@ function BgCmdExpand({ task }: { task: BgTask }) {
       </div>
       {/* Live widget for snapshot-sourced jobs: caption + whatever the job is doing now */}
       {(task.widget || task.caption) && <JobWidget view={task.widget ?? null} caption={task.caption} />}
-      {/* 2. Command line and args */}
       {task.command ? (
         <>
           <div className="bgcmd-meta-row" style={{ marginTop: "8px" }}>
@@ -288,7 +281,6 @@ function BgCmdExpand({ task }: { task: BgTask }) {
           <div className="font-mono text-[length:var(--code-fs,12px)] border border-line-soft rounded-sm py-2 px-2.5 my-1.5 overflow-auto whitespace-pre-wrap break-all text-text leading-[1.5] overscroll-contain" /* style-token-ignore */>{JSON.stringify(task.args, null, 2)}</div>
         </>
       ) : null}
-      {/* 3. Output and execution result */}
       <div className="bgcmd-meta-row" style={{ marginTop: "8px" }}>
         <b>{t("right.outputLabel")}</b>
       </div>

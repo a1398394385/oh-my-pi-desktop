@@ -35,7 +35,6 @@
 
 .annot-fab-act .pi-ic svg { display: block; width: 1em; height: 1em; }
 
-/* Comment card: replaces the pill once the action is clicked */
 .annot-card {
   position: fixed; left: 0; top: 0; z-index: 520;
   width: 380px; max-width: calc(100vw - 16px);

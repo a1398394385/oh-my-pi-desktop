@@ -2,8 +2,8 @@
 import { readFile } from "node:fs/promises";
 import { SessionManager } from "./bootstrap.ts";
 import { safeStderr } from "./stderr.ts";
-import { acpSavedBytes, collectAcpGain } from "./acp-gain.ts";
-import { collectAcpCompactionStats } from "./acp-stats.ts";
+import { accSavedBytes, collectAccGain } from "./acc-gain.ts";
+import { collectAccCompactionStats } from "./acc-stats.ts";
 
 export function streakFromDays(days: string[]): { current: number; longest: number } {
   const uniq = [...new Set(days)].sort();
@@ -128,10 +128,10 @@ export async function handleStatsHttp(req: Request, srv?: { timeout: (req: Reque
     return new Response(null, { headers: corsHeaders(req) });
   }
 
-  // ACP per-compression rows (usage-stats "ACP" section): the host owns this
-  // data — the base server has no notion of ACP — so it never reaches handleApi.
-  if (url.pathname === "/api/stats/acp") {
-    return Response.json(await collectAcpCompactionStats(url.searchParams.get("range")), { headers: corsHeaders(req) });
+  // ACC per-compression rows (usage-stats "ACC" section): the host owns this
+  // data — the base server has no notion of ACC — so it never reaches handleApi.
+  if (url.pathname === "/api/stats/acc") {
+    return Response.json(await collectAccCompactionStats(url.searchParams.get("range")), { headers: corsHeaders(req) });
   }
 
   if (url.pathname === "/api/events") {
@@ -173,11 +173,11 @@ export async function handleStatsHttp(req: Request, srv?: { timeout: (req: Reque
   try {
     const { handleApi } = await import("@oh-my-pi/omp-stats/server");
     let res = await handleApi(req);
-    // Gain dashboard: the base only knows snapcompact; ACP compaction benefit
-    // (host/acp-gain.ts) is merged on top so both sources show up. The base
+    // Gain dashboard: the base only knows snapcompact; ACC compaction benefit
+    // (host/acc-gain.ts) is merged on top so both sources show up. The base
     // payload is read and re-serialized only for this one endpoint.
     if (new URL(req.url).pathname === "/api/stats/gain" && res.ok) {
-      const merged = await mergeAcpGain(res, new URL(req.url));
+      const merged = await mergeAccGain(res, new URL(req.url));
       if (merged) res = merged;
     }
     const headers = new Headers(res.headers);
@@ -190,8 +190,8 @@ export async function handleStatsHttp(req: Request, srv?: { timeout: (req: Reque
   }
 }
 
-/** Fold ACP compaction totals into the base gain payload (same shape, plus the "acp" source). */
-async function mergeAcpGain(base: Response, url: URL): Promise<Response | null> {
+/** Fold ACC compaction totals into the base gain payload (same shape, plus the "acc" source). */
+async function mergeAccGain(base: Response, url: URL): Promise<Response | null> {
   const { GainSourceTotals } = {} as never; // type-only import below; keep runtime imports lazy
   void GainSourceTotals;
   const payload = (await base.json()) as {
@@ -201,28 +201,28 @@ async function mergeAcpGain(base: Response, url: URL): Promise<Response | null> 
     projects?: string[];
     project?: string | null;
   };
-  const acp = await collectAcpGain(url.searchParams.get("range"), url.searchParams.get("project"));
-  const acpTotals = {
-    savedTokens: acp.savedTokens,
-    savedBytes: acpSavedBytes(acp.savedTokens),
-    hits: acp.hits,
+  const acc = await collectAccGain(url.searchParams.get("range"), url.searchParams.get("project"));
+  const accTotals = {
+    savedTokens: acc.savedTokens,
+    savedBytes: accSavedBytes(acc.savedTokens),
+    hits: acc.hits,
     outputBytes: 0,
     originalBytes: 0,
     reductionPercent: null,
   };
-  payload.bySource = { ...(payload.bySource ?? {}), acp: acpTotals };
+  payload.bySource = { ...(payload.bySource ?? {}), acc: accTotals };
   const overall = payload.overall ?? (payload.overall = {});
   for (const k of ["savedTokens", "savedBytes", "hits"] as const) {
-    overall[k] = (overall[k] ?? 0) + acpTotals[k];
+    overall[k] = (overall[k] ?? 0) + accTotals[k];
   }
   const byDay = new Map(payload.timeSeries?.map((p) => [p.date, p]) ?? []);
-  for (const [day, tokens] of Object.entries(acp.byDay)) {
+  for (const [day, tokens] of Object.entries(acc.byDay)) {
     const point = byDay.get(day) ?? { date: day, snapcompact: 0, total: 0 };
     point.total = (point.total ?? 0) + tokens;
     byDay.set(day, point);
   }
   payload.timeSeries = [...byDay.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  payload.projects = [...new Set([...(payload.projects ?? []), ...acp.projects])];
+  payload.projects = [...new Set([...(payload.projects ?? []), ...acc.projects])];
   return Response.json(payload);
 }
 

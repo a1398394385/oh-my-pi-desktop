@@ -109,7 +109,7 @@ function computeValues(): Record<string, unknown> {
   return values;
 }
 
-// 12 condition functions implementing the semantics of the base settings-defs.ts CONDITIONS; each wrapped in try/catch returning false
+// Condition functions implementing the semantics of the base settings-defs.ts CONDITIONS; each wrapped in try/catch returning false
 function computeConditions(): Record<string, boolean> {
   const g = (k: string): unknown => {
     try {
@@ -245,7 +245,7 @@ export function modelsDefaults() {
   };
 }
 
-// Model role (@role) snapshot: 9 built-in roles first + custom roles present
+// Model role (@role) snapshot: built-in roles first + custom roles present
 // in settings.
 // value = the raw explicit config from modelRoles (may be "provider/model",
 // an "@smol" alias, or carry a ":level" suffix);

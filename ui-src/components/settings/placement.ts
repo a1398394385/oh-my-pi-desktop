@@ -1,16 +1,12 @@
-// Final placement (verbatim transcription of Appendix B): pageId → Section[].
+// Final placement: pageId → Section[].
 // Section.from = "tab/group name" expands that group's keys in SETTINGS_SCHEMA declaration
-// order (Object.keys order): includePrefix first (keep only prefix hits), then strip
-// excludePrefix/excludeKeys.
-// keys (explicit key list) is for advanced-page groups without UI metadata (generated at
-// runtime) and a few explicit sections. from + keys combine: the expanded group first,
-// then the explicit keys appended (ui-less keys adopted into a ui-carrying group's card).
-// Group titles are resolved in SchemaRows: titleZh ?? GROUPS_ZH[group] ?? group.
+// order: includePrefix first (keep only prefix hits), then strip excludePrefix/excludeKeys.
+// keys covers advanced-page groups without ui metadata (generated at runtime) and a few explicit
+// sections. from + keys combine: the expanded group first, then the explicit keys appended
+// (ui-less keys adopted into a ui-carrying group's card). Group titles resolve in SchemaRows.
 
-// Settings section shape: from and/or keys drive expansion; the rest are optional
-// filter/display fields.
-// titleZh/titleEn and hint/hintEn are paired bilingual fields (en falls back to the zh
-// value when absent); SchemaRows picks one per the active language.
+// Section shape: from and/or keys drive expansion; the rest are optional filter/display fields.
+// titleZh/titleEn and hint/hintEn are paired (en falls back to the zh value when absent).
 export interface Section {
   from?: string;
   includePrefix?: string[];
@@ -21,13 +17,11 @@ export interface Section {
   titleEn?: string;
   hint?: string;
   hintEn?: string;
-  // Visibility gate: the section renders only while the live settings value at
-  // `key` strictly equals `equals` (checked in SchemaRows against
-  // hostSettings.values; used by the memory page's backend-specific groups)
+  // Renders only while the live settings value at `key` strictly equals `equals`
+  // (memory page's backend-specific groups)
   when?: { key: string; equals: string };
-  // Stable id so a page can own the layout of its own sections (pg-computer
-  // renders each section as heading + one rounded card instead of SchemaRows'
-  // default heading + card pair)
+  // Lets a page own the layout of its own sections (pg-computer renders heading + one
+  // rounded card instead of SchemaRows' heading + card pair)
   id?: string;
 }
 
@@ -103,8 +97,6 @@ export const PAGE_PLACEMENT: Record<string, Section[]> = {
   ],
   "pg-skills": [
     {
-      // Merged section (was two cards): the skill-command registration toggle
-      // plus directory-level loading switches + custom roots + glob allowlist.
       titleZh: "技能设置",
       titleEn: "Skill settings",
       keys: [
@@ -126,8 +118,7 @@ export const PAGE_PLACEMENT: Record<string, Section[]> = {
   ],
 
   // ── New topic pages (pg-* components + SchemaRows) ──
-  // Model page: catalog/roles live in the ModelManager page opened from the first row;
-  // everything here is the model-behavior schema (formerly its own page).
+  // Model page: catalog/roles live in the ModelManager page opened from the first row.
   "pg-model": [
     { from: "model/Thinking", excludeKeys: ["hideThinkingBlock"] },
     { titleZh: "思考预算", titleEn: "Thinking budgets", hint: "不同思考级别下用于推理的 token 预算", hintEn: "Token budget used for reasoning at each thinking level", keys: ["thinkingBudgets.minimal", "thinkingBudgets.low", "thinkingBudgets.medium", "thinkingBudgets.high", "thinkingBudgets.xhigh", "thinkingBudgets.max"] },
@@ -634,9 +625,6 @@ for (const [p, keys] of Object.entries(DEFAULT_PAGE_KEYS)) {
   }
 }
 
-/**
- * Map every key to its settings page pageId per the placement rules
- */
 export function buildKeyToPageMap(schema?: Record<string, SchemaDef> | null): Record<string, string> {
   const map: Record<string, string> = { ...STATIC_KEY_PAGE_MAP };
   if (schema) {
@@ -658,9 +646,6 @@ export function buildKeyToPageMap(schema?: Record<string, SchemaDef> | null): Re
   return map;
 }
 
-/**
- * Locate the pageId for a key per placement.ts
- */
 export function getPageIdForKey(key: string, schema?: Record<string, SchemaDef> | null): string {
   if (SPECIAL_KEY_PAGES[key]) return SPECIAL_KEY_PAGES[key];
   if (schema) {

@@ -26,7 +26,7 @@ export interface ModelEdit {
   costOutput: string;
   costCacheRead: string;
   costCacheWrite: string;
-  input: "" | "text" | "text-image"; // accepted modalities
+  input: "" | "text" | "text-image";
   reasoning: "" | "on" | "off";
   supportsTools: "" | "on" | "off";
   thinkingMode: string; // "" = inherit
@@ -88,7 +88,6 @@ export function buildRow(modelId: string, e: ModelEdit): Record<string, unknown>
   return row;
 }
 
-/** Toggle-on prefill, field by field: saved custom value > catalog value > endpoint-reported */
 function prefillFrom(m: { name: string; catalog: ManualProbeCatalogMatch | null; saved: ManualProbeCatalogMatch | null; probedContext?: number | null; probedMaxTokens?: number | null }): ModelEdit {
   const pick = (k: "name" | "contextWindow" | "maxTokens"): string | number | null => {
     const saved = m.saved?.[k];
@@ -121,7 +120,6 @@ function prefillFrom(m: { name: string; catalog: ManualProbeCatalogMatch | null;
   };
 }
 
-/** placeholder for an unedited field: catalog match first, endpoint-reported value second */
 function placeholderFor(edited: string, catalogValue: number | null | undefined, probedValue: number | null | undefined): string {
   if (edited) return "";
   if (catalogValue != null) return String(catalogValue);
@@ -129,8 +127,7 @@ function placeholderFor(edited: string, catalogValue: number | null | undefined,
   return "";
 }
 
-// Generic tri-state dropdown (boxed .sel + .menu, same behavior as McpPage's Sel:
-// click to toggle, checkmark on selection, click-outside close)
+// Tri-state dropdown mirroring McpPage's boxed form select (mcp-form-sel); "" = inherit
 function MetaSel({ value, onChange, options, inheritLabel, disabled }: {
   value: string;
   onChange: (v: string) => void;
@@ -219,7 +216,6 @@ export default function ModelMetaEditor({ modelId, displayName, catalog, saved, 
   };
   const e = edit;
 
-  // Inherit-option label names the concrete catalog value when one is known
   const inheritLabel = (concrete: string | null) =>
     concrete ? t("settingsPage.model.wizardInheritWith", { value: concrete }) : t("settingsPage.model.wizardInherit");
 
@@ -254,7 +250,6 @@ export default function ModelMetaEditor({ modelId, displayName, catalog, saved, 
           title={t("settingsPage.model.wizardCustomMeta")}
           onClick={(ev) => {
             ev.stopPropagation();
-            // On: prefill from saved custom metadata, else catalog, else endpoint values; off: reset to bare
             update(e.custom ? { ...EMPTY_EDIT } : prefillFrom({ name: displayName, catalog, saved, probedContext, probedMaxTokens }));
           }}
         >

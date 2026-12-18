@@ -1,8 +1,9 @@
-// RPC handler aggregation and dispatch. Merges the thirteen domain handler
-// tables; unknown commands reply with the error frame (matching the old switch
-// default). Exceptions are caught by the message shell in main.ts and returned
-// as error frames. Exhaustiveness is guarded by the RPC manifest check in
-// scripts/check-capabilities.mjs (every listed method resolvable); the handler
+// RPC handler aggregation and dispatch. Merges the domain handler tables;
+// unknown commands reply with the error frame (matching the old switch default).
+// Exceptions are caught by the message shell in main.ts and returned as error
+// frames. Exhaustiveness is guarded by the RPC manifest check in
+// scripts/check-capabilities.mjs, which diffs capabilities.json and the wire
+// request union against the dispatched method set.
 import { sessionHandlers } from "./session";
 import { promptHandlers } from "./prompt";
 import { filesHandlers } from "./files";

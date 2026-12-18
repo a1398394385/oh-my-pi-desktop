@@ -1,8 +1,6 @@
-// Highlighting React binding: useCodeTokens fetches tokens asynchronously
-// (first render plain text, repainted on completion; theme switches trigger a
-// refetch under the new theme via MutationObserver; the cache key includes the
-// theme, so no recomputation). <CodeTokens> renders one line of tokens as
-// colored spans; tokens without color use the inherited color.
+// Highlighting React binding: useCodeTokens paints plain text first and repaints when
+// the async token fetch lands; <CodeTokens> renders one line of tokens as colored
+// spans.
 import { useEffect, useState } from "react";
 import { highlightCode, currentCodeTheme, subscribeCodeTheme, type HighlightToken } from "./highlighter";
 

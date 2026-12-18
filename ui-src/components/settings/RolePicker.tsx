@@ -1,9 +1,7 @@
-// Shared two-level cascade model picker. `ModelCascadePicker` is the generic
-// interaction (trigger .sel + provider menu + hover flyout); `RolePicker` is the
-// role-specific shell consumed by the Model page's chat-role editor (RolesView)
-// and the Special features page — candidate filtering mirrors the base's
-// roleCandidatePool. The keepalive targets picker (ExperimentalPage) consumes the
-// generic picker directly.
+// Shared two-level cascade model picker: `ModelCascadePicker` is the generic interaction
+// (trigger .sel + provider menu + hover flyout), `RolePicker` the role-specific shell consumed
+// by the Model page's chat-role editor and the Special features page. Candidate filtering
+// mirrors the base's roleCandidatePool; the keepalive targets picker uses the generic picker.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAppStore, send, effZoom } from "../../store";
 import { t } from "../../i18n";
@@ -12,7 +10,7 @@ export type { PickerModel, PickerRole } from "../shared/models/ModelCascadeMenu"
 import Icon from "../../Icon";
 import { claimDropdown, releaseDropdown } from "../../lib/dropdownExclusive";
 
-// Catalog model entry (modelCatalog field, landed from the models_catalog reply; fields sent by host)
+// Catalog model entry from the models_catalog reply
 export interface CatalogModel {
   id: string;
   name: string;
@@ -26,8 +24,6 @@ export interface CatalogModel {
   vision?: boolean;
   authSource?: string; // "cred" stored credential / "config" hand-written in models.yml
 }
-
-// (role pickers) and synthesized entries (keepalive: composer-menu modelNames) both fit
 
 // Model role entry (modelRoles field)
 export interface ModelRole {
@@ -89,9 +85,9 @@ function referencesBackTo(roles: ReadonlyArray<ModelRole>, selfId: string, targe
   return false;
 }
 
-// Current value display of the role selector: unconfigured → "default · <resolved model>" (the
-// built-in priority chain's actual target, e.g. the judge chain's typesafe/jev-latest); exact
-// catalog model hit → model name; otherwise (alias / level-suffixed) → raw value
+// Current value display of the role selector: an unconfigured role shows the model the built-in
+// priority chain actually resolves to (e.g. the judge chain's typesafe/jev-latest), an exact
+// catalog hit shows the model name, anything else (alias / level-suffixed) shows the raw value
 export function roleSelLabel(role: ModelRole): string {
   if (!role.value) {
     if (role.id === "default") return t("settingsPage.model.roleUnset");
@@ -104,13 +100,11 @@ export function roleSelLabel(role: ModelRole): string {
 }
 
 /**
- * Generic two-level cascade picker: level-1 provider rows + hover right flyout,
- * interaction aligned with the composer model menu (180ms hover-intent delay /
- * 150ms grace close / squeeze instead of a flip-left on right-edge overflow). The flyout is mounted
- * under .sel rather than inside the level-1 menu — .menu.model carries
- * overflow-y:auto which would clip absolutely positioned children. Widths
- * unified by .mp-role-sel / .mp-role-menu. `models` is the already-filtered
- * candidate list; provider grouping happens here.
+ * Generic two-level cascade picker: level-1 provider rows + hover right flyout, aligned with the
+ * composer model menu (180ms hover-intent delay / 150ms grace close / squeeze instead of a
+ * flip-left on right-edge overflow). The flyout is mounted under .sel rather than inside the
+ * level-1 menu: .menu.model carries overflow-y:auto, which would clip absolutely positioned
+ * children. `models` is the already-filtered candidate list; provider grouping happens here.
  */
 export function ModelCascadePicker({
   models,
@@ -120,20 +114,18 @@ export function ModelCascadePicker({
   disabled,
   roles,
   roleLabel,
-  // Rendered when both the candidate list and the role section are empty
-  // (RolePicker passes a "no models" hint; keepalive's synthesized list never hits this)
+  // Shown when both the candidate list and the role section are empty (RolePicker passes a
+  // "no models" hint; keepalive's synthesized list never hits this)
   emptyContent,
   onPick,
   onPickRole,
 }: {
   models: ReadonlyArray<PickerModel>;
   label: ReactNode;
-  // Model id marked ✓ in the flyout (role value; keepalive adds nothing)
   selectedId?: string;
-  // Role id marked ✓ in the roles flyout (role rows storing "@role" values)
   selectedRoleId?: string;
   disabled?: boolean;
-  // Referenceable-role section above the provider cascade (settings role rows)
+  // Referenceable-role section above the provider cascade
   roles?: ReadonlyArray<PickerRole>;
   roleLabel?: string;
   emptyContent?: ReactNode;
@@ -146,7 +138,6 @@ export function ModelCascadePicker({
   // the whole upward language including the caret rotation
   const [up, setUp] = useState(false);
   const selRef = useRef<HTMLDivElement>(null);
-  // Close on click outside the selector (global equivalent of the old closeAllMenus)
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
@@ -161,10 +152,9 @@ export function ModelCascadePicker({
     };
   }, [open]);
 
-  // Level-1 menu placement: defaults to the CSS "drop below" (.sel > .menu);
-  // when the rendered menu overflows the settings scroll area's bottom edge,
-  // flip to .sel-up (bottom-anchored) if more room remains above, otherwise cap
-  // the height and scroll internally — same policy as the flyout below
+  // Level-1 menu placement: defaults to the CSS "drop below" (.sel > .menu); when the rendered menu
+  // overflows the settings scroll area's bottom edge, flip to .sel-up (bottom-anchored) if more room
+  // remains above, otherwise cap the height and scroll internally — same policy as the flyout below
   const positionMenu = (menu: HTMLDivElement) => {
     const sel = selRef.current;
     if (!sel) return;
@@ -183,14 +173,12 @@ export function ModelCascadePicker({
     menu.style.overflowY = "auto";
   };
 
-  // Flyout coordinates: relative to .sel (offsetParent). The level-2 list defaults to opening upward —
-  // bottom edge aligned with the provider row's bottom edge
-  // (both menus pad 5px; +5 aligns the last row with the row height), so it never pushes past
-  // the settings scroll area's bottom; when space above is insufficient, flip to top-anchored
-  // growing downward if more room remains below (long model lists stay visible instead of
-  // clamping to a few rows), capping height + scrolling internally on the tighter side.
-  // 2px of air separates it from the level-1 menu; no room to the right squeezes the flyout
-  // (clipped names then scroll on hover) instead of flipping it back over level 1.
+  // Flyout coordinates are relative to .sel (offsetParent). The level-2 list opens upward by
+  // default, its bottom edge aligned with the provider row's bottom edge (both menus pad 5px, so
+  // +5 lands on the row height), which keeps it inside the settings scroll area. When space above
+  // runs out it flips to top-anchored and grows downward if more room remains below, capping height
+  // and scrolling on the tighter side. 2px of air separates it from the level-1 menu; no room to
+  // the right squeezes the flyout instead of flipping it back over level 1.
   const positionFlyout = (menu: HTMLDivElement, fly: HTMLDivElement, row: HTMLDivElement) => {
     const sel = selRef.current;
     if (!sel) return;
@@ -211,7 +199,6 @@ export function ModelCascadePicker({
     const availBelow = Math.round((boundRect.bottom - rowRect.top) / z) - 4;
     if (fly.offsetHeight > availAbove) {
       if (availBelow > availAbove) {
-        // Not enough room above: anchor the flyout's top at the provider row's top and grow down
         fly.style.bottom = "auto";
         fly.style.top = rowTop - 5 + "px";
         fly.style.maxHeight = Math.max(80, availBelow) + "px";
@@ -255,9 +242,8 @@ export function ModelCascadePicker({
   );
 }
 
-/** Role row's picker: candidate filtering by the role's accepted kinds, value
- * display and write-back stay role-specific; the cascade interaction lives in
- * ModelCascadePicker. */
+/** Role row's picker: candidate filtering by the role's accepted kinds, value display and
+ * write-back stay role-specific; the cascade interaction lives in ModelCascadePicker. */
 export function RolePicker({ role, allModels }: { role: ModelRole; allModels: CatalogModel[] }) {
   const modelRoles = useAppStore((s) => s.modelRoles);
   // Reference section: chat-section roles only (a kind role's value must expand to a
@@ -276,7 +262,6 @@ export function RolePicker({ role, allModels }: { role: ModelRole; allModels: Ca
           .map((r) => ({
             id: r.id,
             name: r.name,
-            // What the target currently resolves to ("Not set" when unconfigured)
             resolved: r.resolved ?? t("settingsPage.model.roleUnset"),
             resolvedName: r.resolvedName,
           }));
@@ -288,8 +273,8 @@ export function RolePicker({ role, allModels }: { role: ModelRole; allModels: Ca
       selectedRoleId={referencedRoleId(role.value) ?? undefined}
       roles={roleRefs}
       roleLabel={roleRefs.length > 0 ? t("settingsPage.model.roleRefGroup") : undefined}
-      // Empty-state row shown when the role's kind filter leaves no candidates
-      // (same .mi empty styling as the composer's no-models row)
+      // Empty state when the role's kind filter leaves no candidates (same .mi empty styling
+      // as the composer's no-models row)
       emptyContent={
         <div className="mi empty" style={{ color: "var(--dim)", cursor: "default", justifyContent: "center", padding: "8px 12px" }}>
           {t("settingsPage.cap.emptyModels")}

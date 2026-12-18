@@ -80,8 +80,6 @@ function supervisor(): Promise<Supervisor> {
 	return supervisorPromise;
 }
 
-
-// ---------- Mirror state ----------
 let pollTimer: Timer | null = null;
 let lastTabsJson = "[]";
 let lastTabs: MirrorTabInfo[] = [];
@@ -97,7 +95,6 @@ let attachBackoffUntil = 0;
 // the error repeats every tick — report once, stay silent until a tick succeeds.
 let pollFailed = false;
 
-// ---------- Lifecycle (main.ts) ----------
 export function startBrowserMirror(): void {
 	if (pollTimer) return;
 	pollTimer = setInterval(() => void poll(), POLL_MS);
@@ -115,7 +112,6 @@ export function browserMirrorOnWsClose(ws: MirrorWs): void {
 	}
 }
 
-// ---------- RPC surface (host/rpc/browser.ts) ----------
 export function browserMirrorSubscribe(ws: MirrorWs, opts: { width?: number }): void {
 	uiWs = ws;
 	subscribed = true;
@@ -146,7 +142,6 @@ export function browserMirrorSelect(name: string): void {
 	void poll();
 }
 
-// ---------- Interactive input (UI -> CDP Input domain) ----------
 // The mirror is bidirectional: the UI maps viewport clicks to page CSS
 // coordinates and posts them here; forwarding goes to the attached tab's CDP
 // session only, silently dropped otherwise (no attachment / other tab).
@@ -275,7 +270,6 @@ function dispatchInput(input: MirrorInput, cdp: CDPSession): void {
 	}
 }
 
-// ---------- Element picker (UI -> CDP DOM/CSS/Overlay domains) ----------
 // DevTools' own inspect flow, riding the mirror's CDP session: DOM.getNodeForLocation
 // resolves the node under the pointer, Overlay.highlightNode paints the inspector's
 // highlight + info card, and both land in the screencast stills the UI already shows
@@ -391,7 +385,6 @@ async function probeElement(cdp: CDPSession, x: number, y: number): Promise<Pick
 	};
 }
 
-// ---------- Poll: registry snapshot + diff + attach reconciliation ----------
 async function poll(): Promise<void> {
 	try {
 		const { listTabs, getTab } = await supervisor();

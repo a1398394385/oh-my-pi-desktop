@@ -16,14 +16,14 @@ import type {
 // (no AgentType*/Cost*/Trace*/SessionSummary); the official dashboard client
 // imports from shared-types directly, so we mirror that here.
 export * from "@oh-my-pi/omp-stats/shared-types";
-// Gain dashboard: the host's stats server folds ACP compaction totals into
-// /api/stats/gain (host/acp-gain.ts), so the gain types extend the base shape
+// Gain dashboard: the host's stats server folds ACC compaction totals into
+// /api/stats/gain (host/acc-gain.ts), so the gain types extend the base shape
 // locally (local exports shadow the star re-export).
-export type GainSource = "snapcompact" | "acp";
+export type GainSource = "snapcompact" | "acc";
 export interface GainTimeSeriesPoint {
   date: string;
   snapcompact: number;
-  acp: number;
+  acc: number;
   total: number;
 }
 export interface GainSourceTotals {
@@ -82,8 +82,8 @@ export interface RequestDetails extends MessageStats {
 
 export type TimeRange = "1h" | "24h" | "7d" | "30d" | "90d" | "all";
 
-/** One ACP compression (host/acp-stats.ts AcpCompactionRow), served by /api/stats/acp. */
-export interface AcpCompactionRow {
+/** One ACC compression (host/acc-stats.ts AccCompactionRow), served by /api/stats/acc. */
+export interface AccCompactionRow {
   id: string;
   createdAt: number;
   model: string;

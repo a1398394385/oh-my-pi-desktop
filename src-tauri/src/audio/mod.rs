@@ -153,7 +153,7 @@ impl Analyzer {
 /// holding the handle here is what lets a restart join the old thread.
 #[derive(Default)]
 pub struct AudioState {
-    inner: Mutex<Option<Capture>>,
+    inner: Arc<Mutex<Option<Capture>>>,
 }
 
 struct Capture {
@@ -190,27 +190,44 @@ pub fn audio_devices() -> Result<Vec<AudioDevice>, String> {
 }
 
 /// Start (or restart) loopback capture, streaming spectrum frames as
-/// `rail-spectrum` events. Dropping the previous capture joins its thread, so
-/// restarting never stacks threads.
+/// `rail-spectrum` events. Runs off the main thread and stops the previous
+/// capture before spawning the replacement so two sessions never overlap.
 #[tauri::command]
-pub fn audio_start(app: AppHandle, state: tauri::State<'_, AudioState>, device_id: String) -> Result<(), String> {
-    let stop = Arc::new(AtomicBool::new(false));
-    let thread_stop = stop.clone();
-    let handle = std::thread::Builder::new()
-        .name("rail-audio".into())
-        .spawn(move || capture_loop(app, thread_stop, device_id))
-        .map_err(|e| e.to_string())?;
-    let mut guard = state.inner.lock().map_err(|e| e.to_string())?;
-    *guard = Some(Capture { stop, handle: Some(handle) });
-    Ok(())
+pub async fn audio_start(
+    app: AppHandle,
+    state: tauri::State<'_, AudioState>,
+    device_id: String,
+) -> Result<(), String> {
+    let inner = state.inner.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = inner.lock().map_err(|e| e.to_string())?;
+        // Join the previous capture thread before starting a new one so two
+        // platform capture streams never race each other.
+        *guard = None;
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = stop.clone();
+        let handle = std::thread::Builder::new()
+            .name("rail-audio".into())
+            .spawn(move || capture_loop(app, thread_stop, device_id))
+            .map_err(|e| e.to_string())?;
+        *guard = Some(Capture { stop, handle: Some(handle) });
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
-/// Stop capture. Safe to call when nothing is running.
+/// Stop capture off the main thread. Safe to call when nothing is running.
 #[tauri::command]
-pub fn audio_stop(state: tauri::State<'_, AudioState>) -> Result<(), String> {
-    let mut guard = state.inner.lock().map_err(|e| e.to_string())?;
-    *guard = None;
-    Ok(())
+pub async fn audio_stop(state: tauri::State<'_, AudioState>) -> Result<(), String> {
+    let inner = state.inner.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = inner.lock().map_err(|e| e.to_string())?;
+        *guard = None;
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Blocking capture loop: open the capture, then pump frames until the stop

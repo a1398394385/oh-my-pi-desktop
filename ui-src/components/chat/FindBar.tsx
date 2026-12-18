@@ -14,7 +14,6 @@ import { t } from "../../i18n";
 import { patchActiveItem } from "./parts";
 import Icon from "../../Icon";
 
-// Find index entry: the key shares the same source as the data-fk anchors in items.tsx
 interface FindMatch {
   key: string;
   text: string;

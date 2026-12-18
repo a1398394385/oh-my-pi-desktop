@@ -21,7 +21,6 @@ export interface RemoteWorkspaceInfo {
   remotePath: string;
 }
 
-/** Marker file name inside the stub's `.omp` directory. */
 const MARKER_FILE = "remote-workspace.json";
 
 /** Filesystem-safe, length-capped dir fragment for a remote path. */

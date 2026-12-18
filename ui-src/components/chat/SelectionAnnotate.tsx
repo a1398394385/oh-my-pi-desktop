@@ -1,11 +1,9 @@
-// Floating comment action over assistant output: selecting text in a message
-// bubble (or in a subagent's result block) shows a dark pill next to the
-// selection; it opens a small card with the quoted excerpt and an optional
-// comment. Submitting stores a pending note (store/annotations) that the
-// composer renders as a chip and the send path prepends to the prompt.
-// The file / diff panes trigger the same pill and the same card; their note
-// additionally carries the absolute path and line span of the text, which is
-// the only difference (the pane tags its rows with data-annot-file / data-line).
+// Floating comment action over assistant output: selecting text in a message bubble (or in a
+// subagent's result block) shows a dark pill next to the selection; it opens a small card with
+// the quoted excerpt and an optional comment. Submitting stores a pending note
+// (store/annotations) that the composer renders as a chip and the send path prepends to the
+// prompt. The file / diff panes trigger the same pill and card; their note additionally carries
+// the absolute path and line span of the text, which is the only difference.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";

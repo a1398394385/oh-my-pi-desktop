@@ -7,8 +7,6 @@ export const hubExtZh = {
   bgRunning: "运行中",
   bgExit: "退出码 {{code}}",
   bgCancel: "停止该任务",
-  stopSub: "停止",
-  openSub: "打开会话",
   warming: "缓存保温中",
 };
 export default hubExtZh;

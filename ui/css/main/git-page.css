@@ -703,11 +703,6 @@ body.gp-resizing-y, body.gp-resizing-y * { cursor: row-resize !important; user-s
 }
 
 /* Each aligned row is one grid row: split = gutter | old | gutter | new, the
-   single-column views lose one text track. The two `1fr` tracks of `split`
-   resolve to the same width even at max-content sizing, so the halves stay equal
-   however long the longest line is. Fixed height and `pre` keep one row one
-   line, which is what makes one shared offset correct. */
-/* Each aligned row is one grid row: split = gutter | old | gutter | new, the
    single-column views lose the second text track. Rows are exactly the viewport
    wide and every text track is `minmax(0, 1fr)`, so a long line ellipsises
    instead of stretching the row and pushing the gutters out of sight. Fixed

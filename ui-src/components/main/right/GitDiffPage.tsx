@@ -1,6 +1,5 @@
-// Git Diff page: toolbar above the list (commit message/commit/push) + file tree/flat view +
-// inline write operations + per-file in-house lightweight diff detail (fixed rb-head +
-// scrolling rb-scroll skeleton).
+// Git Diff page: toolbar (commit message/commit/push), file tree/flat navigator and the per-file
+// diff detail (fixed rb-head + scrolling rb-scroll skeleton).
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,18 +16,16 @@ import { subscribeViewed, toggleViewed, viewedKey, viewedSnapshot } from "../git
 import { langOfPath } from "../../../lib/highlighter";
 import type { GitStatusFile } from "../../../types/frames";
 
-// A git diff file entry uses types/frames' GitStatusFile (staged/unstaged are status chars; empty string = none),
-// plus the fields the host adds for rename display, generated-file folding and viewed marks. All optional, so a
-// frame from a host that predates them still renders.
+// GitStatusFile (staged/unstaged are status chars; empty string = none) plus the fields the host
+// adds for rename display, generated-file folding and viewed marks. All optional, so a frame from
+// a host that predates them still renders.
 type GitFileEntry = GitStatusFile & { origPath?: string; generated?: boolean; fingerprint?: string };
 
-// Path tree node (product of buildTree)
 interface GitTreeNode {
   dirs: Map<string, GitTreeNode>;
   files: GitFileEntry[];
 }
 
-// State shape of the discard confirm dialog (matches ConfirmDialog props)
 interface DiscardConfirm {
   title: string;
   message: string;
@@ -39,20 +36,15 @@ interface DiscardConfirm {
 
 type GitWriteOp = "stage" | "unstage" | "discard" | "commit" | "push";
 
-// ---------- git write-operation busy loop (old right.js gitBusy semantics) ----------
-// In-flight write marker: { op, prev } (prev = the rightState.gitWrite reference before the
-// operation started).
-// The store doesn't guarantee the needed behavior on git write replies (the success path's
-// refreshGitDiff sends no request when cwd is unchanged), so close the loop by polling the
-// gitWrite reference every 120ms — local git ops are millisecond-scale, push seconds-scale, so
-// the poll lives very briefly.
-// busy is a module-level singleton, not a store field: set/clear swaps the reference and
-// notifies lightweight subscribers (useGitBusy) —
-// components subscribing to store selectors don't see module vars; the old global re-render
-// (legacy notify bump) is replaced by this
+// git write-operation busy loop: an in-flight write is { op, prev } (prev = rightState.gitWrite
+// before the operation started). The store gives no reliable completion signal (the success path's
+// refreshGitDiff sends no request when cwd is unchanged), so poll the gitWrite reference every
+// 120ms — local ops are millisecond-scale, push seconds-scale, so the poll lives very briefly.
+// gitBusy is a module singleton, not a store field: store selectors never see module vars, so
+// set/clear swaps the reference and notifies useGitBusy subscribers instead.
 let gitBusy: { op: GitWriteOp; prev: unknown } | null = null;
 const gitBusySubs = new Set<() => void>();
-/** Read gitBusy and subscribe to its changes (set/clear swaps the reference, re-rendering; getSnapshot returns the module var with a stable reference) */
+/** Subscribe to the module-level busy flag; getSnapshot keeps a stable reference until set/clear swaps it */
 function useGitBusy() {
   return useSyncExternalStore(
     (fn) => {
@@ -62,7 +54,7 @@ function useGitBusy() {
     () => gitBusy,
   );
 }
-let gitBusyTimer: TimerHandle | undefined; // setInterval handle (reuses store's TimerHandle; undefined has the old null semantics)
+let gitBusyTimer: TimerHandle | undefined; // undefined, not null: clearInterval tolerates it
 const GIT_WRITE_REPLY: Record<GitWriteOp, string> = { stage: "git_staged", unstage: "git_unstaged", discard: "git_discarded", commit: "git_committed", push: "git_pushed" };
 function startGitBusy(op: GitWriteOp) {
   gitBusy = { op, prev: useAppStore.getState().rightState.gitWrite };
@@ -72,7 +64,7 @@ function startGitBusy(op: GitWriteOp) {
     const w = useAppStore.getState().rightState.gitWrite;
     if (!gitBusy || !w || w === gitBusy.prev || w.type !== GIT_WRITE_REPLY[gitBusy.op]) return;
     if (w.ok && gitBusy.op === "commit") {
-      // Commit success clears the input (fresh rightState reference, formerly mutate + notify at the end)
+      // Commit success clears the input (fresh rightState reference so subscribers re-render)
       useAppStore.setState((st) => ({ rightState: { ...st.rightState, commitMsg: "" } }));
     }
     gitBusy = null;
@@ -82,13 +74,12 @@ function startGitBusy(op: GitWriteOp) {
   }, 120);
 }
 
-// Clicking a file row enters the detail: request the per-file diff
 function requestFileDiff(s: { cwd: string }, filePath: string) {
   setBump({ selectedFile: filePath });
   loadFileDiff(s, filePath);
 }
 
-// Fetch one file's diff without entering the detail (generated rows unfold in place first)
+// Without entering the detail: generated rows unfold in place before the row click opens it
 function loadFileDiff(s: { cwd: string }, filePath: string) {
   useAppStore.setState((st) => ({ fileDiffCache: { ...st.fileDiffCache, loading: true, path: filePath } }));
   send({ type: "get_file_diff", cwd: s.cwd, path: filePath });
@@ -179,8 +170,7 @@ export default function GitDiffPage() {
     gitDiffCache.cwd === s.cwd
       ? [gitDiffCache.ahead > 0 ? `↑${gitDiffCache.ahead}` : "", gitDiffCache.behind > 0 ? `↓${gitDiffCache.behind}` : ""].filter(Boolean).join(" ")
       : "";
-  // Discard is destructive: goes through a confirm (cwd taken from activeOpen at initiation,
-  // aligned with the old gitCwd semantics)
+  // Discard is destructive: confirm first; the cwd is taken from activeOpen() when the send happens
   const onDiscard = (f: GitFileEntry) => {
     setConfirm({
       title: t("right.discardTitle"),
@@ -209,7 +199,6 @@ export default function GitDiffPage() {
           <span>{t(`right.gitOpState.${opState}` as any)}</span>
         </div>
       )}
-      {/* Toolbar: upstream sync badge + commit message input (value kept in rightState.commitMsg across repaints) + commit (all staged) + push */}
       <div className="flex items-center gap-1.5 pt-0.5 pb-2">
         {syncText && (
           <span className="text-ui-xs text-faint flex-none" title={gitDiffCache.upstream || undefined}>
@@ -222,9 +211,7 @@ export default function GitDiffPage() {
           placeholder={t("right.commitMsgPh")}
           value={rightState.commitMsg}
           onChange={(e) => {
-            // Typing is a silent write: swap the reference without bump, leaving the old
-            // useStore global subscription undisturbed (formerly a local force re-render, now
-            // replaced by this subscription)
+            // Silent write: swap the rightState reference without a bump, so no global re-render
             useAppStore.setState((st) => ({ rightState: { ...st.rightState, commitMsg: e.target.value } }));
           }}
         />
@@ -267,17 +254,15 @@ export default function GitDiffPage() {
   );
 }
 
-// File detail: back + path + line-level ops pinned at top, diff area scrolls (rendered by the in-house
-// LightweightDiff component)
 function GdFileDetail() {
   const { t } = useTranslation();
-  const selectedFile = useAppStore((st) => st.selectedFile); // the entry if (selectedFile) already guards non-null, same as the original
+  const selectedFile = useAppStore((st) => st.selectedFile); // assertion: the entry `if (selectedFile)` already guards non-null
   const fileDiffCache = useAppStore((st) => st.fileDiffCache);
   const sessionId = useAppStore((st) => (st.activePath ? st.openSessions.get(st.activePath)?.sessionId : undefined));
   const file = useAppStore((st) => st.gitDiffCache.files.find((f) => f.path === st.selectedFile));
   const gitBusy = useGitBusy();
   const [selected, setSelected] = useState<ReadonlySet<number>>(NO_LINES);
-  const [anchor, setAnchor] = useState<number | null>(null); // shift-click range start
+  const [anchor, setAnchor] = useState<number | null>(null);
   const [commentAt, setCommentAt] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [discardAsk, setDiscardAsk] = useState(false);
@@ -458,7 +443,6 @@ function GdFileDetail() {
   );
 }
 
-// File row: viewed toggle + status badge + file name + inline write ops (hover-revealed; shared by tree/flat views)
 function GitFileRow({ f, displayPath, depth, onDiscard }: { f: GitFileEntry; displayPath: string; depth: number; onDiscard: (f: GitFileEntry) => void }) {
   const { t } = useTranslation();
   const gitBusy = useGitBusy();
@@ -471,13 +455,11 @@ function GitFileRow({ f, displayPath, depth, onDiscard }: { f: GitFileEntry; dis
   const generatedSet = useGeneratedOpen(cwd);
   const fingerprint = f.fingerprint ?? "";
   const viewed = !!fingerprint && viewedSet.has(viewedKey(cwd, f.path, fingerprint));
-  // Generated rows open folded: the first click unfolds (and fetches the diff),
-  // the next one opens the detail.
   const folded = !!f.generated && !generatedSet.has(f.path);
   // The pulse flag is read via getState at render (not subscribed): setting it rides the
   // expandedDirs write driving this render; the silent macrotask reset triggers no
   // subscription — the kids-in class survives until the next render so the entrance animation
-  // isn't cut short (old notify semantics)
+  // isn't cut short
   const animateGdKids = useAppStore.getState().animateGdKids;
   return (
     <div
@@ -509,7 +491,6 @@ function GitFileRow({ f, displayPath, depth, onDiscard }: { f: GitFileEntry; dis
           than left to fail with a raw git error. */}
       <span className={"gd-badge " + badgeClass(f.code, !!f.conflict)}>{badgeLetter(f.code, !!f.conflict)}</span>
       <span className={"whitespace-nowrap overflow-hidden text-ellipsis " + (viewed ? "text-faint" : "text-text")}>{pathBase(displayPath)}</span>
-      {/* porcelain v2 rename record: the old name, kept on one line like the name itself */}
       {f.origPath && f.origPath !== f.path && (
         <span className="text-ui-xs text-faint whitespace-nowrap overflow-hidden text-ellipsis flex-none">← {f.origPath}</span>
       )}
@@ -575,8 +556,6 @@ function GitFileRow({ f, displayPath, depth, onDiscard }: { f: GitFileEntry; dis
   );
 }
 
-// Tree view: directory rows (caret + name + count) + file rows, indented by depth; child rows
-// play the entrance animation on expand
 function TreeLevel({ node, prefix, depth, onDiscard }: { node: GitTreeNode; prefix: string; depth: number; onDiscard: (f: GitFileEntry) => void }) {
   const rightState = useAppStore((st) => st.rightState);
   // The pulse flag is read via getState at render (not subscribed): same as GitFileRow; the
@@ -592,8 +571,8 @@ function TreeLevel({ node, prefix, depth, onDiscard }: { node: GitTreeNode; pref
         className={"flex items-center gap-[5px] text-ui-sm py-[3px] px-2 rounded-[5px] min-w-0 cursor-pointer text-dim hover:bg-hover-fill hover:text-text group" + (animateGdKids ? " kids-in" : "")} /* style-token-ignore */
         style={{ paddingLeft: 4 + depth * 14 + "px", animationDelay: depth * 15 + "ms" }}
         onClick={() => {
-          // Expand/collapse swaps in a new Set + new rightState reference (subscribers notice
-          // by reference); set the pulse animation flag on expand
+          // Fresh Set + fresh rightState reference: subscribers notice by reference. The pulse
+          // flag is set on expand only, so collapsing doesn't replay the entrance animation
           useAppStore.setState((st) => {
             const expandedDirs = new Set(st.rightState.expandedDirs);
             let animateGdKids = st.animateGdKids;
@@ -606,7 +585,7 @@ function TreeLevel({ node, prefix, depth, onDiscard }: { node: GitTreeNode; pref
             return { rightState: { ...st.rightState, expandedDirs }, animateGdKids };
           });
           setTimeout(() => {
-            useAppStore.setState({ animateGdKids: false }); // silent reset: no subscribers → no render; kids-in class stays (animation finishes), same semantics as the original
+            useAppStore.setState({ animateGdKids: false }); // silent reset: no subscribers means no render, so the kids-in class stays and the animation finishes
           }, 0);
         }}
       >
@@ -625,11 +604,10 @@ function TreeLevel({ node, prefix, depth, onDiscard }: { node: GitTreeNode; pref
   return <>{rows}</>;
 }
 
-// Porcelain XY, read by column: X is the index/staged state, Y the worktree
-// state. The old version tested `code.includes("A")` / `=== "?"` against a
-// trimmed 2-char string, so "??" (untracked) never matched "?" and every new
-// file rendered as "M". Untracked is a new file by definition; a conflict gets
-// its own letter because neither column means anything on its own there.
+// Porcelain XY, read by column: X is the index/staged state, Y the worktree state. An earlier
+// version tested `code.includes("A")` / `=== "?"` against a trimmed 2-char string, so "??"
+// (untracked) never matched "?" and every new file rendered as "M". Untracked is a new file by
+// definition; a conflict gets its own letter because neither column means anything on its own there.
 function primaryStatus(code: string, conflict: boolean): string {
   if (conflict) return "C";
   if (code === "??" || code === "!!") return "A";
@@ -656,7 +634,6 @@ function badgeClass(code: string, conflict: boolean): string {
   }
 }
 
-// Paths → directory tree (ordered dir Map + file arrays)
 function buildTree(files: GitFileEntry[]): GitTreeNode {
   const root: GitTreeNode = { dirs: new Map(), files: [] };
   for (const f of files) {
@@ -664,7 +641,7 @@ function buildTree(files: GitFileEntry[]): GitTreeNode {
     let node = root;
     for (let i = 0; i < parts.length - 1; i++) {
       if (!node.dirs.has(parts[i])) node.dirs.set(parts[i], { dirs: new Map(), files: [] });
-      node = node.dirs.get(parts[i])!; // assertion: the previous line guarantees existence (get right after has/set)
+      node = node.dirs.get(parts[i])!; // assertion: the has/set above guarantees existence
     }
     node.files.push(f);
   }

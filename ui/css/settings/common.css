@@ -517,7 +517,6 @@
 /* per settings page: the title-to-first-element gap is enlarged uniformly (replacing hand-written margin-top in pages) */
 .set-page > .set-tt + * { margin-top: 29px; }
 
-/* explanatory text under the models page title */
 .set-desc { font-size: var(--ui-fs-sm); color: var(--faint); }
 
 .stag {
@@ -644,8 +643,6 @@
 
 .skill-item-row.on .mem-caret svg, .mcp-server-row.on .mem-caret svg { transform: rotate(0deg); }
 
-/* the toggle reuses the site-wide .tg (accent color + spring slide), see its definition on the settings page */
-/* delete trash button */
 .skill-trash-btn {
   background: none;
   border: none;

@@ -1,4 +1,4 @@
-// Cross-domain pure formatting helpers (stateless, moved over from store.ts; P3 wave 2)
+// Cross-domain pure formatting helpers (stateless)
 import { t } from "../i18n";
 export function fmtTokens(n: number | null | undefined): string {
   if (n == null) return "—";
@@ -23,7 +23,7 @@ export function pathBase(p: string | null | undefined): string {
   return s.slice(Math.max(s.lastIndexOf("/"), s.lastIndexOf("\\")) + 1);
 }
 
-// Duration formatting (milliseconds): seconds / min-sec / hour-min (moved over from fmtDurationMs in settings/StatsPage, shared across pages)
+// Duration formatting (milliseconds): seconds / min-sec / hour-min; shared across pages
 export function fmtDurationMs(ms: number | null | undefined): string {
   if (!ms) return "—";
   const s = Math.round(ms / 1000);

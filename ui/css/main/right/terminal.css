@@ -1,6 +1,3 @@
-/* child branch indent + vertical guide line (one nested container per depth level, uniform styling at any depth) */
-/* empty-state hint */
-/* ── stage 5: right-sidebar terminal + browser pane ───────────────────────────────────── */
 /* xterm.js structural styles: inlined from @xterm/xterm css (MIT; re-verify on node_modules version bumps).
    The DOM layering (viewport/screen canvas/helper textarea) is decided by the library version — do not hand-edit the structure;
    only the viewport background is made transparent for this project (scrollbar hidden, base color comes from xterm theme.background). */
