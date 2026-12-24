@@ -27,6 +27,27 @@ export async function addIncomingFiles(picked: File[]) {
         const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
         added.push({ id: 0, name: file.name, kind: "image", mime: file.type, data: b64 });
       } else {
+        // Pathless browser files cannot use @mention: preserve the chip, but mirror the
+        // base's binary placeholder instead of decoding binary bytes into prompt text.
+        const head = new Uint8Array(await file.slice(0, 8192).arrayBuffer());
+        let binary = head.includes(0);
+        if (!binary) {
+          try {
+            new TextDecoder("utf-8", { fatal: true }).decode(head, { stream: true });
+          } catch {
+            binary = true;
+          }
+        }
+        if (binary) {
+          added.push({
+            id: 0,
+            name: file.name,
+            kind: "text",
+            mime: "text/plain",
+            data: `(skipped auto-read: binary file, ${file.size} bytes)`,
+          });
+          continue;
+        }
         added.push({ id: 0, name: file.name, kind: "text", mime: file.type || "text/plain", data: await file.text() });
       }
     } catch {
