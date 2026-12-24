@@ -35,7 +35,7 @@ jobs:
           # embed an arm64 .node into an x86_64 app and fail at startup. Fixing that
           # means threading a target arch through build-host.ts; add the Intel leg
           # when that exists rather than shipping a broken one now.
-          - platform: macos-latest
+          - platform: macos-15
             target: aarch64-apple-darwin
             args: --target aarch64-apple-darwin
           - platform: windows-latest
